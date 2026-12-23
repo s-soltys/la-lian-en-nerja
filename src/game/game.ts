@@ -4,71 +4,96 @@ import { audio } from '../core/audio';
 import { input } from '../core/input';
 import { STEP, world } from '../core/physics';
 import type { Actor } from '../actors/actor';
-import { Bird, Dog, Reindeer } from '../actors/animals';
+import { Bird, Dog, Dolphins, Reindeer } from '../actors/animals';
 import { villagers } from '../actors/cast';
 import { Npc } from '../actors/npc';
+import { Rig } from '../actors/person';
 import { Player } from '../actors/player';
+import { PAK, has } from '../world/assets';
 import { CART, GOAL, LAIR, PICNIC, ROPE, SLEIGH, SPRINKLER, TREE, VALVE, Village } from '../world/map';
-import { buildNav } from '../world/nav';
+import { buildNav, walkable } from '../world/nav';
 import type { Prop } from '../world/props';
-import { FOUNTAIN, POND, buildTerrain, buildWater, heightAt, swell } from '../world/terrain';
+import { BALCON, FOUNTAIN, HU, POND, buildTerrain, buildWater, heightAt, swell } from '../world/terrain';
 import { fx } from './fx';
 import { Tasks } from './tasks';
+import { Toys, hoopShot, type Use } from './toys';
 
-interface Use { x: number; y: number; z: number; use: (p: Player) => void }
+/** Outside the children's own front gate. */
+export const START: [number, number][] = [[0.6, -44.9], [2.6, -44.6]];
+const V = new THREE.Vector3();
 export class Game {
-  time = 0; chased = -99; party = false; private partyLeft = 0; partied = false;
-  readonly village: Village; readonly players: [Player, Player]; readonly npcs: Npc[]; readonly dog: Dog; readonly birds: Bird[] = []; private deer: Reindeer; readonly tasks = new Tasks();
-  private water: (t: number) => void; private sprinkle = 0; private wheel = 0; private bellSwing = 0; private bellHit = 0; private uses_: Use[]; private respawn: { p: Prop; at: number }[] = []; private pins = new Set<Prop>(); private sleighGifts: Prop[]; private delivered = new Set<Prop>(); private cans: Prop[]; private radio: Prop; private tidyAt = 0; private goalAt = -9; private iceAt = -9; private vol = 0;
+  time = 0; chased = -99; playing = false; party = false; private partyLeft = 0; private partied = false; readonly focus = new THREE.Vector3(-26, 0, 11); readonly mishYaw = (PAK.town.extra.mish as { ry: number }).ry;
+  readonly village: Village; readonly players: [Player, Player]; readonly npcs: Npc[] = []; readonly dog: Dog; readonly birds: Bird[] = []; readonly dolphins: Dolphins; readonly baby = new Rig('dafne'); private babyFor = 0; readonly toys: Toys; private deer: Reindeer; readonly tasks = new Tasks();
+  private water: (t: number) => void; private sprinkle = 0; private wheel = 0; private bellSwing = 0; private bellHit = 0; private fixedUses: Use[]; private respawn: { p: Prop; at: number }[] = []; private pins = new Set<Prop>(); private sleighGifts: Prop[]; private delivered = new Set<Prop>(); private cans: Prop[]; private radio: Prop; private tidyAt = 0; private goalAt = -9; private iceAt = -9; private vol = 0; private apart = 0;
   onParty: () => void = () => {};
   constructor(readonly scene: THREE.Scene) {
     fx.init(scene); buildTerrain(scene); this.water = buildWater(scene);
     this.village = new Village(scene); this.village.build(); const props = this.village.props;
     for (const p of props) if (p.pinned) this.pins.add(p);
-    this.sleighGifts = props.filter(p => p.def.gift && Math.hypot(p.home.p.x - SLEIGH.x, p.home.p.z - SLEIGH.z) < 2); this.cans = props.filter(p => p.id === 'can'); this.radio = props.find(p => p.id === 'radio')!;
+    this.sleighGifts = props.filter(p => p.def.gift && Math.hypot(p.home.p.x - SLEIGH.x, p.home.p.z - SLEIGH.z) < 2); this.cans = props.filter(p => p.id === 'can'); this.radio = props.find(p => p.id === 'radio' && p.owner === 'luis')!;
     buildNav();
-    this.players = [new Player(this, 0, -1.2, 0.5), new Player(this, 1, 1.2, 0.5)];
-    this.npcs = villagers(this).map(c => new Npc(this, c)); this.dog = new Dog(this); this.deer = new Reindeer(this);
-    for (let i = 0; i < 9; i++) this.birds.push(new Bird(this, 'pigeon', -5 + rand(-2.4, 2.4), -4.6 + rand(-1.4, 1.2)));
-    for (let i = 0; i < 7; i++) this.birds.push(new Bird(this, 'gull', rand(-30, 40), rand(27, 29.4)));
-    for (let i = 0; i < 5; i++) this.birds.push(new Bird(this, 'duck', POND.x + rand(-3, 3), POND.z + rand(-2, 2)));
-    const swings: Use[] = this.village.swings.map(b => ({ x: 0, y: 0, z: 0, use: p => { if (!this.players.some(q => q.swing === b)) p.sit(b); } }));
-    this.uses_ = [
-      { ...VALVE, y: 0.8, use: () => { this.sprinkle = 11; audio.spray(); } },
-      { ...ROPE, y: 1, use: () => this.ring() },
-      { ...CART, y: 1.1, use: p => this.iceCream(p) }, ...swings
-    ];
+    this.players = [new Player(this, 0, ...START[0]), new Player(this, 1, ...START[1])]; this.dolphins = new Dolphins(this); this.toys = new Toys(this, has);
+    for (const c of villagers(this)) this.npcs.push(new Npc(this, c)); this.dog = new Dog(this); this.deer = new Reindeer(this);
+    // Marta carries the baby everywhere.
+    const arms = this.npcs.find(n => n.id === 'marta')!.rig.crook; this.baby.anim = 'sit'; this.baby.root.position.set(-0.03, -0.12, 0.1); this.baby.root.rotation.set(-0.12, -0.5, 0.12); arms.add(this.baby.root);
+    const flock = (kind: 'pigeon' | 'gull' | 'duck', n: number, x: number, z: number, rx: number, rz: number) => { for (let i = 0; i < n; i++) this.birds.push(new Bird(this, kind, x + rand(-rx, rx), z + rand(-rz, rz))); };
+    flock('pigeon', 7, -26, 17, 3, 1.4); flock('pigeon', 5, -68, -43, 3, 2); flock('pigeon', 5, 8, -30.6, 5, 1); flock('gull', 4, 16, 33, 9, 1.4); flock('gull', 4, 62, 33, 9, 1.4); flock('gull', 3, BALCON.x, 39, 4, 1); flock('duck', 6, POND.x, POND.z, 3, 2);
+    this.fixedUses = [{ ...VALVE, y: HU + 0.8, use: () => { this.sprinkle = 11; audio.spray(); } }, { ...ROPE, y: 1, use: () => this.ring() }, { ...CART, y: 1.1, r: 0.6, use: p => this.iceCream(p) }];
   }
-  uses() { this.village.swings.forEach((b, i) => { const t = b.translation(), u = this.uses_[3 + i]; u.x = t.x; u.y = t.y; u.z = t.z; }); return this.uses_; }
-  nearness(p: THREE.Vector3) { let n = 0; for (const q of this.players) if (q.active) n = Math.max(n, 1 - q.dist(p.x, p.z) / 24); return clamp(n); }
+  get traffic() { return this.toys.traffic; }
+  uses(p: Player) { const out = this.toys.uses(p); for (const u of this.fixedUses) if (p.dist(u.x, u.z) < 3) out.push(u); return out; }
+  nearness(p: { x: number; y: number; z: number }) { let n = 0; for (const q of this.players) if (q.active) n = Math.max(n, 1 - q.dist(p.x, p.z) / 24); return clamp(n); }
+  /** Whether a spot could be in the picture. */
+  seen(p: THREE.Vector3) { return Math.hypot(p.x - this.focus.x, p.z - this.focus.z) < 40; }
   private near(x: number, z: number, r: number) { return this.players.some(p => p.active && p.dist(x, z) < r); }
 
   private ring() {
-    if (this.time - this.bellHit < 0.8) return; this.bellHit = this.time; this.bellSwing = 1; audio.bell(); this.tasks.done('bell', new THREE.Vector3(ROPE.x, 0.5, ROPE.z + 0.6));
+    if (this.time - this.bellHit < 0.8) return; this.bellHit = this.time; this.bellSwing = 1; audio.bell(); this.tasks.done('bell', V.set(ROPE.x, 0.5, ROPE.z + 0.6).clone());
     for (const b of this.birds) b.scare(ROPE.x, ROPE.z, 34); for (const n of this.npcs) if (!n.busy && !n.quest && n.dist(ROPE.x, ROPE.z) < 30) n.say('🔔❗');
   }
   private iceCream(p: Player) {
     const nina = this.npcs.find(n => n.id === 'nina')!; if (this.time - this.iceAt < 2.5) return; this.iceAt = this.time;
     const c = this.village.add('icecream', p.pos.x, p.pos.z, { y: 1, temp: true }); c.touchedBy = p.slot; c.take(p); p.held = c; audio.chime(); if (!nina.busy) nina.react([{ anim: 'wave', for: 0.9, say: '¡Toma! 🍦', voice: 'ola', face: p }]);
   }
+  /** The grab button while carrying something. True if somebody or something took it. */
+  accept(p: Player, o: Prop): boolean {
+    if (this.toys.accept(p, o)) return true; if (o.def.kind === 'drag') return false;
+    const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best: Npc | null = null, bd = 1.7;
+    for (const n of this.npcs) { const dx = n.pos.x - p.pos.x, dz = n.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d < bd && (d < 0.6 || (dx * s + dz * c) / d > 0.45) && Math.abs(n.pos.y - p.pos.y) < 1.2) { bd = d; best = n; } }
+    return best ? best.offer(p, o) : false;
+  }
+  /** Something is eaten or tidied away; it comes back to its place later. */
+  swallow(p: Prop) { p.holder = null; if (!p.temp) this.respawn.push({ p, at: this.time + 40 }); this.village.remove(p); }
+  aim(at: { x: number; y: number; z: number }, yaw: number, o: Prop, charge: number) { return o.def.ball ? hoopShot(at.x, at.y, at.z, yaw, charge) : null; }
+  /** Dafne loves a friendly shout and hates a bang. */
+  coo(happy: boolean, at: THREE.Vector3) { if (this.babyFor > 0) return; this.babyFor = 2.4; this.baby.anim = happy ? 'cheer' : 'cry'; this.baby.mood = happy ? 'happy' : 'sad'; audio.baby(happy, this.nearness(at)); fx.say(this.baby.head, 0.25, happy ? '😄' : '😭', { life: 1.8, size: 0.9 }); if (happy) this.tasks.done('baby', at); }
+  playToy(p: Player, o: Prop) {
+    audio.toy(o.def.plays!); fx.say(o.mesh, 0.3, ['🎵', '🎶', '🎵🎶'][Math.floor(rand(3))], { life: 0.7, size: 0.8 }); if (o.def.plays === 'squeak') return;
+    for (const n of this.npcs) if (!n.busy && !n.quest && n.dist(p.pos.x, p.pos.z) < 5 && Math.random() < 0.5) n.react([{ anim: Math.random() < 0.5 ? 'dance' : 'clap', for: 1.6, face: p }]);
+  }
+  /** A loud bang or alarm: birds leave and people turn round. */
+  noise(x: number, z: number, r: number) { for (const b of this.birds) b.scare(x, z, r); for (const n of this.npcs) if (n.dist(x, z) < r) n.startled(x, z); }
+  alarm(x: number, y: number, z: number) { fx.ring(x, y, z, 4, 0xf5a94e); for (const b of this.birds) b.scare(x, z, 9); this.npcs.find(n => n.id === 'agente')?.inspect(x, z + 3); }
   stolen(p: Prop, by: Player) {
     const h = p.holder as Actor | null; if (!h) return;
     if (h.hat === p) h.hat = null; if (h.held === p) h.held = null; if (h instanceof Npc) { h.noticeNow(); void by; }
   }
-  /** Kicking a trunk shakes the fruit loose. */
+  /** Kicking a trunk shakes the fruit loose; kicking a car wakes its alarm. */
   shake(x: number, z: number) {
+    if (this.toys.bump(x, heightAt(x, z) + 0.6, z)) return true; if (Math.hypot(x - 60, z + 27.8) < 1.7) { this.toys.round.kick(4); return true; }
     const t = this.village.scenery.trees.find(q => Math.hypot(q.x - x, q.z - z) < 0.75); if (!t) return false;
     const y = heightAt(t.x, t.z); for (let i = 0; i < 14; i++) fx.bit(t.x + rand(-1, 1), y + rand(1.8, 2.8), t.z + rand(-1, 1), rand(-0.6, 0.6), 0, rand(-0.6, 0.6), 0x86a35a, 0.05, rand(1, 1.8), 3);
     let n = 0; for (const p of this.village.props) if (p.pinned && n < 3 && Math.hypot(p.pos.x - t.x, p.pos.z - t.z) < 1.5 && p.pos.y > y + 1) { n++; p.unpin(new THREE.Vector3(rand(-1, 1), 0.6, rand(-1, 1))); p.idle = 0; }
     return true;
   }
   shout(p: Player, solo: boolean): boolean {
+    if (this.toys.ola(p)) return true;
     const other = this.players[p.slot ? 0 : 1], together = other.active && this.time - other.olaAt < 0.45 && other.dist(p.pos.x, p.pos.z) < 14, mega = together || (solo && !other.active), r = mega ? 15 : 6.5;
     if (mega) {
       const c = together ? p.pos.clone().add(other.pos).multiplyScalar(0.5) : p.pos.clone(); audio.ola(p.slot, true); audio.boom(); p.olaAt = -9; other.olaAt = -9;
       fx.say(p.rig.head, 0.75, '¡¡OLAAAA!!', { life: 1.5, size: 1.9, bg: '#eebf45' }); for (const k of [5, 9, 14]) fx.ring(c.x, c.y + 0.05, c.z, k, 0xeebf45);
       for (const q of this.village.props) { const dx = q.pos.x - c.x, dz = q.pos.z - c.z, d = Math.hypot(dx, dz); if (q.holder || q.pinned || d > 6.5 || d < 0.1) continue; const m = q.body.mass(), k = (1 - d / 7) * clamp(7 - m * 0.55, 1, 7) * m; q.body.applyImpulse({ x: (dx / d) * k, y: k * 0.8, z: (dz / d) * k }, true); q.touchedBy = p.slot; q.idle = 0; }
-      if (c.z > 8) swell.t = 7.5; this.shakeAll(c); this.tasks.done('mega', c);
+      if (c.z > 18) swell.t = 7.5; this.shakeAll(c); this.tasks.done('mega', c);
     }
     for (const n of this.npcs) { const d = n.dist(p.pos.x, p.pos.z); if (d < r) n.hear(p, d, mega); }
     for (const b of this.birds) b.scare(p.pos.x, p.pos.z, mega ? 14 : 4.6);
@@ -77,39 +102,54 @@ export class Game {
   private shakeAll(c: THREE.Vector3) { for (const t of this.village.scenery.trees) if (Math.hypot(t.x - c.x, t.z - c.z) < 8) this.shake(t.x, t.z); }
   radioOn() { return !!this.radio.holder && (this.radio.holder as Actor).isPlayer || (this.radio.touchedBy >= 0 && this.radio.idle < 75); }
   radioNear(p: THREE.Vector3) { return this.radioOn() && Math.hypot(p.x - this.radio.pos.x, p.z - this.radio.pos.z) < 5.5; }
-  partySpot(n: Npc): [number, number] { const i = this.npcs.indexOf(n), a = -1.9 + (i / this.npcs.length) * 3.8; return [TREE.x - 1.5 + Math.sin(a) * 5.6, TREE.z + 1.5 + Math.cos(a) * 5]; }
+  partySpot(n: Npc): [number, number] { const i = this.npcs.indexOf(n), a = (i / this.npcs.length) * Math.PI * 2, r = i % 2 ? 6.2 : 4.6; return [TREE.x + Math.sin(a) * r, TREE.z + Math.cos(a) * r * 0.62]; }
 
   fixed() {
     this.time += STEP; const t = this.time;
     for (const p of this.players) p.fixed(input.state[p.slot]);
-    for (const n of this.npcs) n.fixed(); this.dog.fixed();
+    for (const n of this.npcs) n.fixed(); this.dog.fixed(); this.toys.fixed();
     if (swell.t > 0) { swell.t = Math.max(0, swell.t - STEP); swell.v = Math.sin((swell.t / 7.5) * Math.PI) ** 2 * 0.62; } else swell.v = 0;
     world.step();
     for (const p of this.players) if (p.active) { p.settle(t); p.rescue(t); } for (const n of this.npcs) n.settle(t);
     for (const p of [...this.village.props]) if (p.after(t)) this.smash(p);
-    this.rules();
+    this.rules(); this.together();
+  }
+  /** Neither child gets left behind: whoever is stuck, asleep or far away pops up beside the other. */
+  private together() {
+    const [a, b] = this.players; if (!a.active || !b.active || a.ride || b.ride) { this.apart = 0; return; }
+    const d = Math.hypot((a.pos.x - b.pos.x) / 1.3, a.pos.z - b.pos.z), pull = Math.max(a.pull, b.pull), lazy = (p: Player) => this.time - p.busyAt > 5;
+    if (d > 13 || (pull > 1.5 && (lazy(a) || lazy(b)))) this.apart += STEP; else this.apart = Math.max(0, this.apart - STEP * 2); if (this.apart < 0.7) return; this.apart = 0;
+    const lead = d > 13 ? (a.busyAt >= b.busyAt ? a : b) : a.pull > b.pull ? a : b; this.fetchTo(lead === a ? b : a, lead);
+  }
+  fetchTo(p: Player, lead: Player) {
+    fx.dust(p.pos.x, p.pos.y + 0.4, p.pos.z, 14); p.drop(); let x = lead.pos.x, z = lead.pos.z; for (let i = 0; i < 10; i++) { const q = lead.yaw + Math.PI + (i % 2 ? 1 : -1) * i * 0.4, u = lead.pos.x + Math.sin(q) * 1.1, w = lead.pos.z + Math.cos(q) * 1.1; if (walkable(u, w)) { x = u; z = w; break; } }
+    p.teleport(x, Math.max(lead.pos.y, heightAt(x, z)) + 0.3, z); audio.pop(); fx.confetti(x, lead.pos.y + 0.7, z, 14);
   }
   private smash(p: Prop) {
-    const { x, y, z } = p.pos; audio.smash(!!p.def.wet); fx.shards(x, y, z, p.def.shards ?? 0xffffff, p.def.wet);
-    if (p.id === 'watermelon' && p.touchedBy >= 0) this.tasks.done('melon', p.pos);
+    const { x, y, z } = p.pos; if (p.id === 'balloon') audio.pop(); else audio.smash(!!p.def.wet); fx.shards(x, y, z, p.def.shards ?? 0xffffff, p.def.wet);
+    if (p.id === 'watermelon' && p.touchedBy >= 0) this.tasks.done('melon', p.pos); if (p.def.wet) fx.splat(x, z, p.def.shards ?? 0xffffff, p.def.splash ? 1.1 : 0.55);
     if (p.def.into) for (const s of [1, -1]) { const h = this.village.add(p.def.into as 'melonHalf', x + s * 0.2, z, { y: Math.max(0, y - heightAt(x, z)) + heightAt(x, z), temp: true }); h.body.setLinvel({ x: s * 1.6, y: 2, z: rand(-1, 1) }, true); }
+    if (p.def.splash) { audio.splash(0.5); fx.splash(x, y, z, 0.9); for (const n of this.npcs) if (n.dist(x, z) < 1.5 && Math.abs(n.pos.y - y) < 2.2) this.wet(n); for (const q of this.players) if (q.active && q.dist(x, z) < 1.2) q.soaked(); }
     const who = this.npcs.find(n => n.id === p.owner); if (who && !who.busy && who.dist(x, z) < 11) who.react([{ anim: 'startle', for: 0.7, say: '¡Nooo!', voice: 'jo' }]);
     if (!p.temp) this.respawn.push({ p, at: this.time + 45 }); this.village.remove(p);
   }
+  private wet(n: Npc) { if (n.soak() && n.id === 'abuela') this.tasks.done('soak', n.pos); }
   /** Everything the to-do list watches for. */
   private rules() {
     const T = this.tasks, t = this.time;
     for (const p of this.village.props) {
       if (p.holder) continue; const { x, y, z } = p.pos;
-      if (t - p.thrownAt < 1.6 && p.touchedBy >= 0 && p.speed > 2.6) for (const n of this.npcs) if (n.dist(x, z) < 0.5 + p.radius && y > n.pos.y && y < n.pos.y + n.rig.height + 0.2) { n.bonk(p); p.thrownAt = -99; }
-      if (p.id === 'duck' && Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r && y < 0.9) T.done('duck', p.pos);
-      if (p.def.ball && t - this.goalAt > 3 && x > GOAL.x + p.radius * 0.6 && x < GOAL.x + 1.2 && Math.abs(z - GOAL.z) < GOAL.w / 2 && y < 2) { this.goalAt = t; audio.whistle(); fx.confetti(x, y + 0.5, z, 60); T.done('goal'); p.idle = 0; this.back = p; }
+      if (t - p.thrownAt < 1.6 && p.touchedBy >= 0 && p.speed > 2.6) for (const n of this.npcs) if (n.dist(x, z) < 0.5 + p.radius && y > n.pos.y && y < n.pos.y + n.rig.height + 0.2) { if (p.def.splash) { this.smash(p); break; } n.bonk(p); p.thrownAt = -99; }
+      if (p.dead) return;
+      if (p.def.slip && !p.pinned) for (const a of [...this.players, ...this.npcs]) if ((!a.isPlayer || (a as Player).active) && !a.ghost && a.rig.speed > 1 && a.dist(x, z) < 0.4 && Math.abs(a.pos.y - y) < 0.4) { p.body.setLinvel({ x: Math.sin(a.yaw) * 4, y: 3, z: Math.cos(a.yaw) * 4 }, true); (a as Player | Npc).slip(); T.done('slip', a.pos); break; }
+      if (p.def.paint && p.speed > 2 && !p.pinned && Math.random() < 0.3) fx.splat(x, z, p.def.paint, 0.35);
+      if (p.def.ball && t - this.goalAt > 3 && x > GOAL.x + p.radius * 0.6 && x < GOAL.x + 1.2 && Math.abs(z - GOAL.z) < GOAL.w / 2 && y < 3.5 && y > 1) { this.goalAt = t; audio.whistle(); fx.confetti(x, y + 0.5, z, 60); if (p.touchedBy >= 0) T.done('goal'); p.idle = 0; this.back = p; for (const n of this.npcs) if (n.dist(x, z) < 14 && !n.busy) n.react([{ anim: 'cheer', for: 1.6, say: '¡GOOOL!', voice: 'ola' }]); }
     }
-    if (this.back && t - this.goalAt > 2.2) { if (!this.back.holder && !this.back.dead) { this.back.body.setTranslation({ x: 57, y: 2.5, z: -4 }, true); this.back.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.back.snap(); } this.back = null; }
+    if (this.back && t - this.goalAt > 2.2) { if (!this.back.holder && !this.back.dead) { this.back.body.setTranslation({ x: 62.6, y: 4, z: -13 }, true); this.back.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.back.snap(); this.back.touchedBy = -1; } this.back = null; }
     if (Math.floor(t * 4) === Math.floor((t - STEP) * 4)) return;
     if (this.cans.every(c => c.away > 0.4)) T.done('cans', this.cans[0].home.p);
-    const foods = new Set(this.village.props.filter(p => p.def.food && !p.holder && Math.hypot(p.pos.x - PICNIC.x, p.pos.z - PICNIC.z) < PICNIC.r + 0.3).map(p => p.id)); if (foods.size) T.progress('picnic', foods.size, new THREE.Vector3(PICNIC.x, 0, PICNIC.z));
-    for (const p of this.sleighGifts) if (!p.holder && Math.hypot(p.pos.x - TREE.x, p.pos.z - TREE.z) < 4.2) this.delivered.add(p); if (this.delivered.size) T.progress('tree', this.delivered.size, new THREE.Vector3(TREE.x, 0, TREE.z + 2));
+    const foods = new Set(this.village.props.filter(p => p.def.food && !p.holder && Math.hypot(p.pos.x - PICNIC.x, p.pos.z - PICNIC.z) < PICNIC.r + 0.3).map(p => p.id)); if (foods.size) T.progress('picnic', foods.size, new THREE.Vector3(PICNIC.x, 1.5, PICNIC.z));
+    for (const p of this.sleighGifts) if (!p.holder && Math.hypot(p.pos.x - TREE.x, p.pos.z - TREE.z) < 4.2) this.delivered.add(p); for (const p of this.village.props) if (p.def.gift && p.touchedBy >= 0 && !p.holder && Math.hypot(p.home.p.x - TREE.x, p.home.p.z - TREE.z) > 5 && Math.hypot(p.pos.x - TREE.x, p.pos.z - TREE.z) < 4.2) this.delivered.add(p); if (this.delivered.size) T.progress('tree', this.delivered.size, new THREE.Vector3(TREE.x, 0, TREE.z + 2));
     if (T.complete && !this.partied && !this.party) { this.party = this.partied = true; this.partyLeft = 75; this.onParty(); }
     if (this.party && (this.partyLeft -= 0.25) < 0) this.party = false;
     if (t > this.tidyAt) { this.tidyAt = t + 2; this.tidy(); }
@@ -118,9 +158,9 @@ export class Game {
   /** Quietly put forgotten things back while nobody is looking. */
   private tidy() {
     for (const p of [...this.village.props]) {
-      if (p.holder || p.pinned || p.idle < 70 || this.near(p.pos.x, p.pos.z, 17)) continue;
+      if (p.holder || p.pinned || p.idle < 70 || this.near(p.pos.x, p.pos.z, 22)) continue;
       if (p.temp) { this.village.remove(p); continue; }
-      if (p.away < 1.2 || this.near(p.home.p.x, p.home.p.z, 17) || (p.def.gift && Math.hypot(p.pos.x - TREE.x, p.pos.z - TREE.z) < 5) || (p.def.gift && Math.hypot(p.pos.x - LAIR.x, p.pos.z - LAIR.z) < 4 && p.idle < 200)) continue;
+      if (p.away < 1.2 || this.near(p.home.p.x, p.home.p.z, 22) || (p.def.gift && Math.hypot(p.pos.x - TREE.x, p.pos.z - TREE.z) < 5) || (p.def.gift && Math.hypot(p.pos.x - LAIR.x, p.pos.z - LAIR.z) < 4 && p.idle < 200)) continue;
       p.goHome(); if (this.pins.has(p)) { p.pin(); p.show(1); }
     }
     this.respawn = this.respawn.filter(({ p, at }) => {
@@ -134,18 +174,18 @@ export class Game {
     for (const p of this.village.props) p.show(alpha);
     for (const s of this.village.swingers) { const p = s.body.translation(), q = s.body.rotation(); s.mesh.position.set(p.x, p.y, p.z); s.mesh.quaternion.set(q.x, q.y, q.z, q.w); }
     for (const p of this.players) p.frame(dt, alpha); for (const n of this.npcs) n.frame(dt, alpha);
-    this.dog.frame(dt); this.deer.frame(dt); for (const b of this.birds) b.frame(dt);
+    this.dog.frame(dt); this.deer.frame(dt); for (const b of this.birds) b.frame(dt); this.dolphins.frame(dt); if (this.babyFor > 0 && (this.babyFor -= dt) <= 0) { this.baby.anim = 'sit'; this.baby.mood = null; } this.baby.update(dt); this.toys.frame(dt);
     // Fountain, sprinkler and bell.
-    if (this.nearness(new THREE.Vector3(FOUNTAIN.x, 0, FOUNTAIN.z)) > 0.05) for (let i = 0; i < 2; i++) { const a = rand(6.3); fx.bit(FOUNTAIN.x, 2.4, FOUNTAIN.z, Math.cos(a) * 1.25, 2.7, Math.sin(a) * 1.25, i ? 0xd3eeea : 0x8fccc8, 0.05, 0.95); }
+    if (this.seen(V.set(FOUNTAIN.x, 0, FOUNTAIN.z))) for (let i = 0; i < 2; i++) { const a = rand(6.3); fx.bit(FOUNTAIN.x, 2.55, FOUNTAIN.z, Math.cos(a) * 1.25, 2.7, Math.sin(a) * 1.25, i ? 0xd3eeea : 0x8fccc8, 0.05, 0.95); }
     if (this.sprinkle > 0) {
-      this.sprinkle -= dt; this.wheel += dt * 5; if (Math.random() < 0.12) audio.spray();
-      for (let k = 0; k < 4; k++) { const a = this.wheel + k * 1.57, s = rand(1.6, 5); fx.bit(SPRINKLER.x, 0.4, SPRINKLER.z, Math.cos(a) * s, 4.1, Math.sin(a) * s, k % 2 ? 0xd3eeea : 0x8fccc8, 0.045, 0.78); }
-      for (const n of this.npcs) if (n.dist(SPRINKLER.x, SPRINKLER.z) < SPRINKLER.r - 0.3 && n.soak() && n.id === 'abuela') this.tasks.done('soak', n.pos);
+      this.sprinkle -= dt; this.wheel += dt * 5; if (Math.random() < 0.12) audio.spray(); const y = heightAt(SPRINKLER.x, SPRINKLER.z) + 0.4;
+      for (let k = 0; k < 4; k++) { const a = this.wheel + k * 1.57, s = rand(1.6, 5); fx.bit(SPRINKLER.x, y, SPRINKLER.z, Math.cos(a) * s, 4.1, Math.sin(a) * s, k % 2 ? 0xd3eeea : 0x8fccc8, 0.045, 0.78); }
+      for (const n of this.npcs) if (n.dist(SPRINKLER.x, SPRINKLER.z) < SPRINKLER.r - 0.3) this.wet(n);
     }
     this.bellSwing = damp(this.bellSwing, 0, 0.9, dt); this.village.bell.rotation.z = Math.sin((t - this.bellHit) * 6) * this.bellSwing * 0.8;
     if (this.party && Math.random() < dt * 5) fx.confetti(TREE.x + rand(-6, 6), rand(3, 6), TREE.z + rand(1, 7), 14);
     fx.update(dt);
-    const sea = Math.max(...this.players.map(p => (p.active ? clamp((p.pos.z - 4) / 22) : 0))); this.vol = this.radioOn() ? this.nearness(this.radio.pos) ** 1.6 : 0; audio.ambience(sea, this.vol);
+    const sea = Math.max(...this.players.map(p => (p.active ? clamp((p.pos.z - 8) / 22) : 0))); this.vol = this.radioOn() ? this.nearness(this.radio.pos) ** 1.6 : 0; audio.ambience(sea, this.vol);
     audio.mood = this.party ? 2 : t - this.chased < 1.2 ? 1 : 0; audio.tick();
   }
 }

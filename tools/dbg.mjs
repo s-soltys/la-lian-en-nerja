@@ -1,0 +1,6 @@
+import { readFileSync } from 'node:fs'; import { open, press, tap } from '../tests/fixture.mjs';
+const { page, errors, close } = await open(); const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms);
+const L = { ola: 15, grab: 12, throw: 13, jump: 14, menu: 8 }, R = { ola: 2, grab: 0, throw: 3, jump: 1, menu: 9 };
+await ev(() => addPair()); await tap(page, L.jump); await tap(page, R.jump); await tap(page, L.grab); await wait(300);
+await ev(() => { window.put = (i, x, z, yaw = Math.PI, up = 0.15) => { const g = ola.game, p = g.players[i], q = g.players[1 - i]; p.hop(); p.drop(); p.teleport(x, ola.floorAt(x, z) + up, z); p.yaw = yaw; if (q.dist(x, z) > 8) { q.hop(); q.drop(); q.teleport(x + 2.2, ola.floorAt(x + 2.2, z + 1.6) + 0.15, z + 1.6); } }; window.N = id => ola.game.npcs.find(n => n.id === id); window.give = (i, id) => { const g = ola.game, p = g.players[i]; p.drop(); const o = g.village.props.find(q => q.id === id && !q.holder); o.touchedBy = i; o.take(p); p.held = o; }; });
+const fn = new (Object.getPrototypeOf(async function () {}).constructor)('ev', 'wait', 'tap', 'press', 'L', 'R', 'page', readFileSync(process.argv[2], 'utf8')); await fn(ev, wait, tap, press, L, R, page); if (errors.length) console.log(errors.slice(0, 5)); await close();

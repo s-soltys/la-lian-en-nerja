@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-
-/** Every object in the game is built from primitives and shares one vertex-coloured material. */
-export const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+import { MAT } from './look';
+export { MAT };
 
 export type Color = number;
 const tmpColor = new THREE.Color();

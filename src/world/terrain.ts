@@ -1,30 +1,24 @@
 import * as THREE from 'three';
-import { P, clamp, seeded, smooth } from '../core/model';
+import { clamp } from '../core/model';
+import { toon } from '../core/look';
 import { G, RAPIER, world } from '../core/physics';
+import { GROUND, PAK } from './assets';
 
 /** The playable rectangle, in metres. +x is east, +z is south towards the sea and the camera. */
-export const B = { x0: -69, x1: 69, z0: -45, z1: 43 };
-export const SEA = -3.2;
-export const POND = { x: 56, z: -26, rx: 7, rz: 5, y: -0.28 };
-export const FOUNTAIN = { x: 0, z: -9, r: 2.3, y: 0.42 };
-export const RAMPS: [number, number][] = [[-24, -17], [22, 29]];
-export const HILL = { x: -30, z: -37, r: 13, h: 2.6 };
+export const B = { x0: -82, x1: 83, z0: -64, z1: 47 };
+export const SEA = -5.4;
+/** Height of the car park terrace, and of Calle Huertos above it. */
+export const CP = 1.5, HU = 3;
+export const POND = { x: 74, z: -29.5, rx: 6, rz: 4.4, y: CP - 0.27 };
+export const FOUNTAIN = { x: -28, z: 13.4, r: 2.1, y: 0.42 };
+export const BALCON = { x: -14, hw: 10, z: 36 };
 
-const beach = (z: number) => -2 - Math.max(0, z - 17) * 0.092;
+const GX0 = -84, GX1 = 84, GZ0 = -66, GZ1 = 60, CELL = 0.5, NX = (GX1 - GX0) / CELL, NZ = (GZ1 - GZ0) / CELL;
 export function heightAt(x: number, z: number): number {
-  let h = 0;
-  const hill = Math.hypot(x - HILL.x, (z - HILL.z) * 1.1) / HILL.r;
-  h += HILL.h * (1 - smooth(0.3, 1, hill));
-  h += 1.2 * (1 - smooth(0, 9, Math.hypot(x - 64, z + 38)));
-  const pond = Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
-  h -= 0.95 * (1 - smooth(0.55, 1.05, pond));
-  if (z > 14.5) {
-    const onBalcony = Math.hypot(x, z - 13) < 7;
-    const ramp = RAMPS.some(([a, b]) => x >= a && x <= b);
-    if (ramp) h = z < 26 ? THREE.MathUtils.lerp(0, beach(26), clamp((z - 14.5) / 11.5)) : beach(z);
-    else if (!onBalcony) h = z < 15.5 ? THREE.MathUtils.lerp(0, beach(17), clamp(z - 14.5)) : beach(z);
-  }
-  return h;
+  const u = clamp((x - GX0) / CELL, 0, NX - 0.001), v = clamp((z - GZ0) / CELL, 0, NZ - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = GROUND.heights, k = j * (NX + 1) + i;
+  // Same two triangles as the mesh and the collider.
+  const p = h[k], q = h[k + 1], r = h[k + NX + 1], s = h[k + NX + 2];
+  return (a + b < 1 ? p + (q - p) * a + (r - p) * b : s + (r - s) * (1 - a) + (q - s) * (1 - b)) / 1000;
 }
 
 /** Extra height the sea gets for a few seconds after a MEGA OLA. */
@@ -32,134 +26,129 @@ export const swell = { v: 0, t: 0 };
 export const seaLevel = (x: number, t: number) => SEA + Math.sin(t * 0.8 + x * 0.05) * 0.05 + swell.v * (0.75 + 0.25 * Math.sin(x * 0.12 + t));
 /** Surface height of any water at this spot, or null on dry land. */
 export function waterAt(x: number, z: number, t: number): number | null {
-  if (z > 17) return seaLevel(x, t);
+  if (z > 19.5) return seaLevel(x, t);
   if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1) return POND.y;
   if (Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r) return FOUNTAIN.y;
   return null;
 }
 
-const GX0 = -75, GX1 = 75, GZ0 = -50, GZ1 = 50, CELL = 0.5;
+const C = new THREE.Color();
+/** A colour as linear GLSL. */
+const c = (hex: number) => { C.set(hex); return `vec3(${C.r.toFixed(4)}, ${C.g.toFixed(4)}, ${C.b.toFixed(4)})`; };
 
-function paintGround(): THREE.CanvasTexture {
-  const S = 26, c = document.createElement('canvas');
-  c.width = (GX1 - GX0) * S; c.height = (GZ1 - GZ0) * S;
-  const g = c.getContext('2d')!;
-  g.scale(S, S); g.translate(-GX0, -GZ0);
-  const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
-  const r = seeded(7);
-  const fill = (col: number, f: () => void) => { g.fillStyle = css(col); g.beginPath(); f(); g.fill(); };
-  const rr = (x: number, z: number, w: number, d: number, rad = 1) => g.roundRect(x, z, w, d, rad);
-  /** Soft organic patch made of overlapping circles. */
-  const patch = (col: number, x: number, z: number, rx: number, rz: number, n = 14) => fill(col, () => {
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, k = 0.62 + r() * 0.3;
-      const cx = x + Math.cos(a) * rx * k * 0.7, cz = z + Math.sin(a) * rz * k * 0.7;
-      g.moveTo(cx + rx * 0.45, cz); g.ellipse(cx, cz, rx * 0.45, rz * 0.45, 0, 0, 7);
-    }
-    g.moveTo(x + rx * 0.7, z); g.ellipse(x, z, rx * 0.7, rz * 0.7, 0, 0, 7);
-  });
+function groundMaterial() {
+  const m = toon({ color: 0xffffff });
+  m.onBeforeCompile = s => {
+    GROUND.paving.forEach((t, i) => (s.uniforms['uP' + i] = { value: t }));
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP = transformed;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWP; uniform sampler2D uP0, uP1, uP2;
+float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { return vn(p) * 0.6 + vn(p * 2.3 + 7.0) * 0.28 + vn(p * 5.1 + 3.0) * 0.12; }
+/** Crisp blob mask from noise. */
+float blot(vec2 p, float k) { float n = fbm(p), w = fwidth(n) + 0.012; return smoothstep(k - w, k + w, n); }
+/** 1 on the tile, 0 in the joint; the joint fades out when it gets thinner than a pixel. */
+float tile(vec2 p, vec2 size, float joint, float bond, out vec2 id) {
+  vec2 q = p / size; float row = floor(q.y); q.x += bond * mod(row, 2.0); id = floor(q); vec2 f = (fract(q) - 0.5) * size, e = size * 0.5 - abs(f); float d = min(e.x, e.y), w = max(fwidth(p.x), fwidth(p.y)) * 0.75;
+  return mix(1.0, smoothstep(joint - w, joint + w, d), clamp(joint * 2.5 / w, 0.0, 1.0));
+}
+vec2 rot45(vec2 p) { return vec2(p.x - p.y, p.x + p.y) * 0.70711; }
+float edge(float v) { float d = (v - 0.5) * 3.2, w = fwidth(d) * 0.8 + 0.004; return smoothstep(-w, w, d); }
+float band(float v, float width) { float d = (v - 0.5) * 3.2, w = fwidth(d) * 0.8 + 0.004; return smoothstep(-w, w, d) * (1.0 - smoothstep(width - w, width + w, d)); }
+vec3 brick(vec2 p, bool diag) {
+  vec2 id; if (diag) p = rot45(p); float t = tile(p, vec2(0.46, 0.21), 0.012, 0.5, id), n = h1(id + 5.0);
+  vec3 col = n < 0.3 ? ${c(0xdf9f7c)} : n < 0.62 ? ${c(0xd68f6d)} : n < 0.86 ? ${c(0xe3ab88)} : ${c(0xcb8465)}; return mix(${c(0xb9785c)}, col, t);
+}
+vec3 slabs(vec2 p, bool diag) {
+  vec2 id; if (diag) p = rot45(p); float t = tile(p, vec2(0.95, 0.62), 0.016, 0.5, id), n = h1(id + 9.0);
+  vec3 col = n < 0.35 ? ${c(0xbfb8b0)} : n < 0.7 ? ${c(0xb4ada6)} : ${c(0xcac3ba)}; return mix(${c(0x9a938c)}, col, t);
+}
+vec3 plaza(vec2 p) {
+  // Terracotta squares crossed by green and grey bands; white tiles cut corner to corner where they meet.
+  vec2 q = mod(p, 2.4), id; float w = max(fwidth(p.x), fwidth(p.y)); bool bx = q.x < 0.44, bz = q.y < 0.44;
+  vec3 col; float t;
+  if (bx && bz) { float d = (q.x - q.y); col = mix(${c(0xf6eee0)}, ${c(0x55656b)}, smoothstep(-w, w, d)); t = tile(p, vec2(2.4), 0.0, 0.0, id); t = 1.0; }
+  else if (bx || bz) { float a = bx ? q.y - 0.44 : q.x - 0.44; bool green = mod(floor(a / 0.49), 2.0) < 0.5; col = green ? ${c(0x6f9b83)} : ${c(0xa9aca8)}; t = tile(bx ? vec2(q.y - 0.44, q.x) : vec2(q.x - 0.44, q.y), vec2(0.49, 0.44), 0.012, 0.0, id); }
+  else { t = tile(q - 0.44, vec2(0.49), 0.012, 0.0, id); float n = h1(id + floor(p / 2.4) * 7.0); col = n < 0.4 ? ${c(0xdc8f68)} : n < 0.75 ? ${c(0xd38460)} : ${c(0xe39d76)}; }
+  return mix(${c(0xc9b39a)}, col, t);
+}
+vec3 patio(vec2 p) { vec2 id; float t = tile(p, vec2(0.42), 0.013, 0.0, id), n = h1(id); return mix(${c(0xc99a7b)}, n < 0.5 ? ${c(0xe0946b)} : n < 0.8 ? ${c(0xd98a62)} : ${c(0xe7a37c)}, t); }
+vec3 groundColour(vec3 w) {
+  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
+  vec3 col = mix(${c(0xbcc07a)}, ${c(0xadb56c)}, blot(p * 0.16, 0.52)); col = mix(col, ${c(0xcdc68c)}, blot(p * 0.22 + 40.0, 0.66));
+  vec3 lawn = mix(${c(0xa3c46a)}, ${c(0x97ba60)}, blot(p * 0.2, 0.5)); lawn = mix(lawn, ${c(0xb1cf77)}, blot(p * 0.31 + 11.0, 0.66));
+  float tuft = step(0.93, h1(floor(p * 3.1))) * step(length(fract(p * 3.1) - 0.5), 0.16); lawn = mix(lawn, ${c(0x86ab54)}, tuft); col = mix(col, ${c(0x9fa85f)}, tuft);
+  col = mix(col, lawn, edge(a.r)); col = mix(col, ${c(0x8bad58)}, band(a.r, 0.09));
+  vec3 sand = mix(${c(0xf0dcae)}, ${c(0xe9d2a0)}, blot(p * vec2(0.22, 0.5), 0.52)); sand = mix(sand, ${c(0xf6e6c0)}, blot(p * vec2(0.3, 0.7) + 21.0, 0.68)); sand = mix(sand, ${c(0xd9bd8a)}, step(0.965, h1(floor(p * 7.0))));
+  if (w.z > 20.0) { float wet = smoothstep(0.0, 0.03 + fwidth(w.y), ${(SEA + 0.24).toFixed(2)} + 0.1 * sin(p.x * 0.55) + 0.06 * sin(p.x * 1.7) - w.y); sand = mix(sand, ${c(0xcdb081)}, wet); }
+  col = mix(col, sand, edge(a.g));
+  vec3 soil = mix(${c(0x9a7150)}, ${c(0x85603f)}, smoothstep(-0.15, 0.15, sin(p.y * 3.59 + 0.4 * sin(p.x * 1.3)))); soil = mix(soil, ${c(0xb08a66)}, step(0.94, h1(floor(p * 5.0)))); col = mix(col, soil, edge(a.b)); col = mix(col, ${c(0x74543a)}, band(a.b, 0.07));
+  bool diag = p.x < -22.0 && p.y > -40.0; vec3 br = brick(p, diag), sl = slabs(p, diag);
+  col = mix(col, br, edge(b.r)); col = mix(col, ${c(0xc9beb0)}, band(b.r, 0.16));
+  float inside = edge(b.r); col = mix(col, sl, edge(b.g)); col = mix(col, ${c(0x8f8881)}, band(b.g, 0.07));
+  vec3 as = mix(${c(0xa49da6)}, ${c(0x9992a0)}, blot(p * 0.12 + 3.0, 0.5)); as = mix(as, ${c(0xb3acb3)}, step(0.95, h1(floor(p * 9.0)))); as = mix(as, ${c(0x8c8593)}, step(0.965, h1(floor(p * 8.0) + 50.0)));
+  col = mix(col, as, edge(b.b)); col = mix(col, ${c(0xd8d0c5)}, band(b.b, 0.14));
+  col = mix(col, patio(p), edge(d.r)); col = mix(col, ${c(0xc77d56)}, band(d.r, 0.12));
+  col = mix(col, plaza(p + vec2(1.2, 0.0)), edge(d.g)); col = mix(col, ${c(0xeee4d2)}, band(d.g, 0.2));
+  vec3 path = mix(${c(0xe6d2a8)}, ${c(0xdcc698)}, blot(p * 0.5, 0.55)); path = mix(path, ${c(0xc9b184)}, step(0.95, h1(floor(p * 6.0)))); col = mix(col, path, edge(d.b)); col = mix(col, ${c(0xcdb583)}, band(d.b, 0.07));
+  return col;
+}`).replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = groundColour(vWP);');
+  };
+  return m;
+}
 
-  g.fillStyle = css(0xa9b46c); g.fillRect(GX0, GZ0, 150, 100);
-  for (let i = 0; i < 90; i++) patch(i % 2 ? 0xb3bd76 : 0x9fab63, GX0 + r() * 150, GZ0 + r() * 62, 2 + r() * 5, 1.5 + r() * 3, 9);
-  // Beach.
-  g.fillStyle = css(P.sand); g.fillRect(GX0, 14.6, 150, 40);
-  for (let i = 0; i < 60; i++) patch(i % 2 ? 0xebdab2 : 0xdfca9b, GX0 + r() * 150, 18 + r() * 12, 2 + r() * 4, 0.7 + r() * 1.5, 8);
-  fill(0xcdb584, () => { g.rect(GX0, 29.2, 150, 30); });
-  // Lanes and streets.
-  const lane = 0xdccdb0, laneDark = 0xcdbc9c;
-  fill(lane, () => { rr(-40, -4.5, 84, 6.6, 2); rr(-36.5, -34, 5, 32, 2); rr(-33, 0, 4.5, 10, 1.5); rr(27, 0, 4.5, 10, 1.5); rr(-5, -2, 10, 12, 1); });
-  fill(lane, () => { rr(15, -21, 26, 18, 2.5); rr(-29, -16, 16, 13, 2); rr(40, -12, 5, 13, 2); });
-  for (let i = 0; i < 260; i++) {
-    const x = -39 + r() * 80, z = -4.2 + r() * 6; fill(laneDark, () => rr(x, z, 0.5 + r() * 0.6, 0.35, 0.15));
-  }
-  for (let i = 0; i < 150; i++) { const x = 15.5 + r() * 24.5, z = -20.5 + r() * 16; fill(laneDark, () => rr(x, z, 0.5 + r() * 0.6, 0.35, 0.15)); }
-  // Plaza: warm tiles in rings around the fountain.
-  fill(0xe4d6bb, () => rr(-14, -26, 28, 30, 2));
-  g.save(); g.beginPath(); rr(-13.5, -25.5, 27, 29, 1.7); g.clip();
-  for (let k = 12; k > 0; k--) fill(k % 2 ? 0xd9a988 : 0xe7dac1, () => g.ellipse(FOUNTAIN.x, FOUNTAIN.z, k * 1.75, k * 1.75, 0, 0, 7));
-  g.strokeStyle = 'rgba(120,80,60,.16)'; g.lineWidth = 0.05;
-  for (let a = 0; a < 40; a++) { g.beginPath(); g.moveTo(0, -9); g.lineTo(Math.cos((a / 40) * 6.2832) * 26, -9 + Math.sin((a / 40) * 6.2832) * 26); g.stroke(); }
-  g.restore();
-  // Promenade with waves, because "ola" also means wave.
-  fill(0xe9dfc9, () => g.rect(GX0, 7, 150, 7.7));
-  fill(0xe9dfc9, () => g.ellipse(0, 13, 7.6, 7.6, 0, 0, 7));
-  g.save(); g.beginPath(); g.rect(GX0, 7.3, 150, 7.1); g.clip();
-  g.strokeStyle = css(0xc9b795); g.lineWidth = 0.42;
-  for (let k = 0; k < 6; k++) { g.beginPath(); for (let x = GX0; x <= GX1; x += 0.25) g.lineTo(x, 7.6 + k * 1.35 + Math.sin(x * 0.9) * 0.42); g.stroke(); }
-  g.restore();
-  fill(0xc9b795, () => { g.arc(0, 13.6, 3.4, 0, 7); }); fill(0xe9dfc9, () => g.arc(0, 13.6, 2.9, 0, 7));
-  g.save(); g.translate(0, 13.6); g.fillStyle = css(0xc8714e); g.beginPath();
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.2832, k = i % 2 ? 1 : 2.6; g.lineTo(Math.cos(a) * k, Math.sin(a) * k); } g.fill(); g.restore();
-  // Home garden.
-  fill(0x9db35f, () => rr(-62, -30, 24, 24, 1)); fill(0xdfcfb2, () => { rr(-60, -23.5, 16, 3.4, 0.6); rr(-45.2, -23, 2.6, 18, 0.8); });
-  fill(0x8a6549, () => rr(-60.6, -17, 6.4, 7.4, 0.7)); fill(0x7a583f, () => { for (let i = 0; i < 4; i++) rr(-60.2, -16.5 + i * 1.75, 5.6, 0.95, 0.4); });
-  // Camper pitch.
-  patch(0xcdb887, -55, 1, 11, 5.4); patch(0xc2ab79, -52, 2, 4.6, 2.8);
-  // Orchard.
-  patch(0x93a557, HILL.x, HILL.z, 12, 8); fill(lane, () => g.ellipse(HILL.x, HILL.z - 1.5, 3.2, 2.4, 0, 0, 7));
-  // Park.
-  fill(0x9cb760, () => rr(43, -34, 27, 39, 3)); patch(0xe0cda0, 50, -16, 8.5, 5.4);
-  patch(0xc7b98a, POND.x, POND.z, POND.rx * 1.35, POND.rz * 1.4, 18); fill(0x6f9b8c, () => g.ellipse(POND.x, POND.z, POND.rx * 0.95, POND.rz * 0.95, 0, 0, 7));
-  for (let i = 0; i < 5; i++) fill(i % 2 ? 0x93b058 : 0xa6c069, () => g.rect(49.5 + i * 3.4, -9, 3.4, 10));
-  g.strokeStyle = '#f3ecdd'; g.lineWidth = 0.16; g.strokeRect(49.5, -9, 17, 10); g.beginPath(); g.arc(49.5, -4, 2, -1.57, 1.57); g.stroke(); g.strokeRect(63, -7, 3.5, 6);
-  // Flowers and tufts.
-  for (let i = 0; i < 900; i++) {
-    const x = GX0 + r() * 150, z = GZ0 + r() * 57;
-    if ((x > -42 && x < 42 && z > -27) || z > 6.6) continue;
-    if (i % 3) fill(i % 2 ? 0x8fa054 : 0xbcc782, () => { g.ellipse(x, z, 0.13, 0.05, r() * 3, 0, 7); });
-    else fill([0xf6efe0, 0xeec35a, 0xd98aa8][i % 9 / 3 | 0], () => g.arc(x, z, 0.07, 0, 7));
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+/** Level the ground under the shop and around the trees on the hill, so floors and flower beds sit flat. */
+function level() {
+  const H = GROUND.heights, set = (x0: number, x1: number, z0: number, z1: number, f: (x: number, z: number, h: number) => number) => { for (let j = Math.floor((z0 - GZ0) / CELL); j <= (z1 - GZ0) / CELL; j++) for (let i = Math.floor((x0 - GX0) / CELL); i <= (x1 - GX0) / CELL; i++) { const k = j * (NX + 1) + i; H[k] = Math.round(f(GX0 + i * CELL, GZ0 + j * CELL, H[k] / 1000) * 1000); } };
+  const M = PAK.town.extra.mish as { x: number; z: number; y: number; ry: number; w: number; d: number }, C0 = Math.cos(M.ry), S0 = Math.sin(M.ry);
+  set(M.x - 12, M.x + 12, M.z - 12, M.z + 12, (x, z, h) => { const dx = x - M.x, dz = z - M.z, lx = dx * C0 - dz * S0, lz = dx * S0 + dz * C0, out = Math.max(Math.abs(lx) - M.w / 2, -lz - M.d, lz - 0.15), k = clamp(1 - (out - 0.1) / (lz > 0 ? 1.5 : 0.5)); return h + (M.y - 0.04 - h) * k; });
+  for (const [cx, cz] of [[57, -52], [74.5, -51.5], [59.5, -60.5], [78, -58], [70.5, -62.4], [51, -58], [52, -50.5], [54.8, -48.4]]) { const y = heightAt(cx, cz); set(cx - 3, cx + 3, cz - 3, cz + 3, (x, z, h) => h + (y - h) * clamp(1 - (Math.hypot(x - cx, z - cz) - 1.2) / 1.5)); }
 }
 
 export function buildTerrain(scene: THREE.Scene) {
-  const nx = (GX1 - GX0) / CELL, nz = (GZ1 - GZ0) / CELL;
-  const pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx: number[] = [];
-  const heights = new Float32Array((nx + 1) * (nz + 1));
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const k = j * (nx + 1) + i, x = GX0 + i * CELL, z = GZ0 + j * CELL, h = heightAt(x, z);
-    pos.set([x, h, z], k * 3); uv.set([i / nx, 1 - j / nz], k * 2);
-    heights[i * (nz + 1) + j] = h;
-    if (i < nx && j < nz) idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
+  level();
+  const pos = new Float32Array((NX + 1) * (NZ + 1) * 3), idx = new Uint32Array(NX * NZ * 6), heights = new Float32Array((NX + 1) * (NZ + 1)); let n = 0;
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+    const k = j * (NX + 1) + i, h = GROUND.heights[k] / 1000; pos[k * 3] = GX0 + i * CELL; pos[k * 3 + 1] = h; pos[k * 3 + 2] = GZ0 + j * CELL; heights[i * (NZ + 1) + j] = h;
+    if (i < NX && j < NZ) { idx.set([k, k + NX + 1, k + 1, k + 1, k + NX + 1, k + NX + 2], n); n += 6; }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(idx); geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: paintGround() }));
-  ground.receiveShadow = true; scene.add(ground);
-  world.createCollider(RAPIER.ColliderDesc.heightfield(nz, nx, heights, { x: GX1 - GX0, y: 1, z: GZ1 - GZ0 })
-    .setTranslation((GX0 + GX1) / 2, 0, (GZ0 + GZ1) / 2).setFriction(0.9).setCollisionGroups(G.world));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+  const ground = new THREE.Mesh(g, groundMaterial()); ground.receiveShadow = true; scene.add(ground);
+  world.createCollider(RAPIER.ColliderDesc.heightfield(NZ, NX, heights, { x: GX1 - GX0, y: 1, z: GZ1 - GZ0 }).setTranslation((GX0 + GX1) / 2, 0, (GZ0 + GZ1) / 2).setFriction(0.9).setCollisionGroups(G.world));
   // Nobody and nothing leaves the village.
-  for (const [x, z, w, d] of [[B.x0 - 1, 0, 2, 120], [B.x1 + 1, 0, 2, 120], [0, B.z0 - 1, 160, 2], [0, B.z1 + 1, 160, 2]] as const)
-    world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 15, d / 2).setTranslation(x, 8, z).setCollisionGroups(G.world));
+  for (const [x, z, w, d] of [[B.x0 - 1, 0, 2, 140], [B.x1 + 1, 0, 2, 140], [0, B.z0 - 1, 180, 2], [0, B.z1 + 1, 180, 2]] as const)
+    world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 15, d / 2).setTranslation(x, 5, z).setCollisionGroups(G.world));
 }
 
-/** Sea, foam line and ponds. Returns the per-frame update. */
+/** Sea with foam that follows the shore and the rocks, plus the pond and the fountain. Returns the per-frame update. */
 export function buildWater(scene: THREE.Scene) {
-  const seaGeo = new THREE.PlaneGeometry(260, 90, 90, 24).rotateX(-Math.PI / 2).translate(0, 0, 70);
-  const sea = new THREE.Mesh(seaGeo, new THREE.MeshLambertMaterial({ color: P.sea, transparent: true, opacity: 0.86 }));
-  sea.receiveShadow = true; scene.add(sea);
-  const foamGeo = new THREE.PlaneGeometry(150, 1, 150, 1).rotateX(-Math.PI / 2);
-  const foam = new THREE.Mesh(foamGeo, new THREE.MeshBasicMaterial({ color: 0xf6f4ea, transparent: true, opacity: 0.85 }));
-  scene.add(foam);
-  const flat = new THREE.MeshLambertMaterial({ color: 0x74b5ae, transparent: true, opacity: 0.85 });
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), flat);
-  pond.scale.set(POND.rx, 1, POND.rz); pond.position.set(POND.x, POND.y, POND.z); scene.add(pond);
-  const basin = new THREE.Mesh(new THREE.CircleGeometry(FOUNTAIN.r, 32).rotateX(-Math.PI / 2), flat);
-  basin.position.set(FOUNTAIN.x, FOUNTAIN.y, FOUNTAIN.z); scene.add(basin);
-  const p = seaGeo.attributes.position, f = foamGeo.attributes.position;
-  return (t: number) => {
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i);
-      p.setY(i, seaLevel(x, t) + (z > 34 ? Math.sin(z * 0.7 - t * 1.1 + Math.sin(x * 0.2)) * 0.05 : 0));
-    }
-    p.needsUpdate = true; seaGeo.computeVertexNormals();
-    for (let i = 0; i <= 150; i++) {
-      const x = -75 + i, y = seaLevel(x, t) , shore = 17 + (-2 - y) / 0.092 + Math.sin(x * 0.7 + t * 0.5) * 0.18;
-      f.setXYZ(i, x, y + 0.03, shore - 0.1); f.setXYZ(i + 151, x, y + 0.03, shore + 0.32 + Math.sin(x * 1.3 - t * 0.7) * 0.16);
-    }
-    f.needsUpdate = true;
-  };
+  const half = new Uint16Array(GROUND.heights.length); GROUND.heights.forEach((h, i) => (half[i] = THREE.DataUtils.toHalfFloat(h / 1000 - SEA)));
+  const depth = new THREE.DataTexture(half, NX + 1, NZ + 1, THREE.RedFormat, THREE.HalfFloatType); depth.minFilter = depth.magFilter = THREE.LinearFilter; depth.needsUpdate = true;
+  const u = { uT: { value: 0 }, uSwell: { value: 0 }, uH: { value: depth }, uCalm: { value: 0 }, uFog: { value: new THREE.Color(0xcfe9ee) } };
+  const make = (calm: number) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { ...u, uCalm: { value: calm } },
+    vertexShader: `uniform float uT, uSwell, uCalm; varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); if (uCalm < 0.5) w.y = ${SEA.toFixed(2)} + sin(uT * 0.8 + w.x * 0.05) * 0.05 + uSwell * (0.75 + 0.25 * sin(w.x * 0.12 + uT)); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uT, uCalm; uniform sampler2D uH; uniform vec3 uFog; varying vec3 vW;
+      float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        vec2 uv = ((vW.xz - vec2(${GX0}.0, ${GZ0}.0)) / ${CELL} + 0.5) / vec2(${NX + 1}.0, ${NZ + 1}.0); float d = vW.y - (${SEA.toFixed(2)}) - texture2D(uH, uv).r; if (vW.z > ${GZ1 - 1}.0 || abs(vW.x) > ${GX1 - 1}.0) d = 4.0;
+        if (uCalm > 0.5) d = max(d, 0.25);
+        float n = vn(vW.xz * 0.9 + vec2(uT * 0.25, uT * 0.12)), n2 = vn(vW.xz * vec2(0.35, 1.5) + vec2(uT * 0.3, -uT * 0.2)), aa = fwidth(d) + 0.01;
+        vec3 deep = ${c(0x3f9fb4)}, mid = ${c(0x5cb9c0)}, shallow = ${c(0x9adbd0)}; float e = d + (n - 0.5) * 0.5;
+        vec3 col = mix(shallow, mid, smoothstep(0.42 - aa, 0.42 + aa, e)); col = mix(col, deep, smoothstep(1.35 - aa, 1.35 + aa, e));
+        float w2 = fwidth(n2) + 0.01; col = mix(col, vec3(1.0), smoothstep(0.83 - w2, 0.83 + w2, n2) * (uCalm > 0.5 ? 0.18 : 0.3));
+        // The edge of the water runs up and down the sand, with a white lip.
+        float lap = 0.1 + 0.055 * sin(uT * 0.9 + vW.x * 0.35) + 0.04 * sin(uT * 0.5 - vW.x * 1.1) + 0.16 * (n - 0.5), f = 1.0 - smoothstep(0.07 - aa, 0.07 + aa, d - lap), l2 = lap + 0.3 + 0.1 * sin(uT * 0.7 + vW.x * 0.2); f = max(f, (1.0 - smoothstep(0.02, 0.02 + aa, abs(d - l2) - 0.03 * n)) * 0.65); if (uCalm > 0.5) { f = 0.0; lap = -1.0; }
+        col = mix(col, vec3(0.97, 0.98, 0.95), f); float dist = length(vW - cameraPosition); col = mix(col, uFog, smoothstep(70.0, 190.0, dist));
+        gl_FragColor = vec4(col, max(f, mix(0.72, 0.97, smoothstep(0.0, 1.4, d))) * smoothstep(-aa, aa, d - lap));
+        #include <colorspace_fragment>
+      }`
+  });
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(420, 220, 160, 40).rotateX(-Math.PI / 2).translate(0, SEA, 126), make(0)); sea.frustumCulled = false; sea.renderOrder = 1; scene.add(sea);
+  const calm = make(1), disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
+  const pond = new THREE.Mesh(disc, calm); pond.scale.set(POND.rx * 1.02, 1, POND.rz * 1.02); pond.position.set(POND.x, POND.y, POND.z); scene.add(pond);
+  const basin = new THREE.Mesh(disc, calm); basin.scale.set(FOUNTAIN.r + 0.08, 1, FOUNTAIN.r + 0.08); basin.position.set(FOUNTAIN.x, FOUNTAIN.y, FOUNTAIN.z); scene.add(basin);
+  return (t: number) => { u.uT.value = t; u.uSwell.value = swell.v; };
 }

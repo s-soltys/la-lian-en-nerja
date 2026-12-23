@@ -1,7 +1,7 @@
 import { LANGS, lang, setLang, t, type Key } from '../core/i18n';
 import { input } from '../core/input';
 import { audio } from '../core/audio';
-import { TASKS, type TaskId, type Tasks } from './tasks';
+import { AREAS, TASKS, type TaskId, type Tasks } from './tasks';
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const NAMES = ['Gaia', 'Elian'];
@@ -12,14 +12,14 @@ const KEYCAPS = [{ ola: 'H', grab: 'F', throw: 'T', jump: 'G', move: 'WASD' }, {
 export class UI {
   state: 'load' | 'title' | 'play' | 'pause' = 'load'; private row = 0; onStart = () => {}; onResume = () => {}; onRestart = () => {}; private queue: TaskId[] = []; private showing = false;
   constructor(private tasks: Tasks) {
-    $('#ui').innerHTML = `<div id="split"></div><div id="tab"></div><div id="note"></div><div id="banner"></div><div id="hints"></div>
-      <section id="title"><h1><span>Menuda</span> <em>Ola</em></h1><p class="sub"></p><div class="cards"><article id="c0" class="card gaia"></article><article id="c1" class="card elian"></article></div><button id="go"></button><p class="tip"></p><nav class="langs"></nav></section>
+    $('#ui').innerHTML = `<div id="tab"></div><div id="note"></div><div id="banner"></div><div id="hints"></div>
+      <section id="title"><h1><span></span><em></em></h1><p class="sub"></p><div class="cards"><article id="c0" class="card gaia"></article><article id="c1" class="card elian"></article></div><button id="go"></button><p class="tip"></p><nav class="langs"></nav></section>
       <section id="pause"><div class="paper"><h2></h2><ol></ol></div><div class="menu"></div></section>`;
     $('#go').onclick = () => { if (!input.count) input.slots[0] = { type: 'keys', index: 0, half: 'all', id: 'keys' }; this.onStart(); };
     tasks.onDone = id => { this.queue.push(id); this.next(); this.tab(); }; tasks.onCount = () => this.tab(true); this.words();
   }
   words() {
-    document.title = 'Menuda Ola'; $('.sub').textContent = t('subtitle'); $('.tip').textContent = t('side');
+    $('h1 span').textContent = t('title1'); $('h1 em').textContent = t('title2'); document.title = `${t('title1')} ${t('title2')}`; $('.sub').textContent = t('subtitle'); $('.tip').textContent = t('side');
     $('.langs').innerHTML = LANGS.map(l => `<button data-l="${l}" class="${l === lang ? 'on' : ''}">${{ es: 'Español', pl: 'Polski', en: 'English' }[l]}</button>`).join('');
     document.querySelectorAll<HTMLElement>('.langs button').forEach(b => (b.onclick = () => { setLang(b.dataset.l as typeof lang); this.words(); this.paper(); }));
     this.cards(); this.tab();
@@ -40,7 +40,7 @@ export class UI {
   tab(bump = false) { $('#tab').textContent = `🎁 ${this.tasks.got.size}/${TASKS.length}`; if (bump) { $('#tab').classList.remove('bump'); void $('#tab').offsetWidth; $('#tab').classList.add('bump'); } }
   private line(id: TaskId) { const k = TASKS.find(x => x.id === id)!, done = this.tasks.got.has(id), n = k.total && !done ? ` <small>${this.tasks.count[id] ?? 0}/${k.total}</small>` : ''; return `<span class="ic">${k.icon}</span><span class="tx ${done ? 'done' : ''}">${t(k.key as Key)}${n}</span>`; }
   paper() {
-    $('#pause h2').textContent = t('todo'); $('#pause ol').innerHTML = TASKS.map(k => `<li>${this.line(k.id)}</li>`).join('');
+    $('#pause h2').textContent = t('todo'); $('#pause ol').innerHTML = AREAS.map(a => `<li class="area"><h3>${t(a.key)}</h3><ul>${a.list.map(k => `<li>${this.line(k.id)}</li>`).join('')}</ul></li>`).join('');
     const items: [string, () => void][] = [[t('resume'), () => this.onResume()], [`${t('sound')} ${audio.muted ? '🔇' : '🔊'}`, () => { audio.toggleMute(); this.paper(); }], [{ es: 'Español', pl: 'Polski', en: 'English' }[lang], () => { setLang(LANGS[(LANGS.indexOf(lang) + 1) % 3]); this.words(); this.paper(); }], [t('restart'), () => this.onRestart()]];
     $('.menu').innerHTML = items.map(([l], i) => `<button class="${i === this.row ? 'on' : ''}">${l}</button>`).join('') + [0, 1].map(i => this.help(i, true)).join('');
     document.querySelectorAll<HTMLElement>('.menu button').forEach((b, i) => (b.onclick = () => { this.row = i; items[i][1](); })); this.pick = items.map(x => x[1]);
@@ -52,7 +52,6 @@ export class UI {
   }
   banner(text: string, sub: string, ms = 6000) { $('#banner').innerHTML = `<b>${text}</b><span>${sub}</span>`; $('#banner').classList.add('show'); setTimeout(() => $('#banner').classList.remove('show'), ms); }
   set(s: UI['state']) { this.state = s; document.body.dataset.state = s; this.seen = ''; if (s === 'pause') { this.row = 0; this.paper(); } this.cards(); this.hints(); }
-  splitLine(s: number) { $('#split').style.opacity = String(s); }
   /** Menus answer to either child. */
   update() {
     this.cards(); const c = input.state;

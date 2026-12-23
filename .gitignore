@@ -1,5 +1,9 @@
-node_modules
-dist
-.shots
-.DS_Store
+*.blend1
 *.log
+.DS_Store
+.notes
+.shots
+__pycache__
+art/tmp
+dist
+node_modules

@@ -5,7 +5,7 @@ import { audio } from '../core/audio';
 import { fx } from '../game/fx';
 import type { Prop } from '../world/props';
 import { waterAt } from '../world/terrain';
-import { Rig, type Look } from './person';
+import { Rig, type LookId } from './person';
 
 /** Anyone with two legs: a capsule that is steered by velocity, with a rig on top. */
 export abstract class Actor {
@@ -15,9 +15,9 @@ export abstract class Actor {
   yaw = 0; vel = new THREE.Vector3(); grounded = true; wading = 0; held: Prop | null = null; hat: Prop | null = null;
   readonly r: number; readonly half: number; ghost = false; t = 0;
   protected wantX = 0; protected wantZ = 0;
-  constructor(scene: THREE.Scene, look: Look, x: number, y: number, z: number, r: number, mass: number) {
+  constructor(scene: THREE.Scene, look: LookId, x: number, y: number, z: number, r: number, mass: number) {
     this.rig = new Rig(look); scene.add(this.rig.root);
-    this.r = r; this.half = Math.max(0.05, look.h * 0.92 / 2 - r);
+    this.r = r; this.half = Math.max(0.05, this.rig.height * 0.92 / 2 - r);
     this.pos.set(x, y, z); this.prev.copy(this.pos);
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + this.half + r + 0.02, z).lockRotations().setCanSleep(false));
     this.col = world.createCollider(RAPIER.ColliderDesc.capsule(this.half, r).setMass(mass).setFriction(0).setRestitution(0).setCollisionGroups(G.actor), this.body);

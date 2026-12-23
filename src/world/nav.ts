@@ -16,9 +16,13 @@ export function buildNav() {
     const x = cx(i) + 0.087, z = cz(i) + 0.061, top = Math.max(heightAt(x, z), SEA) + 2.6, d = ray(x, top, z, 0, -1, 0, 6);
     if (d === null || d < 0.01) continue;
     const y = top - d;
-    if (y < SEA - 0.25 || world.intersectionWithShape({ x, y: y + 0.62, z }, { x: 0, y: 0, z: 0, w: 1 }, probe, undefined, G.rayWorld)) continue;
+    if (y < SEA - 0.25 || world.intersectionWithShape({ x, y: y + 0.66, z }, { x: 0, y: 0, z: 0, w: 1 }, probe, undefined, G.rayWorld)) continue;
     surf[i] = y;
   }
+  // Keep only what can be reached on foot: bench tops and fountain rims are not places to stand.
+  const reach = new Uint8Array(W * H), todo = [cell(1.5, -43.5)]; reach[todo[0]] = 1;
+  while (todo.length) { const c = todo.pop()!; for (const d of [1, -1, W, -W]) { const n = c + d; if (n >= 0 && n < W * H && !reach[n] && open(n) && Math.abs(surf[c] - surf[n]) < 0.6) { reach[n] = 1; todo.push(n); } } }
+  for (let i = 0; i < W * H; i++) if (!reach[i]) surf[i] = NaN;
   for (let i = 0; i < W * H; i++) for (const d of [1, -1, W, -W]) if (!open(i + d)) near[i] = 1;
 }
 export const walkable = (x: number, z: number) => open(cell(x, z));

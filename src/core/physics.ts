@@ -41,6 +41,6 @@ export function ray(ox: number, oy: number, oz: number, dx: number, dy: number, 
 
 /** Top of whatever solid thing is at this spot, so the pier counts as ground. */
 export function floorAt(x: number, z: number, ground: number): number {
-  const top = Math.max(ground, -3.2) + 2.4, d = ray(x + 0.013, top, z + 0.017, 0, -1, 0, 7);
+  const top = ground + 2.4, d = ray(x + 0.013, top, z + 0.017, 0, -1, 0, 7);
   return d === null || d < 0.02 ? ground : top - d;
 }

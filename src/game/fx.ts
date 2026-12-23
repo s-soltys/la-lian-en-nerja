@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { toon } from '../core/look';
 import { rand } from '../core/model';
 import { heightAt } from '../world/terrain';
 
-const N = 700;
+const N = 700, M = 420;
 interface Bit { on: boolean; p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; size: number; g: number; spin: number; bounce: boolean }
 /** Small coloured bits for water, crumbs, dust and confetti, plus comic speech bubbles. */
 class Effects {
@@ -10,9 +11,16 @@ class Effects {
   private bubbles: { s: THREE.Sprite; at: THREE.Object3D | null; h: number; age: number; life: number; size: number }[] = [];
   private rings: { m: THREE.Mesh; age: number; max: number; r: number }[] = [];
   private tex = new Map<string, { t: THREE.Texture; w: number; h: number }>();
+  /** Flat marks on the ground: paint, footprints, puddles. */
+  private marks!: THREE.InstancedMesh; private markAt = 0; private markEnd: { t: number; m: THREE.Matrix4 }[] = []; private clock = 0;
+  mark(x: number, z: number, w: number, d: number, ry: number, color: number, life = 25, y = heightAt(x, z)) {
+    const i = this.markAt; this.markAt = (i + 1) % M; const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.012 + (i % 9) * 0.0012, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(w, 1, d));
+    this.marks.setMatrixAt(i, m); this.marks.setColorAt(i, this.col.set(color)); this.marks.instanceMatrix.needsUpdate = true; this.marks.instanceColor!.needsUpdate = true; this.markEnd[i] = { t: this.clock + life, m };
+  }
+  splat(x: number, z: number, color: number, size = 1) { for (let i = 0; i < 9; i++) { const a = i * 0.72 + rand(0.5), r = i ? rand(0.4, 1.1) * size : 0, k = i ? rand(0.12, 0.34) * size : 0.8 * size; this.mark(x + Math.cos(a) * r, z + Math.sin(a) * r, k, k * rand(0.8, 1.2), a, color, 90); } }
   init(scene: THREE.Scene) {
-    this.scene = scene;
-    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), N);
+    this.scene = scene; const nil = new THREE.Matrix4().makeScale(0, 0, 0); this.marks = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), M); this.marks.frustumCulled = false; for (let i = 0; i < M; i++) { this.marks.setMatrixAt(i, nil); this.marks.setColorAt(i, new THREE.Color(1, 1, 1)); } scene.add(this.marks);
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), toon(), N);
     this.mesh.frustumCulled = false; scene.add(this.mesh);
     const m = new THREE.Matrix4().makeScale(0, 0, 0), c = new THREE.Color(1, 1, 1);
     for (let i = 0; i < N; i++) { this.mesh.setMatrixAt(i, m); this.mesh.setColorAt(i, c); this.bits.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 0, g: 0, spin: 0, bounce: false }); }
@@ -56,6 +64,7 @@ class Effects {
   }
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private s = new THREE.Vector3();
   update(dt: number) {
+    this.clock += dt; for (let i = 0; i < this.markEnd.length; i++) { const k = this.markEnd[i]; if (k && this.clock > k.t) { this.marks.setMatrixAt(i, this.m.makeScale(0, 0, 0)); this.marks.instanceMatrix.needsUpdate = true; delete this.markEnd[i]; } }
     for (let i = 0; i < N; i++) {
       const b = this.bits[i]; if (!b.on) continue;
       b.life -= dt; b.v.y -= b.g * dt; b.p.addScaledVector(b.v, dt);

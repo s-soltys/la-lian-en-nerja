@@ -165,6 +165,32 @@ class AudioEngine {
   whistle() { this.tone(2100, 0.12, 0.12, 'sine', 1.02); this.tone(2100, 0.4, 0.12, 'sine', 0.98, (this.ctx?.currentTime ?? 0) + 0.17); }
   boom() { this.tone(110, 0.5, 0.5, 'sine', 0.3); this.burst(1500, 0.6, 0.5, 0.2, 'bandpass', 0.3); }
 
+  private get now() { return this.ctx?.currentTime ?? 0; }
+  tock(v: number) { this.tone(700, 0.04, 0.1 * v + 0.02, 'triangle', 0.7); }
+  honk(pitch = 1, vol = 1) { for (const w of [0, 0.19]) for (const f of [392, 494]) this.tone(f * pitch, 0.14, 0.13 * vol, 'sawtooth', 0.99, this.now + w + 0.001); }
+  bellSmall(v: number) { for (const w of [0, 0.22]) for (const m of [1, 2.7]) this.tone(1180 * m, 0.5 / m, 0.16 * v / m, 'sine', 1, this.now + w + 0.001); }
+  alarm(v: number) { this.tone(880, 0.19, 0.12 * v, 'square', 1, this.now + 0.001); this.tone(620, 0.19, 0.12 * v, 'square', 1, this.now + 0.21); }
+  slide() { this.tone(900, 0.55, 0.22, 'sine', 0.22); this.burst(1800, 1, 0.3, 0.08, 'bandpass', 0.4); }
+  rise() { this.tone(240, 0.9, 0.2, 'sine', 4.2); }
+  doorbell() { this.tone(660, 0.5, 0.25, 'sine', 1, this.now + 0.001); this.tone(1320, 0.3, 0.07, 'sine', 1, this.now + 0.001); this.tone(523, 0.7, 0.25, 'sine', 1, this.now + 0.36); }
+  burp() { this.tone(130, 0.3, 0.32, 'sawtooth', 0.6); this.burst(300, 2, 0.25, 0.2, 'lowpass', 0.6); }
+  munch() { for (let i = 0; i < 3; i++) this.burst(rand(900, 1500), 1.4, 0.06, 0.24, 'bandpass', 0.7, this.now + i * 0.16 + 0.001); }
+  pop() { this.burst(1600, 0.7, 0.07, 0.6, 'bandpass', 0.4); this.tone(300, 0.06, 0.3, 'sine', 0.5); }
+  baby(happy: boolean, v = 1) { const t = this.now + 0.001; if (happy) for (let i = 0; i < 5; i++) this.tone(rand(560, 720), 0.09, 0.2 * v, 'triangle', 1.4, t + i * 0.13); else for (let i = 0; i < 3; i++) { this.tone(620, 0.42, 0.13 * v, 'sawtooth', 0.7, t + i * 0.5); this.tone(930, 0.42, 0.06 * v, 'sawtooth', 0.7, t + i * 0.5); } }
+  /** One key of the floor piano, white keys from C. */
+  note(i: number, vol = 0.6) { const m = 60 + [0, 2, 4, 5, 7, 9, 11, 12][((i % 8) + 8) % 8]; this.pluck(m + 12, vol, this.now + 0.001, this.out); this.tone(440 * 2 ** ((m - 69) / 12), 0.7, vol * 0.4, 'triangle'); }
+  private toyAt = 0;
+  /** Shouting with an instrument in your hands plays the next note of a carol. */
+  toy(kind: string) {
+    if (!this.ctx) return; const t = this.now + 0.001, tune = this.tune.filter(Boolean), m = tune[this.toyAt++ % tune.length], f = 440 * 2 ** ((m - 69) / 12);
+    if (kind === 'brass') for (const k of [1, 2, 3]) this.tone(f * k, 0.32, 0.22 / k, 'sawtooth', 1, t);
+    else if (kind === 'bells') { this.tone(f * 2, 0.7, 0.3, 'sine', 1, t); this.tone(f * 5.4, 0.25, 0.08, 'sine', 1, t); }
+    else if (kind === 'pluck') for (const k of [0, -5, -8]) this.pluck(m + k, 0.5, t, this.out);
+    else if (kind === 'drum') for (const w of [0, 0.12, 0.24]) { this.tone(180, 0.16, 0.5, 'sine', 0.5, t + w); this.burst(1400, 0.8, 0.07, 0.3, 'bandpass', 1, t + w); }
+    else if (kind === 'shake') for (let i = 0; i < 4; i++) this.burst(5200, 2, 0.06, 0.4, 'bandpass', 1, t + i * 0.09);
+    else if (kind === 'rumble') this.tone(95, 0.6, 0.6, 'sawtooth', 0.8, t); else { this.tone(900, 0.13, 0.3, 'square', 1.5, t); this.tone(1300, 0.12, 0.25, 'square', 0.7, t + 0.13); }
+  }
+
   // ---------- guitar ----------
   private string(midi: number): AudioBuffer {
     const key = 's' + midi, old = this.cache.get(key);

@@ -7,14 +7,17 @@ import * as THREE from 'three';
 import { audio } from './core/audio';
 import { t } from './core/i18n';
 import { input } from './core/input';
-import { STEP, initPhysics } from './core/physics';
-import { Game } from './game/game';
+import { STEP, floorAt, initPhysics } from './core/physics';
+import { Game, START } from './game/game';
+import { loadAssets } from './world/assets';
 import { UI } from './game/ui';
 import { findPath, walkable } from './world/nav';
+import { heightAt } from './world/terrain';
 import { View } from './game/view';
 
 async function boot() {
-  await Promise.all([initPhysics(), document.fonts.load('800 40px "Baloo 2"', '¡OLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);
+  const bar = document.querySelector<HTMLElement>('#loading i')!; document.querySelector('#loading span')!.textContent = t('loading');
+  await Promise.all([loadAssets(n => (bar.style.width = `${Math.round(n * 100)}%`)), initPhysics(), document.fonts.load('800 40px "Baloo 2"', '¡OLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);
   const scene = new THREE.Scene(), view = new View(document.querySelector('canvas')!, scene), game = new Game(scene), ui = new UI(game.tasks);
   audio.warm();
   const wake = () => audio.start(); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
@@ -22,7 +25,7 @@ async function boot() {
   input.onJoin = i => { wake(); audio.ola(i); if (ui.state === 'play') enter(i); };
   const enter = (i: number) => {
     const p = game.players[i as 0 | 1], o = game.players[i ? 0 : 1]; if (p.active) return;
-    p.setActive(true); if (o.active) p.teleport(o.pos.x + 0.9, o.pos.y + 0.4, o.pos.z + 0.4); else p.teleport(i ? 1.2 : -1.2, 0.1, 0.6); ui.flashHints(true); hintsUntil = game.time + 14;
+    p.setActive(true); if (o.active) p.teleport(o.pos.x + 0.9, o.pos.y + 0.4, o.pos.z + 0.4); else { const [x, z] = START[i]; p.teleport(x, heightAt(x, z) + 0.1, z); } ui.flashHints(true); hintsUntil = game.time + 14;
   };
   let hintsUntil = 0;
   ui.onStart = () => { wake(); ui.set('play'); view.cut(); for (const i of [0, 1]) if (input.slots[i]) enter(i); };
@@ -41,12 +44,12 @@ async function boot() {
       while (acc >= STEP) { game.fixed(); acc -= STEP; if (first) { first = false; for (const c of input.state) for (const k in c.hit) c.hit[k as keyof typeof c.hit] = false; } }
       if (first) for (const i of [0, 1] as const) held[i] = { ...held[i], ...pickHits(i) }; // no physics step this frame: keep the press for the next one
     }
-    game.frame(ui.state === 'pause' ? 0 : dt, acc / STEP); view.render(game, dt, ui.state === 'title'); ui.splitLine(view.split);
+    game.playing = ui.state !== 'title'; game.focus.copy(view.focus); game.frame(ui.state === 'pause' ? 0 : dt, acc / STEP); view.render(game, dt, ui.state === 'title');
     if (hintsUntil && game.time > hintsUntil) { hintsUntil = 0; ui.flashHints(false); }
   };
   const held: Record<string, boolean>[] = [{}, {}];
   const pickHits = (i: 0 | 1) => Object.fromEntries(Object.entries(input.state[i].hit).filter(([, v]) => v));
   const update = input.update.bind(input); input.update = join => { update(join); for (const i of [0, 1] as const) { Object.assign(input.state[i].hit, held[i]); held[i] = {}; } };
-  requestAnimationFrame(loop); Object.assign(window, { ola: { game, view, ui, input, audio, THREE, findPath, walkable } }); document.body.classList.add('ready');
+  requestAnimationFrame(loop); Object.assign(window, { ola: { game, view, ui, input, audio, THREE, findPath, walkable, floorAt: (x: number, z: number) => floorAt(x, z, heightAt(x, z)) } }); document.body.classList.add('ready');
 }
-boot().catch(e => { console.error(e); document.querySelector('#loading')!.textContent = 'Uy… ' + (e?.message ?? e); });
+boot().catch(e => { console.error(e); document.querySelector('#loading span')!.textContent = 'Uy… ' + (e?.message ?? e); });
