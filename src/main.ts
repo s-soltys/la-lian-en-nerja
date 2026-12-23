@@ -1,0 +1,52 @@
+import '@fontsource/baloo-2/latin-800.css';
+import '@fontsource/baloo-2/latin-ext-800.css';
+import '@fontsource/patrick-hand/latin-400.css';
+import '@fontsource/patrick-hand/latin-ext-400.css';
+import './style.css';
+import * as THREE from 'three';
+import { audio } from './core/audio';
+import { t } from './core/i18n';
+import { input } from './core/input';
+import { STEP, initPhysics } from './core/physics';
+import { Game } from './game/game';
+import { UI } from './game/ui';
+import { findPath, walkable } from './world/nav';
+import { View } from './game/view';
+
+async function boot() {
+  await Promise.all([initPhysics(), document.fonts.load('800 40px "Baloo 2"', '¡OLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);
+  const scene = new THREE.Scene(), view = new View(document.querySelector('canvas')!, scene), game = new Game(scene), ui = new UI(game.tasks);
+  audio.warm();
+  const wake = () => audio.start(); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
+  // Browsers do not count a gamepad press as permission for sound, so also try when a pad is used.
+  input.onJoin = i => { wake(); audio.ola(i); if (ui.state === 'play') enter(i); };
+  const enter = (i: number) => {
+    const p = game.players[i as 0 | 1], o = game.players[i ? 0 : 1]; if (p.active) return;
+    p.setActive(true); if (o.active) p.teleport(o.pos.x + 0.9, o.pos.y + 0.4, o.pos.z + 0.4); else p.teleport(i ? 1.2 : -1.2, 0.1, 0.6); ui.flashHints(true); hintsUntil = game.time + 14;
+  };
+  let hintsUntil = 0;
+  ui.onStart = () => { wake(); ui.set('play'); view.cut(); for (const i of [0, 1]) if (input.slots[i]) enter(i); };
+  ui.onResume = () => ui.set('play'); ui.onRestart = () => { game.tasks.reset(); location.reload(); };
+  game.onParty = () => ui.banner(t('fiesta'), t('fiestaGo'), 9000);
+  ui.set('title');
+  let last = performance.now(), acc = 0;
+  const loop = (now: number) => {
+    requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    input.update(ui.state !== 'pause'); const was = ui.state; ui.update();
+    // A press that used a menu must not also do something in the village.
+    if (ui.state !== was) for (const c of input.state) for (const k in c.hit) c.hit[k as keyof typeof c.hit] = false;
+    if (ui.state === 'play' && input.state.some(c => c.hit.menu)) ui.set('pause');
+    if (ui.state !== 'pause') {
+      acc = Math.min(acc + dt, STEP * 5); let first = true;
+      while (acc >= STEP) { game.fixed(); acc -= STEP; if (first) { first = false; for (const c of input.state) for (const k in c.hit) c.hit[k as keyof typeof c.hit] = false; } }
+      if (first) for (const i of [0, 1] as const) held[i] = { ...held[i], ...pickHits(i) }; // no physics step this frame: keep the press for the next one
+    }
+    game.frame(ui.state === 'pause' ? 0 : dt, acc / STEP); view.render(game, dt, ui.state === 'title'); ui.splitLine(view.split);
+    if (hintsUntil && game.time > hintsUntil) { hintsUntil = 0; ui.flashHints(false); }
+  };
+  const held: Record<string, boolean>[] = [{}, {}];
+  const pickHits = (i: 0 | 1) => Object.fromEntries(Object.entries(input.state[i].hit).filter(([, v]) => v));
+  const update = input.update.bind(input); input.update = join => { update(join); for (const i of [0, 1] as const) { Object.assign(input.state[i].hit, held[i]); held[i] = {}; } };
+  requestAnimationFrame(loop); Object.assign(window, { ola: { game, view, ui, input, audio, THREE, findPath, walkable } }); document.body.classList.add('ready');
+}
+boot().catch(e => { console.error(e); document.querySelector('#loading')!.textContent = 'Uy… ' + (e?.message ?? e); });

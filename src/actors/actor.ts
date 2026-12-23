@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import { angDiff, clamp, damp } from '../core/model';
+import { G, RAPIER, STEP, ray, world } from '../core/physics';
+import { audio } from '../core/audio';
+import { fx } from '../game/fx';
+import type { Prop } from '../world/props';
+import { waterAt } from '../world/terrain';
+import { Rig, type Look } from './person';
+
+/** Anyone with two legs: a capsule that is steered by velocity, with a rig on top. */
+export abstract class Actor {
+  abstract readonly isPlayer: boolean;
+  readonly rig: Rig; readonly body: RAPIER.RigidBody; readonly col: RAPIER.Collider;
+  readonly pos = new THREE.Vector3(); private prev = new THREE.Vector3();
+  yaw = 0; vel = new THREE.Vector3(); grounded = true; wading = 0; held: Prop | null = null; hat: Prop | null = null;
+  readonly r: number; readonly half: number; ghost = false; t = 0;
+  protected wantX = 0; protected wantZ = 0;
+  constructor(scene: THREE.Scene, look: Look, x: number, y: number, z: number, r: number, mass: number) {
+    this.rig = new Rig(look); scene.add(this.rig.root);
+    this.r = r; this.half = Math.max(0.05, look.h * 0.92 / 2 - r);
+    this.pos.set(x, y, z); this.prev.copy(this.pos);
+    this.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + this.half + r + 0.02, z).lockRotations().setCanSleep(false));
+    this.col = world.createCollider(RAPIER.ColliderDesc.capsule(this.half, r).setMass(mass).setFriction(0).setRestitution(0).setCollisionGroups(G.actor), this.body);
+    this.rig.onStep = () => { if (!this.grounded) return; audio.step(this.wading > 0.05); if (this.wading > 0.05) fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.05); else if (this.rig.speed > 3.4) fx.dust(this.pos.x, this.pos.y, this.pos.z, 2); };
+  }
+  /** Ghosts are moved by hand: sitting on something, falling into the sea. */
+  setGhost(on: boolean) {
+    if (this.ghost === on) return;
+    this.ghost = on; this.body.setBodyType(on ? RAPIER.RigidBodyType.KinematicPositionBased : RAPIER.RigidBodyType.Dynamic, true);
+    this.col.setEnabled(!on);
+  }
+  place(x: number, y: number, z: number) { this.body.setTranslation({ x, y: y + this.half + this.r, z }, true); this.pos.set(x, y, z); }
+  teleport(x: number, y: number, z: number) { this.place(x, y, z); this.prev.copy(this.pos); this.vel.set(0, 0, 0); if (!this.ghost) this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+  turn(to: number, rate: number) { this.yaw += clamp(angDiff(this.yaw, to), -rate * STEP, rate * STEP); }
+  protected drive(accel = 11) {
+    if (this.ghost) return;
+    const v = this.body.linvel(), k = this.grounded ? accel : accel * 0.4;
+    this.vel.x = damp(v.x, this.wantX, k, STEP); this.vel.z = damp(v.z, this.wantZ, k, STEP); this.vel.y = v.y;
+    this.body.setLinvel(this.vel, true);
+  }
+  /** Runs after the physics step. */
+  settle(t: number) {
+    this.t += STEP; this.prev.copy(this.pos);
+    if (!this.ghost) {
+      const p = this.body.translation(), v = this.body.linvel(), foot = this.half + this.r;
+      this.pos.set(p.x, p.y - foot, p.z); this.vel.set(v.x, v.y, v.z);
+      const d = ray(p.x, p.y, p.z, 0, -1, 0, foot + 0.4, G.raySolid);
+      this.grounded = d !== null && d < foot + 0.14 && v.y < 2.5;
+    }
+    const w = waterAt(this.pos.x, this.pos.z, t); this.wading = w === null ? 0 : Math.max(0, w - this.pos.y);
+    this.rig.speed = this.ghost ? 0 : Math.hypot(this.vel.x, this.vel.z); this.rig.air = !this.grounded && !this.ghost;
+    this.carry();
+  }
+  private hp = new THREE.Vector3(); private hq = new THREE.Quaternion(); private e = new THREE.Euler();
+  /** Keep carried things in the hands and hats on heads. */
+  protected carry() {
+    this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.yaw; this.rig.root.updateMatrixWorld(true);
+    if (this.held && this.held.def.kind !== 'drag' || (this.held && !this.isPlayer)) {
+      const h = this.held!;
+      this.rig.hold.getWorldPosition(this.hp); this.hp.x += Math.sin(this.yaw) * h.radius * 0.6; this.hp.z += Math.cos(this.yaw) * h.radius * 0.6;
+      const [a, b, c] = h.def.turn ?? [0, 0, 0];
+      h.body.setNextKinematicTranslation(this.hp); h.body.setNextKinematicRotation(this.hq.setFromEuler(this.e.set(a, this.yaw + b, c, 'YXZ')));
+    }
+    if (this.hat) {
+      this.rig.hatSpot.getWorldPosition(this.hp); this.rig.hatSpot.getWorldQuaternion(this.hq); this.hp.y += 0.05;
+      this.hat.body.setNextKinematicTranslation(this.hp); this.hat.body.setNextKinematicRotation(this.hq);
+    }
+  }
+  frame(dt: number, alpha: number) {
+    this.rig.root.position.lerpVectors(this.prev, this.pos, alpha); this.rig.root.rotation.y += angDiff(this.rig.root.rotation.y, this.yaw) * Math.min(1, dt * 24);
+    this.rig.update(dt);
+  }
+  dist(x: number, z: number) { return Math.hypot(this.pos.x - x, this.pos.z - z); }
+}

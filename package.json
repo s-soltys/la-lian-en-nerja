@@ -1,0 +1,25 @@
+{
+  "name": "menuda-ola",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/play.mjs",
+    "deploy": "npm run build && node tools/deploy.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@fontsource/baloo-2": "5.3.1",
+    "@fontsource/patrick-hand": "5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "playwright": "1.58.2",
+    "typescript": "5.7.3",
+    "vite": "6.4.6"
+  }
+}

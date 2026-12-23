@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+import { angDiff, clamp, rand } from '../core/model';
+import { audio } from '../core/audio';
+import { STEP, floorAt } from '../core/physics';
+import { fx } from '../game/fx';
+import type { Game } from '../game/game';
+import { DEFS, type Prop, type PropId } from '../world/props';
+import { Model } from '../core/model';
+import { findPath, walkable } from '../world/nav';
+import { heightAt, seaLevel } from '../world/terrain';
+import { Actor } from './actor';
+import type { Anim, Look } from './person';
+import type { Player } from './player';
+
+export interface Step {
+  at: [number, number]; face?: number; do?: Anim; for: number; say?: string; tool?: PropId;
+  /** Sit on a real chair, which may not be there any more, or on a fixed seat at this height. */
+  chair?: Prop; seat?: number; lie?: number;
+  start?: (n: Npc) => void; tick?: (n: Npc) => void;
+}
+export interface Cast { id: string; look: Look; voice: [number, number]; at: [number, number]; speed?: number; hat?: PropId; steps: Step[]; hello?: string[]; onOla?: (n: Npc, p: Player, d: number, mega: boolean) => boolean; brain?: (n: Npc) => boolean; calm?: boolean }
+interface Beat { anim: Anim; for: number; say?: string; voice?: Parameters<typeof audio.mumble>[2]; face?: Player | 'keep'; then?: () => void }
+
+export class Npc extends Actor {
+  readonly isPlayer = false; readonly id: string; greeted = false;
+  steps: Step[]; at = 0; private arrived = false; private left = 0; private path: [number, number][] | null = null; private goal: [number, number] | null = null; private stuck = 0; private lastD = 0;
+  private beats: Beat[] = []; private beatLeft = 0; private tool: THREE.Mesh | null = null; private toolId?: PropId; seated: Prop | null = null; private settled = false;
+  quest: { prop: Prop; phase: 'chase' | 'fetch' | 'return'; from: Player | null; until: number } | null = null; private cool = 0; private think = Math.random() * 0.3;
+  /** Scripted moment such as falling off the pier. Returns true when it is over. */
+  script: ((dt: number) => boolean) | null = null; pace = 1; myHat: Prop | null = null;
+  constructor(readonly game: Game, readonly cast: Cast) {
+    super(game.scene, cast.look, cast.at[0], floorAt(...cast.at, heightAt(...cast.at)), cast.at[1], cast.look.h > 1.3 ? 0.3 : 0.32, 70);
+    this.id = cast.id; this.steps = cast.steps; this.at = Math.floor(Math.random() * this.steps.length) % this.steps.length;
+    if (cast.hat) { const h = game.village.add(cast.hat, cast.at[0], cast.at[1], { y: 2, owner: cast.id }); this.myHat = h; this.wear(h); }
+  }
+  wear(h: Prop) { h.take(this); h.worn = true; this.hat = h; }
+  say(text: string, voice?: Parameters<typeof audio.mumble>[2], life = 1.5) {
+    fx.say(this.rig.head, this.rig.height * 0.27 + (this.hat ? 0.22 : 0.06), text, { life });
+    if (voice) { const v = this.game.nearness(this.pos); if (v > 0.12) audio.mumble(this.cast.voice[0], this.cast.voice[1], voice); }
+  }
+  noticeNow() { this.cool = 0; this.think = 0; }
+  get busy() { return this.beats.length > 0 || !!this.script; }
+  /** Play a short run of reactions, then carry on with the day. */
+  react(beats: Beat[]) { this.beats = beats; this.beatLeft = 0; this.stand(); }
+  private setTool(id?: PropId) {
+    if (id === this.toolId) return; if (this.tool) { this.rig.hold.remove(this.tool); this.tool = null; } this.toolId = id; if (!id) return;
+    const m = new Model(); DEFS[id].make(m); this.tool = m.mesh(); const t = (DEFS[id] as { turn?: number[] }).turn; if (t) this.tool.rotation.set(t[0], t[1], t[2]); this.rig.hold.add(this.tool);
+  }
+  stand() { this.setTool(); if (this.seated) { this.seated.unpin(); this.seated = null; } if (this.ghost && !this.script) { this.setGhost(false); const [x, z] = this.steps[this.at].at, ok = walkable(this.pos.x, this.pos.z); this.teleport(ok ? this.pos.x : x, Math.max(this.pos.y, floorAt(ok ? this.pos.x : x, ok ? this.pos.z : z, -9)) + 0.03, ok ? this.pos.z : z); } this.arrived = false; this.settled = false; }
+
+  /** Walk towards a spot. True once there. */
+  goTo(x: number, z: number, speed: number, near = 0.35): boolean {
+    const d = this.dist(x, z); this.wantX = this.wantZ = 0;
+    if (d < near) { this.path = null; this.goal = null; return true; }
+    if (!this.goal || Math.hypot(this.goal[0] - x, this.goal[1] - z) > 0.8 || !this.path) { this.path = findPath(this.pos.x, this.pos.z, x, z); this.goal = [x, z]; this.stuck = 0; this.lastD = d; if (!this.path) return false; }
+    while (this.path.length > 1 && this.dist(this.path[0][0], this.path[0][1]) < 0.45) this.path.shift();
+    const [tx, tz] = this.path[0], dx = tx - this.pos.x, dz = tz - this.pos.z, l = Math.hypot(dx, dz);
+    if (l < 0.3 && this.path.length === 1) { this.path = null; this.goal = null; return d < near + 1.2; }
+    const w = Math.atan2(dx, dz), k = speed * clamp(1.15 - Math.abs(angDiff(this.yaw, w)) * 0.5, 0.25, 1); this.turn(w, 7); this.wantX = (dx / l) * k; this.wantZ = (dz / l) * k;
+    // Blocked by a chair or a crate? Hop over it, then find a new way.
+    if (Math.hypot(this.vel.x, this.vel.z) < speed * 0.25) this.stuck += STEP; else this.stuck = Math.max(0, this.stuck - STEP * 2);
+    if (this.stuck > 0.9 && this.grounded) { this.body.setLinvel({ x: this.wantX * 1.3, y: 4.4, z: this.wantZ * 1.3 }, true); this.path = null; this.stuck = 0.3; }
+    void this.lastD; return false;
+  }
+  fixed() {
+    const g = this.game; this.cool -= STEP; this.think -= STEP; this.wantX = this.wantZ = 0;
+    if (this.script) { if (this.script(STEP)) { this.script = null; this.stand(); } return; }
+    if (this.beats.length) {
+      const b = this.beats[0]; if (this.beatLeft === 0) { this.beatLeft = b.for; if (b.say) this.say(b.say, b.voice, b.for + 0.5); }
+      this.rig.anim = b.anim; if (b.face && b.face !== 'keep') this.turn(Math.atan2(b.face.pos.x - this.pos.x, b.face.pos.z - this.pos.z), 10);
+      this.drive(); this.beatLeft -= STEP; if (this.beatLeft <= 0) { this.beatLeft = 0; this.beats.shift(); b.then?.(); } return;
+    }
+    if (g.party) { this.stand(); this.rig.anim = this.goTo(...g.partySpot(this), 3.6, 0.8) ? 'dance' : 'idle'; if (this.rig.anim === 'dance') this.turn(Math.atan2(8.5 - this.pos.x, -17 - this.pos.z), 5); this.drive(); return; }
+    if (this.quest) { this.doQuest(); this.drive(); return; }
+    if (this.cast.brain?.(this)) { this.drive(); return; }
+    if (this.think <= 0) { this.think = 0.25; this.watch(); }
+    this.routine(); this.drive();
+  }
+  private routine() {
+    const s = this.steps[this.at], [x, z] = s.at;
+    if (!this.arrived) {
+      this.setTool(s.tool); this.rig.anim = this.toolId === 'tray' ? 'tray' : 'idle';
+      if (!this.goTo(x, z, 1.55 * (this.cast.speed ?? 1))) { if (!this.path) { this.left += STEP; if (this.left > 4) { this.left = 0; this.at = (this.at + 1) % this.steps.length; } } return; }
+      this.arrived = true; this.left = s.for * rand(0.85, 1.2); s.start?.(this); if (s.say) this.say(s.say);
+    }
+    if (s.chair) { if (!this.sitOn(s.chair)) return; }
+    else if (s.seat !== undefined && !this.settled) { this.settled = true; this.setGhost(true); this.teleport(x, heightAt(x, z) + s.seat - this.rig.legLen * 0.56, z); }
+    else if (s.lie !== undefined && !this.settled) { this.settled = true; this.setGhost(true); this.teleport(x, heightAt(x, z) + s.lie, z); }
+    if (s.face !== undefined && !s.chair) this.turn(s.face, 5);
+    const music = this.game.radioNear(this.pos) && !s.lie; this.rig.anim = music && !s.chair && s.seat === undefined ? 'dance' : s.do ?? 'idle'; s.tick?.(this);
+    this.left -= STEP; if (this.left <= 0) { this.stand(); this.left = 0; this.at = (this.at + 1) % this.steps.length; }
+  }
+  /** Sitting works only if the chair is still where it was. */
+  private sitOn(c: Prop): boolean {
+    if (!this.seated && !this.settled) {
+      this.settled = true;
+      if (c.holder || c.away > 0.5 || c.speed > 1.5) { this.turn(c.home.q.y > 0 ? Math.PI / 2 : -Math.PI / 2, 99); this.game.tasks.done('chair', this.pos); this.tumble(c); return false; }
+      this.seated = c; c.body.setTranslation(c.home.p, true); c.body.setRotation(c.home.q, true); c.snap(); c.pin(); this.setGhost(true);
+      this.yaw = 2 * Math.atan2(c.home.q.y, c.home.q.w); this.teleport(c.home.p.x, c.home.p.y + 0.03 - this.rig.legLen * 0.56, c.home.p.z);
+    }
+    if (this.seated && !c.pinned) { this.seated = null; this.game.tasks.done('chair', this.pos); this.tumble(c); return false; }
+    return true;
+  }
+  tumble(c?: Prop) {
+    this.setGhost(false); this.teleport(this.pos.x, heightAt(this.pos.x, this.pos.z) + 0.05, this.pos.z); audio.impact('soft', 9); fx.dust(this.pos.x, this.pos.y, this.pos.z, 12);
+    this.react([{ anim: 'fall', for: 2.2, say: '¡AY! 💫', voice: 'ay' }, { anim: 'shrug', for: 1.2, say: c ? '¿🪑❓' : '❓', voice: 'hm', then: () => { if (c && !c.holder) this.quest = { prop: c, phase: 'fetch', from: null, until: this.game.time + 22 }; } }]);
+  }
+  /** Notice things that have gone missing. */
+  private watch() {
+    if (this.cool > 0) return; const g = this.game; let best: Prop | null = null, bd = 9.5;
+    const eyes = (x: number, z: number, d: number) => d < 2.6 || Math.abs(angDiff(this.yaw, Math.atan2(x - this.pos.x, z - this.pos.z))) < 1.25;
+    for (const p of g.village.props) {
+      if (p.owner !== this.id || p === this.hat || (p.holder && !(p.holder as Actor).isPlayer) || (this.cast.calm && p !== this.myHat)) continue;
+      const kid = p.holder as Player | null, d = this.dist(p.pos.x, p.pos.z); if (d > bd || !eyes(p.pos.x, p.pos.z, d)) continue;
+      // Theirs, and either in a child's hands or left lying where it does not belong.
+      if (kid || p === this.myHat || (p.away > 1.8 && p.idle > 2.5 && p.touchedBy >= 0)) { best = p; bd = d; }
+    }
+    if (!best) return; const kid = best.holder as Player | null;
+    if (kid) { this.quest = { prop: best, phase: 'chase', from: kid, until: g.time + 9 }; const b: Beat = { anim: 'startle', for: 0.55, say: best === this.myHat ? '¡Mi gorro!' : '¡OYE!', voice: 'oye', face: kid }; this.react([b]); }
+    else if (walkable(best.pos.x, best.pos.z)) { this.quest = { prop: best, phase: 'fetch', from: null, until: g.time + 20 }; this.stand(); this.say('🤔', 'hm'); }
+    else this.cool = 6;
+  }
+  private doQuest() {
+    const q = this.quest!, p = q.prop, g = this.game;
+    const quit = (say: string, voice: 'jo' | 'hm', wait: number) => { this.quest = null; this.cool = wait; if (this.held) this.letGo(); this.react([{ anim: 'shrug', for: 1.2, say, voice }]); };
+    if (p.dead) { quit('😢', 'jo', 3); return; }
+    if (q.phase !== 'return' && g.time > q.until) { quit('¡Jo!', 'jo', 7); return; }
+    if (q.phase === 'chase') {
+      const kid = p.holder as Player | null; if (!kid || !(kid as Actor).isPlayer) { q.phase = 'fetch'; q.until = g.time + 14; return; }
+      const d = this.dist(kid.pos.x, kid.pos.z); if (d > 15) { quit('¡Jo!', 'jo', 7); return; } g.chased = g.time;
+      this.rig.anim = 'grabby'; this.goTo(kid.pos.x, kid.pos.z, 3.75 * (this.cast.speed ?? 1), 0.75); if (d < 1.05 && Math.abs(kid.pos.y - this.pos.y) < 1.2) { if (kid.hat === p) kid.hat = null; else kid.drop(); this.claim(p); }
+    } else if (q.phase === 'fetch') {
+      if (p.holder && p.holder !== this) { if ((p.holder as Actor).isPlayer) { q.phase = 'chase'; q.from = p.holder as Player; q.until = g.time + 9; } else quit('🤷', 'hm', 5); return; }
+      this.rig.anim = 'idle'; if (this.goTo(p.pos.x, p.pos.z, 2.3 * (this.cast.speed ?? 1), 0.85) || this.dist(p.pos.x, p.pos.z) < 0.85) this.claim(p); else if (!this.path) quit('🤷', 'hm', 8);
+    } else {
+      this.rig.anim = 'carry'; const h = p.home.p; if (this.goTo(h.x, h.z, 1.9, 1.05) || this.dist(h.x, h.z) < 1.05 || g.time > q.until) { this.held = null; p.goHome(); this.quest = null; this.cool = 2.5; this.react([{ anim: 'reach', for: 0.4 }, { anim: 'idle', for: 0.4, say: '😌' }]); }
+    }
+  }
+  private claim(p: Prop) {
+    this.quest!.phase = 'return'; this.quest!.until = this.game.time + 25;
+    if (p === this.myHat) { this.wear(p); p.touchedBy = -1; this.quest = null; this.cool = 6; this.react([{ anim: 'shrug', for: 0.9, say: '😤', voice: 'hm' }]); return; }
+    p.take(this); this.held = p; this.react([{ anim: 'reach', for: 0.35, say: '😤', voice: 'hm' }]);
+  }
+  letGo(v = new THREE.Vector3(0, 1.5, 0)) { const p = this.held; if (!p) return; this.held = null; p.release(v, 3); }
+  hear(p: Player, d: number, mega: boolean) {
+    if (!this.greeted) { this.greeted = true; this.game.tasks.greet(this.id); }
+    if (this.script || this.cast.onOla?.(this, p, d, mega) || this.quest) return;
+    const hi = this.cast.hello ?? ['¡Ola!'], wave: Beat = { anim: mega ? 'cheer' : 'wave', for: 1.15, say: hi[Math.floor(Math.random() * hi.length)], voice: 'ola', face: p }, behind = Math.abs(angDiff(this.yaw, Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z))) > 1.5;
+    if (this.beats.length && !mega) return; const jump = mega || d < 1.7 || (behind && d < 3.4) || this.steps[this.at].lie !== undefined;
+    this.react(jump ? [{ anim: 'startle', for: 0.55, say: '❗', voice: 'ay' }, wave] : [wave]);
+    if (jump && !this.ghost) this.body.setLinvel({ x: 0, y: 2.8, z: 0 }, true);
+  }
+  bonk(p: Prop) {
+    if (this.busy) return; if (this.hat && Math.random() < 0.6) { const h = this.hat; this.hat = null; h.release(new THREE.Vector3(rand(-1, 1), 3, rand(-1, 1)), 4); h.touchedBy = p.touchedBy; this.cool = 1.5; }
+    const kid = this.game.players[p.touchedBy as 0 | 1]; this.react([{ anim: 'startle', for: 0.6, say: '¡Ay!', voice: 'ay' }, { anim: 'shrug', for: 0.9, say: '¡Oye!', voice: 'oye', face: kid?.active ? kid : undefined }]);
+  }
+  soak() { if (this.busy) return false; this.react([{ anim: 'startle', for: 0.8, say: '¡Ay, agua! 💦', voice: 'ay' }, { anim: 'cold', for: 1.7, say: '🥶' }]); return true; }
+  /** Off the pier: a hop, a splash, a swim to shore. */
+  plunge(ex: number, ez: number) {
+    if (this.hat) { const h = this.hat; this.hat = null; h.release(new THREE.Vector3(1.5, 3, 1.5), 3); this.cool = 14; }
+    this.setTool(); this.beats = []; this.seated = null; this.setGhost(true); this.say('¡Aaay!', 'ay', 1);
+    const sx = this.pos.x, sy = this.pos.y, sz = this.pos.z; let t = 0, wet = false; const shore: [number, number] = [ex - 0.5, 28.2];
+    this.script = dt => {
+      t += dt; const u = t / 0.75;
+      if (u < 1) { this.rig.anim = 'startle'; this.place(sx + (ex - sx) * u, sy + (seaLevel(ex, t) - 0.9 - sy) * u + 4.6 * u * (1 - u), sz + (ez - sz) * u); return false; }
+      if (!wet) { wet = true; fx.splash(ex, seaLevel(ex, 0), ez, 1); audio.splash(1); this.game.tasks.done('fisher', this.pos); }
+      const y = Math.max(heightAt(this.pos.x, this.pos.z), seaLevel(this.pos.x, this.game.time) - 0.95); if (t < 1.9) { this.rig.anim = 'swim'; this.place(ex, y, ez); return false; }
+      if (t < 2 && t + dt >= 2) this.say('🥶💦'); const dx = shore[0] - this.pos.x, dz = shore[1] - this.pos.z, l = Math.hypot(dx, dz);
+      this.rig.anim = 'swim'; this.turn(Math.atan2(dx, dz), 6); if (Math.random() < 0.08) fx.splash(this.pos.x, seaLevel(this.pos.x, 0), this.pos.z, 0.1);
+      if (l < 0.3) { this.setGhost(false); this.teleport(this.pos.x, heightAt(this.pos.x, this.pos.z) + 0.05, this.pos.z); this.react([{ anim: 'cold', for: 1.8, say: '¡Brrr!', voice: 'jo' }]); return true; }
+      this.place(this.pos.x + (dx / l) * 1.7 * dt, y, this.pos.z + (dz / l) * 1.7 * dt); return false;
+    };
+  }
+  override frame(dt: number, alpha: number) {
+    super.frame(dt, alpha); let yaw = 0, near = 4.2;
+    for (const p of this.game.players) if (p.active) { const d = p.dist(this.pos.x, this.pos.z); if (d < near) { near = d; yaw = clamp(angDiff(this.yaw, Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z)), -1, 1); if (Math.abs(yaw) >= 1) yaw *= 0.4; } }
+    this.rig.look.yaw = yaw; this.rig.look.pitch = near < 4 ? 0.15 : 0;
+  }
+}

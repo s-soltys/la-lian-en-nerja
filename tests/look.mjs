@@ -1,0 +1,21 @@
+/** Contact sheet of real moments, for checking the look by eye: .shots/moments.png */
+import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { open, press, tap } from './fixture.mjs';
+mkdirSync('.shots', { recursive: true });
+const { page, errors, close } = await open(); const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms), names = [];
+const shot = async n => { names.push(n); await page.screenshot({ path: `.shots/${n}.png` }); };
+await ev(() => addPair()); await tap(page, 14); await tap(page, 1); await wait(400); await shot('title');
+await tap(page, 12); await wait(400);
+await ev(() => { window.put = (i, x, z, yaw = 0, y = 0.3) => { const p = ola.game.players[i]; p.drop(); p.teleport(x, y, z); p.yaw = yaw; }; window.N = id => ola.game.npcs.find(n => n.id === id); window.hold = (i, id) => { const g = ola.game, p = g.players[i], o = g.village.props.find(q => q.id === id && !q.holder); o.touchedBy = i; o.take(p); p.held = o; }; });
+await ev(() => { put(0, 5, -13.5, 0.4); put(1, 7, -13, -0.3); hold(1, 'giftRed'); ola.view.cut(); }); await wait(700); await tap(page, 15); await wait(140); await shot('tree');
+await ev(() => { put(0, 20, -8.5, 0.6); put(1, 23, -8.2, 0); hold(0, 'watermelon'); N('paco').stand(); N('paco').teleport(17, 0.1, -10.5); N('paco').yaw = 1; ola.view.cut(); }); await wait(900); await shot('chase');
+await ev(() => { put(0, -20, -7, 0.4); put(1, 52, -9, 0); ola.game.players[1].yaw = 0.3; ola.view.cut(); }); await wait(700); await shot('split');
+await ev(() => { put(0, -6, 24.5, 0.2, -2); put(1, -3.5, 25.5, -0.2, -2); ola.view.cut(); }); await wait(600); await Promise.all([press(page, 15), press(page, 2)]); await wait(200); await press(page, 15, false); await press(page, 2, false); await shot('mega'); await wait(3300); await shot('wave');
+await ev(() => { put(0, -52.5, 4.6, 2.6); put(1, -50, 4.8, -2.6); ola.view.cut(); }); await wait(900); await shot('camper');
+await ev(() => { put(0, 43, 33, 0, -1.8); put(0, 46, 37, 0, -1.8); put(1, 46.6, 35.6, 0, -1.8); ola.view.cut(); }); await wait(900); await shot('pier');
+await tap(page, 8); await wait(300); await shot('pause'); await tap(page, 9);
+await ev(() => { for (const t of ['all', 'bell', 'hat', 'melon', 'grump', 'tree', 'soak', 'tray', 'chair', 'duck', 'goal', 'cans', 'fetch', 'picnic', 'fisher', 'dance', 'mega']) ola.game.tasks.got.add(t); put(0, 5.4, -10, 0.2); put(1, 7.6, -10, -0.2); for (let i = 0; i < 60 * 40; i++) ola.game.fixed(); ola.view.cut(); }); await wait(900); await shot('fiesta');
+const inputs = names.flatMap(n => ['-i', `.shots/${n}.png`]), scale = names.map((_, i) => `[${i}]scale=900:-1[s${i}]`).join(';'), pos = names.map((_, i) => `${(i % 2) * 900}_${Math.floor(i / 2) * 506}`).join('|');
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', `${scale};${names.map((_, i) => `[s${i}]`).join('')}xstack=inputs=${names.length}:layout=${pos}`, '.shots/moments.png']);
+console.log(names.join(' '), errors); await close();
