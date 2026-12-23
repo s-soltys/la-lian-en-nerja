@@ -10,7 +10,9 @@ import { PIER, SLEIGH } from '../world/map';
 import { geo, meta, part } from '../world/assets';
 import { MAT } from '../core/look';
 import { POND, SEA, heightAt } from '../world/terrain';
+import type { Controls } from '../core/input';
 import type { Player } from './player';
+import type { Ride } from './rides';
 
 class Quad {
   root = new THREE.Group(); head: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[] = []; private ph = 0; body = new THREE.Group(); mouth = new THREE.Object3D(); sit = 0; wagAt = 0;
@@ -20,6 +22,62 @@ class Quad {
     for (const p of m.legs) { const l = part(id + '_leg'); l.position.set(p[0], p[1], p[2]); this.body.add(l); this.legs.push(l); } this.root.add(this.body);
   }
   pose(dt: number, speed: number, wag: number) { this.ph += dt * speed * 4.2; const a = clamp(speed / 4, 0, 1) * 0.8; this.legs.forEach((l, i) => (l.rotation.x = Math.sin(this.ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a - (i > 1 ? this.sit * 1.1 : 0))); this.tail.rotation.y = Math.sin(performance.now() / 60) * wag * 0.7; this.body.rotation.x = Math.sin(this.ph * 2) * a * 0.05 - this.sit * 0.42; this.body.position.y = -this.sit * 0.03; }
+}
+
+/** Four legs that find their own way about. */
+abstract class Beast {
+  pos: THREE.Vector3; yaw = 0; protected vel = new THREE.Vector2(); q: Quad; readonly isPlayer = false; protected path: [number, number][] | null = null; private goal = ''; private repath = 0; protected hop = 0;
+  constructor(protected g: Game, id: string, reach: number, x: number, z: number) { this.q = new Quad(id, reach); this.pos = new THREE.Vector3(x, heightAt(x, z), z); g.scene.add(this.q.root); }
+  protected run(x: number, z: number, sp: number, near: number) {
+    const d = Math.hypot(this.pos.x - x, this.pos.z - z); let wx = 0, wz = 0;
+    if (d > near) {
+      this.repath -= STEP; const key = `${Math.round(x)},${Math.round(z)}`;
+      if (this.repath < 0 && (!this.path || key !== this.goal || this.repath < -1)) { this.path = findPath(this.pos.x, this.pos.z, x, z); this.goal = key; this.repath = 0.35; }
+      while (this.path && this.path.length > 1 && Math.hypot(this.pos.x - this.path[0][0], this.pos.z - this.path[0][1]) < 0.6) this.path.shift();
+      if (this.path?.length) { const [tx, tz] = this.path[0], l = Math.hypot(tx - this.pos.x, tz - this.pos.z) || 1; wx = ((tx - this.pos.x) / l) * sp; wz = ((tz - this.pos.z) / l) * sp; if (l < 0.25) wx = wz = 0; }
+    }
+    this.vel.x = damp(this.vel.x, wx, 8, STEP); this.vel.y = damp(this.vel.y, wz, 8, STEP); return d <= near;
+  }
+  protected move(turn = 9) {
+    this.pos.x += this.vel.x * STEP; this.pos.z += this.vel.y * STEP; this.pos.y = heightAt(this.pos.x, this.pos.z); if (Math.abs(this.pos.x - PIER.x) < PIER.w / 2 && this.pos.z > PIER.z0) this.pos.y = Math.max(this.pos.y, PIER.y);
+    if (this.vel.length() > 0.3) this.yaw += clamp(angDiff(this.yaw, Math.atan2(this.vel.x, this.vel.y)), -turn * STEP, turn * STEP); this.hop = Math.max(0, this.hop - STEP);
+  }
+  frame(dt: number, wag = 1) { const r = this.q.root; r.visible = this.g.seen(this.pos); if (!r.visible) return; r.position.lerp(V.set(this.pos.x, this.pos.y + Math.sin(this.hop * 12.5) * 0.18, this.pos.z), r.position.distanceTo(this.pos) > 4 ? 1 : Math.min(1, dt * 30)); r.rotation.y = this.yaw; this.q.pose(dt, this.vel.length(), wag); r.updateMatrixWorld(true); }
+}
+const FISHY = new Set(['fish', 'espeto']);
+/** Sardina the cat: naps in the sun, trots after anybody with fish, and does not care for shouting. */
+export class Cat extends Beast {
+  private rest = 3; private spot: [number, number]; private eat = 0; private mew = 4;
+  constructor(g: Game, private home: [number, number]) { super(g, 'cat', 0.2, ...home); this.spot = home; }
+  hear(d: number, x: number, z: number) { if (d > 4) return; this.hop = 0.25; const a = Math.atan2(this.pos.x - x, this.pos.z - z); this.spot = [this.pos.x + Math.sin(a) * 6, this.pos.z + Math.cos(a) * 6]; this.rest = 3; this.eat = 0; if (this.g.nearness(this.pos) > 0.1) audio.meow(1); fx.say(this.q.head, 0.3, '¡MIAU! 🙀', { life: 1, size: 0.85 }); }
+  pet(p: Player) { this.vel.set(0, 0); this.rest = 4; this.spot = [this.pos.x, this.pos.z]; this.yaw = Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z); audio.purr(); fx.say(this.q.head, 0.3, '😻 Rrrr…', { life: 1.6, size: 0.9 }); }
+  fixed() {
+    const g = this.g; this.mew -= STEP; if (this.eat > 0) { this.eat -= STEP; this.vel.set(0, 0); this.q.sit = 0.6; this.move(); return; } this.q.sit = damp(this.q.sit, this.rest > 0 && this.vel.length() < 0.2 ? 1 : 0, 5, STEP);
+    const kid = g.players.find(p => p.active && p.held && FISHY.has(p.held.id) && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 13);
+    if (kid) { this.run(kid.pos.x, kid.pos.z, 4.6, 1); this.rest = 1; if (this.mew < 0) { this.mew = 3.4; if (g.nearness(this.pos) > 0.1) audio.meow(0.8); fx.say(this.q.head, 0.3, '🐟❗', { life: 1.2, size: 0.85 }); } }
+    else {
+      const f = g.village.props.find(p => FISHY.has(p.id) && !p.holder && p.touchedBy >= 0 && p.speed < 1 && p.pos.y - heightAt(p.pos.x, p.pos.z) < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 11);
+      if (f) { if (this.run(f.pos.x, f.pos.z, 4, 0.45)) { this.eat = 2.2; audio.munch(); fx.say(this.q.head, 0.3, '😋 ñam', { life: 1.6, size: 0.9 }); g.swallow(f); } }
+      else if (this.run(...this.spot, 1.6, 0.4) || !this.path) { this.rest -= STEP; if (this.rest < 0) { this.rest = rand(5, 14); for (let i = 0; i < 6; i++) { const x = this.home[0] + rand(-6, 6), z = this.home[1] + rand(-4, 4); if (walkable(x, z)) { this.spot = [x, z]; break; } } } }
+    } this.move();
+  }
+}
+/** Rociera the donkey, on duty beside the nativity scene. She carries children and is paid in carrots. */
+export class Donkey extends Beast implements Ride {
+  who: Player | null = null; readonly at = { x: 0, y: 0, z: 0 }; readonly r = 0.75; private stop = 0; private keen = 0; private next = 14; private home: [number, number] = [-66.5, -45.2]; private step = 0;
+  constructor(g: Game) { super(g, 'donkey', 0.45, -66.5, -45.2); this.yaw = 0.4; }
+  private bray(s = '¡Iii-aaah! 🫏') { if (this.g.nearness(this.pos) > 0.05) audio.bray(this.g.nearness(this.pos)); fx.say(this.q.head, 0.8, s, { life: 1.4 }); this.hop = 0.2; }
+  start(p: Player) { p.setGhost(false); p.teleport(this.pos.x, this.pos.y, this.pos.z); p.yaw = this.yaw; this.bray(); }
+  feed(p: Player, o: Prop) { p.held = null; audio.munch(); this.keen = 24; this.stop = 0; this.g.tasks.more('kind', this.pos); fx.say(this.q.head, 0.8, '🥕😋💛', { life: 1.8 }); this.g.swallow(o); }
+  hear(d: number) { if (d < 6 && !this.who) this.bray(); }
+  tick(p: Player, c: Controls) {
+    const m = Math.min(1, Math.hypot(c.x, c.y)), top = this.keen > 0 ? 7.6 : 4.4; this.keen -= STEP; this.next -= STEP; if (this.next < 0) { this.next = rand(14, 26); if (this.keen <= 0) { this.stop = 2.2; this.bray(Math.random() < 0.6 ? '🥕❓' : '😤'); } } this.stop -= STEP;
+    if (m > 0.15) { const d = angDiff(p.yaw, Math.atan2(c.x, c.y)); p.yaw += clamp(d, -3 * STEP, 3 * STEP); } const v = this.stop > 0 ? 0 : m * top, now = this.vel.length(), s = damp(now, v, 3, STEP); this.vel.set(Math.sin(p.yaw) * s, Math.cos(p.yaw) * s); p.push(this.vel.x, this.vel.y); const real = Math.hypot(p.vel.x, p.vel.z); if (real < s * 0.5) this.vel.multiplyScalar(0.9);
+    this.yaw = p.yaw; this.pos.copy(p.pos); p.rig.anim = this.keen > 0 && s > 4 ? 'cheer' : 'drive'; this.step += s * STEP; if (this.step > 0.9) { this.step = 0; audio.tock(0.7); } if (c.hit.ola) this.bray(); p.lift = 0.78 + Math.abs(Math.sin(this.step * 3.5)) * 0.03 * s;
+  }
+  leave(p: Player) { this.vel.set(0, 0); p.lift = 0; p.pos.x += Math.cos(p.yaw) * 0.8; p.pos.z -= Math.sin(p.yaw) * 0.8; return new THREE.Vector3(Math.cos(p.yaw) * 1.6, 3, -Math.sin(p.yaw) * 1.6); }
+  fixed() { this.at.x = this.pos.x; this.at.y = this.pos.y + 0.8; this.at.z = this.pos.z; if (this.who) return; if (!this.g.players.some(p => p.active && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 26)) this.run(...this.home, 1.6, 0.5); else this.vel.multiplyScalar(0.9); this.move(4); }
+  override frame(dt: number) { super.frame(dt, 0.35); if (this.who) { this.q.root.position.copy(this.who.rig.root.position); this.q.root.position.y -= this.who.lift; this.q.root.rotation.y = this.who.rig.root.rotation.y; } }
 }
 
 /** Churro fetches whatever the children throw and brings it back to them. */
@@ -74,6 +132,7 @@ export class Reindeer {
 
 /** Pigeons, gulls and ducks: peck about, then take off when somebody shouts or runs at them. */
 export class Bird {
+  readonly isPlayer = false; private feastAt: [number, number] = [0, 0];
   private m = new THREE.Group(); private wings: THREE.Object3D[] = []; pos: THREE.Vector3; private home: THREE.Vector3; private yaw = rand(6.3); private wait = rand(3); private fly = 0; private v = new THREE.Vector3(); private hop: [number, number] | null = null; private t = rand(9); private land = new THREE.Vector3(); private from = new THREE.Vector3(); private gone = 1;
   constructor(private g: Game, readonly kind: 'pigeon' | 'gull' | 'duck', x: number, z: number) {
     const id = kind === 'duck' ? (Math.random() < 0.5 ? 'duck_white' : 'duck_brown') : kind, m = meta(id), sh = m.shoulder as number[]; this.m.add(part(id));
@@ -81,11 +140,26 @@ export class Bird {
     this.pos = new THREE.Vector3(x, kind === 'duck' ? POND.y : heightAt(x, z), z); this.home = this.pos.clone(); g.scene.add(this.m);
   }
   scare(x: number, z: number, r: number) {
-    if (this.fly > 0) return; const dx = this.pos.x - x, dz = this.pos.z - z, d = Math.hypot(dx, dz); if (d > r) return;
+    if (this.aim || this.loot) { if (Math.hypot(this.pos.x - x, this.pos.z - z) < Math.max(r, 7)) this.shoo(); return; } if (this.fly > 0) return; const dx = this.pos.x - x, dz = this.pos.z - z, d = Math.hypot(dx, dz); if (d > r) return;
     if (this.g.nearness(this.pos) > 0.2) { this.kind === 'duck' ? audio.quack() : audio.flap(); } const a = Math.atan2(dx, dz) + rand(-0.6, 0.6), k = this.kind === 'duck' ? 2 : rand(8, 13);
     this.gone = this.fly = this.kind === 'duck' ? 1.4 : rand(5, 8); this.from.copy(this.pos); this.v.set(Math.sin(a) * k, this.kind === 'duck' ? 0.6 : rand(5, 8), Math.cos(a) * k); this.land.copy(this.home); if (this.kind !== 'duck') { this.land.x += rand(-2, 2); this.land.z += rand(-2, 2); this.land.y = heightAt(this.land.x, this.land.z); }
   }
+  /** Gulls love a snack that belongs to somebody else. */
+  loot: Prop | null = null; private aim: Prop | null = null;
+  raid(p: Prop) { if (this.fly > 0 || this.aim) return false; this.aim = p; this.t = 0; return true; }
+  shoo() { this.aim = null; if (this.loot) { const p = this.loot; this.loot = null; p.release(new THREE.Vector3(0, 0, 0), 3); p.touchedBy = -1; } }
+  private hunt(dt: number) {
+    const p = this.aim!; this.t += dt; if (p.dead || this.t > 7 || (p.holder && !(p.holder as Player).isPlayer)) { this.aim = null; this.from.copy(this.pos); this.v.set(0, 3, 0); this.land.copy(this.home); this.gone = this.fly = 3; return; }
+    V.copy(p.pos).sub(this.pos); const d = V.length(); this.yaw = Math.atan2(V.x, V.z); this.pos.addScaledVector(V.normalize(), Math.min(d, dt * 9)); this.pos.y += Math.sin(Math.min(1, d / 8) * Math.PI) * dt * 3;
+    if (d < 0.35) { const h = p.holder as Player | null; if (h) { if (h.held !== p) { this.aim = null; return; } h.held = null; fx.say(h.rig.head, 0.6, '¡¡Eh!! 😱', { life: 1.4 }); } p.take(this); this.loot = p; this.aim = null; audio.gull(1); this.from.copy(this.pos); this.v.set(rand(-8, 8), 8, rand(6, 12)); this.land.copy(this.home); this.gone = this.fly = 6; }
+  }
+  /** Crumbs bring the whole flock over. */
+  feast(x: number, z: number) { if (this.fly > 0 || this.crumbs > 0) return; this.crumbs = 9; this.feastAt = [x, z]; this.hop = [x + rand(-0.8, 0.8), z + rand(-0.8, 0.8)]; this.wait = 2; }
+  private crumbs = 0;
   frame(dt: number) {
+    this.m.visible = this.g.seen(this.pos) || !!this.loot; this.crumbs -= dt;
+    if (this.aim) { this.hunt(dt); this.m.position.copy(this.pos); this.m.rotation.set(0.3, this.yaw, 0); for (const [i, w] of this.wings.entries()) { w.rotation.z = (i ? -1 : 1) * Math.sin(this.t * 26) * 0.8; w.children[0].rotation.y = 0; w.children[0].position.z = 0; } return; }
+    if (this.loot) { const p = this.loot; if (p.dead || p.holder !== this) this.loot = null; else { p.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y - 0.12, z: this.pos.z }); if (this.fly > 0 && this.fly < 0.4) { this.loot = null; this.g.swallow(p); } } }
     this.t += dt; const m = this.m; let flap = 0;
     if (this.fly > 0) {
       this.fly = Math.max(0, this.fly - dt); const u = 1 - this.fly / this.gone, o = V.copy(this.pos); // out in an arc, back in a glide
@@ -93,7 +167,8 @@ export class Bird {
     } else {
       for (const p of this.g.players) if (p.active && p.rig.speed > 2.6) this.scare(p.pos.x, p.pos.z, 1.9);
       this.wait -= dt; if (this.wait < 0) { this.wait = rand(0.8, 3.5); const a = rand(6.3), r = rand(this.kind === 'duck' ? 2.4 : 1.4); this.hop = [this.home.x + Math.cos(a) * r * (this.kind === 'duck' ? 1.6 : 1), this.home.z + Math.sin(a) * r]; }
-      if (this.hop) { const dx = this.hop[0] - this.pos.x, dz = this.hop[1] - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.08) this.hop = null; else { const k = Math.min(d, dt * 0.7); this.pos.x += (dx / d) * k; this.pos.z += (dz / d) * k; this.yaw += angDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); } }
+      if (this.crumbs > 0 && this.wait > 0.75) { this.wait = rand(0.2, 0.7); this.hop = [this.feastAt[0] + rand(-0.7, 0.7), this.feastAt[1] + rand(-0.7, 0.7)]; }
+      if (this.hop) { const dx = this.hop[0] - this.pos.x, dz = this.hop[1] - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.08) this.hop = null; else { const k = Math.min(d, dt * (this.crumbs > 0 ? 1.9 : 0.7)); this.pos.x += (dx / d) * k; this.pos.z += (dz / d) * k; this.yaw += angDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); } }
       this.pos.y = this.kind === 'duck' ? POND.y - 0.05 + Math.sin(this.t * 2) * 0.012 : heightAt(this.pos.x, this.pos.z);
     }
     m.position.copy(this.pos); m.rotation.set(!flap && this.kind !== 'duck' && !this.hop ? Math.max(0, Math.sin(this.t * 5)) * 0.5 : 0, this.yaw, 0);

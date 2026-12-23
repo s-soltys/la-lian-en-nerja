@@ -12,14 +12,21 @@ class Effects {
   private rings: { m: THREE.Mesh; age: number; max: number; r: number }[] = [];
   private tex = new Map<string, { t: THREE.Texture; w: number; h: number }>();
   /** Flat marks on the ground: paint, footprints, puddles. */
-  private marks!: THREE.InstancedMesh; private markAt = 0; private markEnd: { t: number; m: THREE.Matrix4 }[] = []; private clock = 0;
-  mark(x: number, z: number, w: number, d: number, ry: number, color: number, life = 25, y = heightAt(x, z)) {
+  private prints!: THREE.InstancedMesh; private printAt = 0; private printEnd: number[] = [];
+  /** A dark, see-through footprint for sand and wet feet. */
+  print(x: number, z: number, ry: number, life: number, y = heightAt(x, z)) { const i = this.printAt; this.printAt = (i + 1) % M; this.prints.setMatrixAt(i, this.m.compose(new THREE.Vector3(x, y + 0.014, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(0.062, 1, 0.105))); this.prints.instanceMatrix.needsUpdate = true; this.printEnd[i] = this.clock + life; }
+  private marks!: THREE.InstancedMesh; private markAt = 0; private markEnd: { t: number; m: THREE.Matrix4; wet?: number; color?: number }[] = []; private clock = 0;
+  mark(x: number, z: number, w: number, d: number, ry: number, color: number, life = 25, wet = 0, y = heightAt(x, z)) {
     const i = this.markAt; this.markAt = (i + 1) % M; const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.012 + (i % 9) * 0.0012, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(w, 1, d));
-    this.marks.setMatrixAt(i, m); this.marks.setColorAt(i, this.col.set(color)); this.marks.instanceMatrix.needsUpdate = true; this.marks.instanceColor!.needsUpdate = true; this.markEnd[i] = { t: this.clock + life, m };
+    this.marks.setMatrixAt(i, m); this.marks.setColorAt(i, this.col.set(color)); this.marks.instanceMatrix.needsUpdate = true; this.marks.instanceColor!.needsUpdate = true; this.markEnd[i] = { t: this.clock + life, m, color, wet: wet ? this.clock + wet : 0 };
   }
-  splat(x: number, z: number, color: number, size = 1) { for (let i = 0; i < 9; i++) { const a = i * 0.72 + rand(0.5), r = i ? rand(0.4, 1.1) * size : 0, k = i ? rand(0.12, 0.34) * size : 0.8 * size; this.mark(x + Math.cos(a) * r, z + Math.sin(a) * r, k, k * rand(0.8, 1.2), a, color, 90); } }
+  /** Wipe the ground clean. */
+  clean(x: number, z: number, r: number) { let n = 0; const e = (m: THREE.Matrix4) => Math.hypot(m.elements[12] - x, m.elements[14] - z) < r; this.markEnd.forEach(k => { if (k && e(k.m) && k.t > this.clock) { k.t = this.clock; n++; } }); if (n) for (let i = 0; i < 8; i++) this.bit(x + rand(-r, r) * 0.7, heightAt(x, z) + 0.2, z + rand(-r, r) * 0.7, 0, rand(0.4, 1), 0, 0xffffff, 0.04, 0.6, 0.4); return n; }
+  /** Colour of wet paint under somebody's shoes. */
+  paintAt(x: number, z: number): number | null { for (let i = 0; i < this.markEnd.length; i++) { const k = this.markEnd[i]; if (k && k.wet && this.clock < k.wet && Math.hypot(k.m.elements[12] - x, k.m.elements[14] - z) < 0.45) return k.color!; } return null; }
+  splat(x: number, z: number, color: number, size = 1) { for (let i = 0; i < 9; i++) { const a = i * 0.72 + rand(0.5), r = i ? rand(0.4, 1.1) * size : 0, k = i ? rand(0.12, 0.34) * size : 0.8 * size; this.mark(x + Math.cos(a) * r, z + Math.sin(a) * r, k, k * rand(0.8, 1.2), a, color, 90, 40); } }
   init(scene: THREE.Scene) {
-    this.scene = scene; const nil = new THREE.Matrix4().makeScale(0, 0, 0); this.marks = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), M); this.marks.frustumCulled = false; for (let i = 0; i < M; i++) { this.marks.setMatrixAt(i, nil); this.marks.setColorAt(i, new THREE.Color(1, 1, 1)); } scene.add(this.marks);
+    this.scene = scene; const nil = new THREE.Matrix4().makeScale(0, 0, 0); this.marks = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), M); this.marks.frustumCulled = false; for (let i = 0; i < M; i++) { this.marks.setMatrixAt(i, nil); this.marks.setColorAt(i, new THREE.Color(1, 1, 1)); } scene.add(this.marks); this.prints = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a3a34, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), M); this.prints.frustumCulled = false; for (let i = 0; i < M; i++) this.prints.setMatrixAt(i, nil); scene.add(this.prints);
     this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), toon(), N);
     this.mesh.frustumCulled = false; scene.add(this.mesh);
     const m = new THREE.Matrix4().makeScale(0, 0, 0), c = new THREE.Color(1, 1, 1);
@@ -64,7 +71,7 @@ class Effects {
   }
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private s = new THREE.Vector3();
   update(dt: number) {
-    this.clock += dt; for (let i = 0; i < this.markEnd.length; i++) { const k = this.markEnd[i]; if (k && this.clock > k.t) { this.marks.setMatrixAt(i, this.m.makeScale(0, 0, 0)); this.marks.instanceMatrix.needsUpdate = true; delete this.markEnd[i]; } }
+    this.clock += dt; for (let i = 0; i < this.markEnd.length; i++) { const k = this.markEnd[i]; if (k && this.clock > k.t) { this.marks.setMatrixAt(i, this.m.makeScale(0, 0, 0)); this.marks.instanceMatrix.needsUpdate = true; delete this.markEnd[i]; } } for (let i = 0; i < this.printEnd.length; i++) if (this.printEnd[i] && this.clock > this.printEnd[i]) { this.printEnd[i] = 0; this.prints.setMatrixAt(i, this.m.makeScale(0, 0, 0)); this.prints.instanceMatrix.needsUpdate = true; }
     for (let i = 0; i < N; i++) {
       const b = this.bits[i]; if (!b.on) continue;
       b.life -= dt; b.v.y -= b.g * dt; b.p.addScaledVector(b.v, dt);

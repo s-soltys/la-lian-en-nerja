@@ -4,9 +4,10 @@ import { G, RAPIER, STEP, ray, world } from '../core/physics';
 import { audio } from '../core/audio';
 import { fx } from '../game/fx';
 import type { Prop } from '../world/props';
-import { waterAt } from '../world/terrain';
+import { heightAt, waterAt } from '../world/terrain';
 import { Rig, type LookId } from './person';
 
+const FLIP = new THREE.Quaternion(1, 0, 0, 0);
 /** Anyone with two legs: a capsule that is steered by velocity, with a rig on top. */
 export abstract class Actor {
   abstract readonly isPlayer: boolean;
@@ -21,7 +22,13 @@ export abstract class Actor {
     this.pos.set(x, y, z); this.prev.copy(this.pos);
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + this.half + r + 0.02, z).lockRotations().setCanSleep(false));
     this.col = world.createCollider(RAPIER.ColliderDesc.capsule(this.half, r).setMass(mass).setFriction(0).setRestitution(0).setCollisionGroups(G.actor), this.body);
-    this.rig.onStep = () => { if (!this.grounded) return; audio.step(this.wading > 0.05); if (this.wading > 0.05) fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.05); else if (this.rig.speed > 3.4) fx.dust(this.pos.x, this.pos.y, this.pos.z, 2); };
+    this.rig.onStep = () => { if (!this.grounded) return; this.tread(); audio.step(this.wading > 0.05); if (this.wading > 0.05) fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.05); else if (this.rig.speed > 3.4) fx.dust(this.pos.x, this.pos.y, this.pos.z, 2); };
+  }
+  private foot = 1; private wetTill = 0; private ink: { c: number; left: number } | null = null;
+  /** Sand, water and paint all leave tracks. */
+  private tread() {
+    const { x, y, z } = this.pos, g = heightAt(x, z); if (this.wading > 0.05) { this.wetTill = this.t + 7; this.ink = null; return; } if (y > g + 0.12) return; this.foot = -this.foot; const px = x + Math.cos(this.yaw) * 0.09 * this.foot, pz = z - Math.sin(this.yaw) * 0.09 * this.foot;
+    const c = fx.paintAt(x, z); if (c !== null) this.ink = { c, left: 14 }; if (this.ink) { fx.mark(px, pz, 0.065, 0.11, this.yaw, this.ink.c, 45); if (--this.ink.left <= 0) this.ink = null; } else if (this.t < this.wetTill) fx.print(px, pz, this.yaw, 6); else if (g < -3.2 && z > 22) fx.print(px, pz, this.yaw, 18);
   }
   /** Ghosts are moved by hand: sitting on something, falling into the sea. */
   setGhost(on: boolean) {
@@ -62,7 +69,7 @@ export abstract class Actor {
       h.body.setNextKinematicTranslation(this.hp); h.body.setNextKinematicRotation(this.hq.setFromEuler(this.e.set(a, this.yaw + b, c, 'YXZ')));
     }
     if (this.hat) {
-      this.rig.hatSpot.getWorldPosition(this.hp); this.rig.hatSpot.getWorldQuaternion(this.hq); this.hp.y += 0.05;
+      this.rig.hatSpot.getWorldPosition(this.hp); this.rig.hatSpot.getWorldQuaternion(this.hq); this.hp.y += 0.05; if (this.hat.def.kind !== 'hat') { this.hq.multiply(FLIP); this.hp.y -= 0.02; }
       this.hat.body.setNextKinematicTranslation(this.hp); this.hat.body.setNextKinematicRotation(this.hq);
     }
   }

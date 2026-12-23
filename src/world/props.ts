@@ -21,7 +21,7 @@ export interface Def {
   float?: number;
   food?: boolean; ball?: boolean; gift?: boolean;
   /** A sound toy: shouting while holding it plays it. */
-  plays?: 'drum' | 'bells' | 'brass' | 'shake' | 'pluck' | 'rumble' | 'squeak';
+  plays?: 'drum' | 'bells' | 'brass' | 'shake' | 'pluck' | 'rumble' | 'squeak' | 'camera' | 'megaphone';
   /** Soaks whoever it bursts on. */
   splash?: boolean; paint?: number; slip?: boolean;
   /** Turn when carried. */
@@ -54,7 +54,7 @@ export const DEFS = {
   cup: china(0.3, P.white), plate: china(0.4, P.white), dish: china(0.7, 0x6fa3cf), vase: china(0.9, 0x5f8fc4), teapot: china(0.7, P.white), juice: china(0.3, 0xf0a04a, { snd: 'glass', wet: true, food: true }), snowglobe: china(0.8, 0xcfeaf2, { snd: 'glass', wet: true }), perfume: china(0.4, 0xf0b6cf, { snd: 'glass', wet: true }), tray: D('hold', 0.7, 'metal', 'cyl'),
   pot: china(3, P.terra, { breaks: 6.6 }), poinsettia: china(2, P.red, { breaks: 6.6 }), can: D('hold', 0.35, 'metal', () => [['cyl', 0.11, 0.265]], { friction: 0.5, float: 1.5 }), radio: D('hold', 1.6, 'metal', 'box'), book: toy(0.5), wateringcan: D('hold', 0.9, 'metal', 'box', { float: 1.1 }), broom: toy(0.8, 'box', { turn: [1.3, 0, 0] }), gnome: china(2.4, P.red, { breaks: 9 }),
   shirt: cloth(), bloomers: cloth(), towel: cloth(), sock: cloth(), dress: cloth(), scarf: cloth(), clothes: cloth({ mass: 0.9 }), flipflop: cloth({ mass: 0.2 }), pillow: cloth(), toiletroll: D('hold', 0.2, 'soft', 'cyl', { damp: 0.3 }), rug: D('hold', 2.6, 'soft', 'box', { damp: 1 }),
-  rod: toy(0.6, 'box', { turn: [0.9, 0, 0] }), guitar: toy(1.3, 'box', { turn: [0, 0, 1.1], plays: 'pluck' }), letter: D('hold', 0.1, 'soft', 'box', { damp: 2 }), newspaper: D('hold', 0.3, 'soft', 'box'), basket: D('hold', 0.9, 'wood', cart(0, 0.55, 1), { float: 1.6 }), lantern: D('hold', 0.8, 'metal', 'box'), fan: toy(0.2), castanets: toy(0.3, 'box', { plays: 'shake' }), clock: D('hold', 0.7, 'metal', 'box', { plays: 'bells' }), megaphone: D('hold', 0.8, 'metal', 'box'), soap: toy(0.9, 'box', { snd: 'soft' }), camera: D('hold', 0.7, 'metal', 'box'), handbag: cloth({ mass: 0.8 }), suitcase: D('hold', 2.2, 'wood', 'box', { float: 1.3 }),
+  rod: toy(0.6, 'box', { turn: [0.9, 0, 0] }), guitar: toy(1.3, 'box', { turn: [0, 0, 1.1], plays: 'pluck' }), letter: D('hold', 0.1, 'soft', 'box', { damp: 2 }), newspaper: D('hold', 0.3, 'soft', 'box'), basket: D('hold', 0.9, 'wood', cart(0, 0.55, 1), { float: 1.6 }), lantern: D('hold', 0.8, 'metal', 'box'), fan: toy(0.2), castanets: toy(0.3, 'box', { plays: 'shake' }), clock: D('hold', 0.7, 'metal', 'box', { plays: 'bells' }), megaphone: D('hold', 0.8, 'metal', 'box', { plays: 'megaphone' }), soap: toy(0.9, 'box', { snd: 'soft' }), camera: D('hold', 0.7, 'metal', 'box', { plays: 'camera' }), handbag: cloth({ mass: 0.8 }), suitcase: D('hold', 2.2, 'wood', 'box', { float: 1.3 }),
   paintRed: D('hold', 1.3, 'metal', 'cyl', { paint: 0xd64a40, float: 0.9 }), paintBlue: D('hold', 1.3, 'metal', 'cyl', { paint: 0x3f73a8, float: 0.9 }), paintYellow: D('hold', 1.3, 'metal', 'cyl', { paint: 0xeebf45, float: 0.9 }), brush: toy(0.2), hammer: toy(1), keys: D('hold', 0.3, 'metal', 'box', { plays: 'bells' }), phone: toy(0.3), magnifier: toy(0.3), parcel: D('hold', 1, 'soft', 'box', { float: 1.5 }), cone: D('hold', 0.9, 'soft', 'cyl', { float: 1.6 }), tyre: D('hold', 2.4, 'soft', 'cyl', { bounce: 0.35, float: 1.4 }), box: D('hold', 1, 'soft', 'box', { float: 1.6 }),
   giftRed: gift(), giftBlue: gift(), giftGreen: gift(), giftPink: gift(), giftbag: D('hold', 0.6, 'soft', 'box', { float: 1.4 }), ornament: D('hold', 0.2, 'glass', 'ball', { bounce: 0.35, damp: 0.6, breaks: 9, shards: P.red, float: 2 }), star: toy(0.5, 'box', { snd: 'metal' }), candle: toy(0.4, 'cyl'), necklace: toy(0.5), wreath: toy(0.4, 'box', { snd: 'soft' }), zambomba: china(1.2, P.terra, { breaks: 8, plays: 'rumble' }),
   strawhat: hat(), sunhat: hat(), flatcap: hat(), bluecap: hat(), bucketHat: hat(), santahat: hat(), antlers: hat(), crown: hat({ snd: 'metal' }), pirate: hat(), cordobes: hat(), policecap: hat(), chefhat: hat(), flowercrown: hat(), helmet: hat({ snd: 'wood' }), beret: hat(), wizard: hat(), sunglasses: hat({ fit: 'box' }), watermelonHat: hat(),
@@ -71,6 +71,7 @@ function shapes(id: PropId): Shape[] {
   return [['box', Math.max(0.05, w * 0.94), Math.max(0.05, h * 0.98), Math.max(0.05, d * 0.94), 0, cy, 0]];
 }
 
+const WHEELS = new Set<string>(['wagon', 'trolley', 'barrow']);
 export interface Holder { isPlayer: boolean }
 const V = new THREE.Vector3(), Q = new THREE.Quaternion();
 
@@ -82,7 +83,7 @@ export class Prop {
   owner?: string;
   pinned = false; dead = false; worn = false;
   /** Seconds since a child or a knock last moved it. */
-  idle = 0; touchedBy = -1; thrownAt = -99; wetFor = 0;
+  idle = 0; touchedBy = -1; thrownAt = -99; wetFor = 0; /** Villager who threw it. */ flungBy: object | null = null;
   private prevP = new THREE.Vector3(); private prevQ = new THREE.Quaternion(); private curP = new THREE.Vector3(); private curQ = new THREE.Quaternion();
   private lastV = new THREE.Vector3();
   constructor(readonly id: PropId, scene: THREE.Scene, x: number, y: number | undefined, z: number, ry = 0, readonly temp = false) {
@@ -113,6 +114,12 @@ export class Prop {
     if (!this.pinned) return;
     this.pinned = false; this.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
     if (v) this.body.setLinvel(v, true);
+  }
+  /** Keep something with wheels on its wheels while a child pulls or rides it. */
+  steady(on: boolean) {
+    if (!WHEELS.has(this.id)) return; this.body.setEnabledRotations(!on, true, !on, true); if (!on) return;
+    const q = this.body.rotation(), l = Math.hypot(q.y, q.w), t = this.body.translation(); if (Math.abs(q.x) + Math.abs(q.z) > 0.12) this.body.setTranslation({ x: t.x, y: t.y + 0.25, z: t.z }, true);
+    this.body.setRotation(l < 0.05 ? { x: 0, y: 0, z: 0, w: 1 } : { x: 0, y: q.y / l, z: 0, w: q.w / l }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
   }
   snap() { const p = this.body.translation(), q = this.body.rotation(); this.curP.set(p.x, p.y, p.z); this.curQ.set(q.x, q.y, q.z, q.w); this.prevP.copy(this.curP); this.prevQ.copy(this.curQ); this.lastV.set(0, 0, 0); this.show(1); }
   take(h: Holder & object) {

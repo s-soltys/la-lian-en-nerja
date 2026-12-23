@@ -10,6 +10,7 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 #loading span { font-size: 4vmin; } #loading div { width: 46vmin; height: 2.2vmin; border-radius: 99px; background: rgba(255, 250, 240, .3); overflow: hidden; } #loading i { display: block; width: 4%; height: 100%; border-radius: 99px; background: var(--sun); transition: width .3s; }
 .ready #loading { opacity: 0; pointer-events: none; }
 
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 #title { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: 4vh 24px 3vh; text-align: center; }
 [data-state=title] #title { display: flex; }
 h1 { font-size: min(15vh, 10.4vw); line-height: .92; color: var(--paper); letter-spacing: -.02em; text-shadow: 0 .045em 0 var(--terra); }

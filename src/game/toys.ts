@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import type { Player } from '../actors/player';
-import { Horse, Parked, PedalCar, Roundabout, Seesaw, Swing, Traffic, type Ride } from '../actors/rides';
+import { Board, Cart, Horse, Parked, PedalCar, Roundabout, Seesaw, Swing, Traffic, type Ride } from '../actors/rides';
+import { Rig } from '../actors/person';
 import { audio } from '../core/audio';
 import { clamp, damp, rand } from '../core/model';
 import { STEP } from '../core/physics';
@@ -29,17 +30,34 @@ export class Toys {
     this.road = new Traffic(g, [[-4, -30.2], [19, -30.2], [42, -30.2], [43.2, -28.8], [42, -27.4], [19, -27.4], [-4, -27.4], [-5.2, -28.8]], 2.7, 4, 1); this.road.add('car_round', 0, 3.4, 1.7, 1.4, 0xeebf45);
     this.train = new Traffic(g, [[-16.2, -24.4], [-15.2, -26], [3, -26.1], [21, -26], [22.6, -24.4], [22.6, -17.9], [22.6, -11], [21.2, -9.7], [3, -9.7], [-15, -9.7], [-16.2, -11], [-16.2, -17.9]], 2.4, 30, 0.7);
     this.train.add('train_engine', 0, 2.6, 1.3, 1.5); for (let i = 0; i < 2; i++) { this.train.add('train_wagon', 2.95 + i * 2.75, 2.4, 1.3, 0.55); this.train.bench(i + 1, [[-0.32, 0.62, 0.55], [0.32, 0.62, 0.55], [-0.32, 0.62, -0.45], [0.32, 0.62, -0.45]]); }
+    const seat = (id: string, x: number, y: number, z: number, root: THREE.Object3D) => { const r = new Rig(id); r.anim = 'drive'; r.root.position.set(x, y - r.legLen * 0.52, z); root.add(r.root); this.drivers.push(r); }; seat('conductor', 0.36, 0.62, -0.1, this.road.units[0].root); seat('maquinista', 0, 0.75, -0.55, this.train.units[0].root);
     this.train.stopsAt = [18, 64]; this.traffic.push(this.road, this.train);
     for (const [x, z, id, r] of [[30, -11.8, 'pedalcar_red', 1.57], [33, -11.8, 'pedalcar_blue', 1.57], [36, -11.8, 'pedalcar_red', 1.57]] as const) this.pedals.push(new PedalCar(g, id, x, z, r));
     this.guns = v.barrels.map(b => ({ barrel: b, x: b.position.x, z: b.position.z, ry: b.rotation.y, load: null, recoil: 0, seat: new Flight(b.position.x, b.position.z, b.rotation.y) })); this.keyDown = v.keys.map(() => 0);
     for (const q of [...this.round.seats]) this.all.push(q); for (const q of this.train.seats) this.all.push(q); this.all.push(...this.swings, ...this.seesaw, ...this.horses, ...this.pedals);
   }
-  private all: Ride[] = [];
+  private carts = new Map<Prop, Ride>(); private hopAt = [-9, -9];
+  /** Land in a cart, on a skateboard or on an inflatable flamingo and you are riding it. */
+  hopOn(p: Player): boolean {
+    if (this.g.time - this.hopAt[p.slot] < 0.7) return false;
+    for (const o of this.g.village.props) {
+      const k = SEATS[o.id]; if (!k || o.dead || (o.holder && o.def.kind !== 'drag') || p.dist(o.pos.x, o.pos.z) > k[2]) continue; const top = o.pos.y - o.half + k[0], dy = p.pos.y - top; if (dy > Math.max(0.32, o.half * 2 - k[0] + 0.2) || dy < -0.45) continue;
+      this.hopAt[p.slot] = this.g.time; return this.board(p, o);
+    }
+    return false;
+  }
+  /** Sit or stand on a particular thing. */
+  board(p: Player, o: Prop): boolean {
+      const k = SEATS[o.id]; if (!k) return false; let r = this.carts.get(o); if (!r) this.carts.set(o, (r = k[1] ? new Cart(this.g, o, k[0], k[1]) : new Board(this.g, o))); if (r.who) return false; p.mount(r); return true;
+  }
+  hoppedOff(p: Player) { this.hopAt[p.slot] = this.g.time + 0.4; }
+  private drivers: Rig[] = [];
+  readonly all: Ride[] = [];
   private spot: Use[] = [];
   /** What the grab button can work from here, besides loose things. */
   uses(p: Player): Use[] {
     const out = this.spot; out.length = 0; const near = (x: number, z: number, r = 3) => p.dist(x, z) < r, v = this.g.village;
-    for (const r of this.all) if (!r.who && near(r.at.x, r.at.z)) out.push({ ...r.at, use: q => { q.mount(r); if (this.train.seats.includes(r)) this.g.tasks.done('train', q.pos); } });
+    for (const r of this.all) if (!r.who && near(r.at.x, r.at.z)) out.push({ ...r.at, r: r.r, use: q => { q.mount(r); if (this.train.seats.includes(r)) this.g.tasks.done('train', q.pos); } });
     for (const [i, d] of v.doors.entries()) if (near(d.x, d.z)) out.push({ ...d, use: q => this.ding(i, q) });
     for (const [i, s] of v.scopes.entries()) if (near(s.position.x, s.position.z)) out.push({ x: s.position.x, y: 1.2, z: s.position.z - 0.3, use: q => this.look(i, q) });
     for (const c of this.guns) if (near(c.x, c.z)) out.push({ x: c.x, y: 0.7, z: c.z, r: 0.5, use: q => { if (c.load) this.fire(c, q); else { q.mount(c.seat); fx.say(q.rig.head, 0.6, '¡OLA! = 💥', { life: 2 }); } } });
@@ -95,6 +113,7 @@ export class Toys {
   frame(dt: number) {
     const g = this.g, t = g.time, v = g.village; this.parked.frame(dt, t); for (const c of this.pedals) c.show();
     for (const c of this.guns) { const k = c.recoil * 0.3; c.barrel.position.set(c.x - Math.sin(c.ry) * k, c.barrel.position.y, c.z - Math.cos(c.ry) * k); if ((c.load || (c.seat.who && !c.seat.flying)) && Math.random() < dt * 14) fx.bit(c.x - Math.sin(c.ry) * 0.7, 1, c.z - Math.cos(c.ry) * 0.7, rand(-0.4, 0.4), rand(0.6, 1.4), rand(-0.4, 0.4), 0xeebf45, 0.03, 0.4, 2); }
+    for (const d of this.drivers) d.update(dt);
     v.keys.forEach((k, i) => (k.position.y = damp(k.position.y, this.keyDown[i] ? -0.045 : 0, 24, dt)));
     v.scopes.forEach((s, i) => { this.scopeTurn[i] = Math.max(0, this.scopeTurn[i] - dt); s.rotation.y = Math.sin(this.scopeTurn[i] * 4) * 0.5 * clamp(this.scopeTurn[i]) + (i ? -0.2 : 0.2); });
     if (this.foam > 0 && g.nearness(this.kv.set(FOUNTAIN.x, 0, FOUNTAIN.z)) > 0.02) for (let i = 0; i < 5; i++) { const a = rand(6.3), r = rand(0.6, 2.8), u = clamp(this.foam / 4); fx.bit(FOUNTAIN.x + Math.cos(a) * r, 0.75 + rand(0.5), FOUNTAIN.z + Math.sin(a) * r, Math.cos(a) * 0.4, rand(0.2, 1), Math.sin(a) * 0.4, i % 4 ? 0xffffff : 0xd9f2f4, rand(0.1, 0.3) * u, rand(1.4, 2.4), 0.5); }
@@ -107,6 +126,8 @@ export function hoopShot(x: number, y: number, z: number, yaw: number, charge: n
   const top = 1.5 + 2.05 + 0.75, up = Math.sqrt(2 * 13 * Math.max(0.5, top - y)), time = up / 13 + Math.sqrt((2 * (top - 3.55)) / 13), off = (1 - clamp(charge * 1.6)) * 0.34 + rand(-0.05, 0.05), k = (1 - off) / time;
   return new THREE.Vector3(dx * k, up, dz * k);
 }
+/** Seat height, paddle speed (0 for boards) and reach. */
+const SEATS: Partial<Record<string, [number, number, number]>> = { wagon: [0.42, 3, 0.55], trolley: [0.55, 3, 0.45], barrow: [0.5, 2.4, 0.5], flamingo: [0.42, 3, 0.6], surfboard: [0.24, 3.4, 0.55], skateboard: [0.2, 0, 0.45], scooter: [0.2, 0, 0.45] };
 /** Out of the cannon, over the sea, and home under a parasol. */
 class Flight implements Ride {
   who: Player | null = null; at: { x: number; y: number; z: number }; flying = false; private t = 0; private chute: THREE.Object3D | null = null;

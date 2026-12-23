@@ -17,7 +17,7 @@ export const TINT = [0xec5ea6, 0x35b5ab];
 
 export class Player extends Actor {
   readonly isPlayer = true; active = false;
-  private act: { anim: 'ola' | 'throw' | 'kick' | 'reach' | 'cold'; until: number } | null = null;
+  private act: { anim: 'ola' | 'throw' | 'kick' | 'reach' | 'cold' | 'startle'; until: number } | null = null;
   private charge = 0; private joint: RAPIER.ImpulseJoint | null = null; private coyote = 0; private jumpWish = 0;
   olaAt = -9; private olaTimes: number[] = []; ride: Ride | null = null; dizzy = 0; busyAt = -99; pull = 0;
   target: Prop | null = null; private marker: THREE.Mesh; use: { x: number; y: number; z: number; r?: number; use: (p: Player) => void } | null = null;
@@ -41,7 +41,9 @@ export class Player extends Actor {
     if (this.wading > 0.12) speed *= 0.62;
     if (this.charge > 0) speed *= 0.45;
     this.wantX = c.x * speed; this.wantZ = c.y * speed; this.tether();
-    this.drive();
+    // Out of their depth they float, and the current brings them back from the open sea.
+    if (this.pos.z > 44) this.wantZ = Math.min(this.wantZ, (44 - this.pos.z) * 1.5);
+    this.drive(); if (this.wading > 0.8) this.body.setLinvel({ x: this.vel.x, y: Math.max(this.vel.y, clamp((this.wading - 0.8) * 5, 0, 3)), z: this.vel.z }, true);
     const dragging = this.held?.def.kind === 'drag';
     // Balloons and umbrellas let you drift down.
     const airy = this.held?.id === 'balloon' || this.held?.id === 'umbrella'; if (airy && this.vel.y < -1.5) this.body.setLinvel({ x: this.vel.x, y: -1.5, z: this.vel.z }, true);
@@ -50,9 +52,11 @@ export class Player extends Actor {
 
     // Jump, with a little forgiveness on both sides.
     this.coyote = this.grounded ? 0.12 : this.coyote - STEP; this.jumpWish = c.hit.jump ? 0.13 : this.jumpWish - STEP;
+    if (this.jumpWish > 0 && (this.held?.id === 'skateboard' || this.held?.id === 'scooter')) { const o = this.held; this.jumpWish = 0; this.held = null; this.charge = 0; if (this.game.toys.board(this, o)) return; this.held = o; }
     if (this.jumpWish > 0 && this.coyote > 0) { this.leap(this.held?.id === 'balloon' ? 6.6 : 5.3); audio.jump(); this.jumpWish = 0; }
     if (this.grounded && this.vel.y < 0.5 && Math.hypot(this.pos.x - TRAMPOLINE.x, this.pos.z - TRAMPOLINE.z) < TRAMPOLINE.r && Math.abs(this.pos.y - TRAMPOLINE.y) < 0.25) { this.leap(c.jump ? 9.6 : 6.6); audio.boing(); }
 
+    if (!this.grounded && this.vel.y < -0.4 && !this.held && this.game.toys.hopOn(this)) return;
     this.look(); if (c.hit.grab) this.grabOrDrop(); if (c.hit.ola) this.ola();
     // Hold to throw further; empty hands kick instead.
     if (this.held && !dragging) { if (c.throw && (this.charge > 0 || c.hit.throw)) this.charge = Math.min(1, this.charge + STEP * 1.5); else if (this.charge > 0) this.toss(); }
@@ -97,7 +101,7 @@ export class Player extends Actor {
     if (p.def.kind === 'hat') { this.doffHat(); p.take(this); p.worn = true; this.hat = p; this.game.tasks.hat(p); return; }
     this.held = p; this.act = { anim: 'reach', until: this.game.time + 0.12 };
     if (p.def.kind === 'drag') {
-      p.unpin(); p.idle = 0;
+      p.unpin(); p.steady(true); p.idle = 0;
       // Hold the nearest edge with a short rope, so it swings and trails like the real thing.
       const dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1, k = Math.min(p.radius * 0.9, d);
       const q = p.body.rotation(), inv = new THREE.Quaternion(q.x, q.y, q.z, q.w).invert(), a = new THREE.Vector3((dx / d) * k, 0, (dz / d) * k).applyQuaternion(inv);
@@ -109,7 +113,7 @@ export class Player extends Actor {
   drop(gentle = false) {
     if (this.joint) { world.removeImpulseJoint(this.joint, true); this.joint = null; }
     const p = this.held; if (!p) return; this.held = null; this.charge = 0; p.idle = 0;
-    if (p.def.kind === 'drag') return;
+    if (p.def.kind === 'drag') { p.steady(false); return; }
     this.putOut(p); p.release(new THREE.Vector3(this.vel.x * 0.4, gentle ? 0.4 : 1.6, this.vel.z * 0.4), 1); if (gentle) audio.drop();
   }
   /** Never let go of something inside a wall. */
@@ -146,6 +150,10 @@ export class Player extends Actor {
     input.rumble(this.slot, mega ? 1 : 0.3, mega ? 260 : 80);
   }
   slipping = 0;
+  /** How high the seat is, for things that walk underneath. */
+  lift = 0;
+  /** Somebody threw something back. */
+  hit() { audio.impact('soft', 6); this.act = { anim: 'startle', until: this.game.time + 0.5 }; fx.say(this.rig.head, 0.6, '¡Ay! 😆', { life: 1 }); input.rumble(this.slot, 0.6, 120); this.body.applyImpulse({ x: 0, y: 26 * 1.6, z: 0 }, true); }
   soaked() { this.act = { anim: 'cold', until: this.game.time + 1.1 }; fx.say(this.rig.head, 0.6, '🥶💦', { life: 1 }); input.rumble(this.slot, 0.5, 120); }
   /** A banana skin: feet up, a slide, and back on your feet. */
   slip() { if (this.slipping > 0 || this.ride) return; this.slipping = 1.15; const k = Math.max(3.4, Math.hypot(this.vel.x, this.vel.z) * 1.25); this.wantX = Math.sin(this.yaw) * k; this.wantZ = Math.cos(this.yaw) * k; this.drop(); this.leap(2.4); audio.slide(); fx.say(this.rig.head, 0.6, '¡Uaaa!', { life: 0.9 }); input.rumble(this.slot, 0.7, 160); }
@@ -159,13 +167,13 @@ export class Player extends Actor {
     const f = 1 - clamp((d - 7.6) / 1.8); this.wantX -= nx * out * (1 - f); this.wantZ -= nz * out * (1 - f); this.pull = d > 9 ? out : 0;
   }
   mount(r: Ride) { this.drop(); this.ride = r; r.who = this; this.setGhost(true); r.start?.(this); audio.grab(); }
-  hop() { const r = this.ride; if (!r) return; const v = r.leave(this); r.who = null; this.ride = null; this.rig.inner.rotation.x = 0; this.setGhost(false); this.teleport(this.pos.x, this.pos.y + 0.12, this.pos.z); this.body.setLinvel(v, true); audio.jump(); }
+  hop() { const r = this.ride; if (!r) return; this.game.toys.hoppedOff(this); const v = r.leave(this); r.who = null; this.ride = null; this.rig.inner.rotation.x = 0; this.setGhost(false); this.teleport(this.pos.x, this.pos.y + 0.12, this.pos.z); this.body.setLinvel(v, true); audio.jump(); }
   private riding(c: Controls) {
     this.rig.anim = 'sit'; this.ride!.tick(this, c); if (this.act && this.game.time < this.act.until) this.rig.anim = this.act.anim;
     if (c.hit.ola) this.ola(); if (c.hit.jump || c.hit.grab) this.hop();
   }
   override frame(dt: number, alpha: number) {
-    if (!this.active) return; super.frame(dt, alpha);
+    if (!this.active) return; super.frame(dt, alpha); if (this.lift) { this.rig.root.position.y += this.lift; this.rig.root.updateMatrixWorld(true); }
     const o = this.target ?? this.use, m = this.marker; m.visible = !!o && !this.held;
     if (o) { const p = o instanceof Object && 'pos' in o ? (o as Prop).pos : (o as { x: number; y: number; z: number }), lift = this.target ? Math.max(this.target.half, 0.12) : 0.35; m.position.set(p.x, p.y + lift + 0.24 + Math.sin(this.game.time * 7) * 0.05, p.z); m.rotation.y = this.game.time * 2.4; }
     // Glance at whatever is within reach.

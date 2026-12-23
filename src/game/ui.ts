@@ -12,7 +12,7 @@ const KEYCAPS = [{ ola: 'H', grab: 'F', throw: 'T', jump: 'G', move: 'WASD' }, {
 export class UI {
   state: 'load' | 'title' | 'play' | 'pause' = 'load'; private row = 0; onStart = () => {}; onResume = () => {}; onRestart = () => {}; private queue: TaskId[] = []; private showing = false;
   constructor(private tasks: Tasks) {
-    $('#ui').innerHTML = `<div id="tab"></div><div id="note"></div><div id="banner"></div><div id="hints"></div>
+    $('#ui').innerHTML = `<div id="flash"></div><div id="tab"></div><div id="note"></div><div id="banner"></div><div id="hints"></div>
       <section id="title"><h1><span></span><em></em></h1><p class="sub"></p><div class="cards"><article id="c0" class="card gaia"></article><article id="c1" class="card elian"></article></div><button id="go"></button><p class="tip"></p><nav class="langs"></nav></section>
       <section id="pause"><div class="paper"><h2></h2><ol></ol></div><div class="menu"></div></section>`;
     $('#go').onclick = () => { if (!input.count) input.slots[0] = { type: 'keys', index: 0, half: 'all', id: 'keys' }; this.onStart(); };

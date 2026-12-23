@@ -173,6 +173,11 @@ class AudioEngine {
   slide() { this.tone(900, 0.55, 0.22, 'sine', 0.22); this.burst(1800, 1, 0.3, 0.08, 'bandpass', 0.4); }
   rise() { this.tone(240, 0.9, 0.2, 'sine', 4.2); }
   doorbell() { this.tone(660, 0.5, 0.25, 'sine', 1, this.now + 0.001); this.tone(1320, 0.3, 0.07, 'sine', 1, this.now + 0.001); this.tone(523, 0.7, 0.25, 'sine', 1, this.now + 0.36); }
+  gull(v = 1) { for (const w of [0, 0.24, 0.46]) this.tone(1500, 0.2, 0.12 * v, 'sawtooth', 0.62, this.now + w + 0.001); }
+  meow(v = 1) { this.tone(520, 0.42, 0.2 * v, 'triangle', 1.35); this.tone(1040, 0.42, 0.08 * v, 'triangle', 1.3); }
+  purr() { for (let i = 0; i < 12; i++) this.burst(110, 2, 0.07, 0.5, 'lowpass', 1, this.now + i * 0.085 + 0.001); }
+  bray(v = 1) { for (const w of [0, 0.62]) { this.tone(700, 0.28, 0.16 * v, 'sawtooth', 1.4, this.now + w + 0.001); this.tone(330, 0.34, 0.24 * v, 'sawtooth', 0.7, this.now + w + 0.3); } }
+  shutter() { this.burst(3800, 2, 0.03, 0.5); this.burst(2600, 2, 0.05, 0.4, 'bandpass', 1, this.now + 0.09); }
   burp() { this.tone(130, 0.3, 0.32, 'sawtooth', 0.6); this.burst(300, 2, 0.25, 0.2, 'lowpass', 0.6); }
   munch() { for (let i = 0; i < 3; i++) this.burst(rand(900, 1500), 1.4, 0.06, 0.24, 'bandpass', 0.7, this.now + i * 0.16 + 0.001); }
   pop() { this.burst(1600, 0.7, 0.07, 0.6, 'bandpass', 0.4); this.tone(300, 0.06, 0.3, 'sine', 0.5); }
@@ -247,8 +252,8 @@ class AudioEngine {
       this.nextBeat += this.mood >= 2 ? 0.17 : calm ? 0.27 : 0.165;
     }
   }
-  mumble(f0: number, size: number, kind: 'ola' | 'ay' | 'oye' | 'hm' | 'jo' | 'hoho') {
-    const t = { ola: 'olA', ay: pick(['Ay', 'ayayA']), oye: pick(['OyE', 'eyE']), hm: 'mm', jo: 'oOo', hoho: 'hOhOhO' }[kind];
+  mumble(f0: number, size: number, kind: 'ola' | 'ay' | 'oye' | 'hm' | 'jo' | 'hoho' | 'chat') {
+    const t = { ola: 'olA', ay: pick(['Ay', 'ayayA']), oye: pick(['OyE', 'eyE']), hm: 'mm', jo: 'oOo', hoho: 'hOhOhO', chat: pick(['mamelA', 'yaromA', 'elomarA', 'ayaremO']) }[kind];
     this.voice(t, f0, size, kind === 'hm' ? 0.35 : 0.5);
   }
 }

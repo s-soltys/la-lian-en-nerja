@@ -7,12 +7,13 @@ import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import { geo, meta, part, repaint } from '../world/assets';
 import { heightAt } from '../world/terrain';
+import type { Prop } from '../world/props';
 import type { Actor } from './actor';
 import type { Player } from './player';
 
 /** Anything a child can climb onto. The ride moves the child until they jump off. */
 export interface Ride {
-  who: Player | null; readonly at: { x: number; y: number; z: number };
+  who: Player | null; readonly at: { x: number; y: number; z: number }; readonly r?: number;
   /** Runs every step while somebody is on it. */
   tick(p: Player, c: Controls): void;
   /** Speed the child leaves with. */
@@ -74,6 +75,33 @@ export class PedalCar implements Ride {
   leave(p: Player) { this.speed = 0; const y = heightAt(this.at.x, this.at.z); this.at.y = Math.max(y, p.pos.y) + 0.3; this.col.setTranslation({ x: this.at.x, y: this.at.y + 0.02, z: this.at.z }); this.col.setRotation(new THREE.Quaternion().setFromAxisAngle(V.set(0, 1, 0), this.yaw)); this.col.setEnabled(true); p.pos.x += Math.cos(p.yaw) * 0.8; p.pos.z -= Math.sin(p.yaw) * 0.8; return new THREE.Vector3(Math.cos(p.yaw) * 2, 3.2, -Math.sin(p.yaw) * 2); }
   reset() { if (this.who) return; const [x, z, r] = this.home; this.yaw = r; this.at.x = x; this.at.z = z; this.at.y = heightAt(x, z) + 0.3; this.col.setTranslation({ x, y: this.at.y + 0.02, z }); this.col.setRotation(new THREE.Quaternion().setFromAxisAngle(V.set(0, 1, 0), r)); this.show(); }
   show() { const p = this.who, f = p ? p.rig.root.position : V.set(this.at.x, this.at.y - 0.3, this.at.z), a = heightAt(f.x + Math.sin(this.yaw) * 0.5, f.z + Math.cos(this.yaw) * 0.5), b = heightAt(f.x - Math.sin(this.yaw) * 0.5, f.z - Math.cos(this.yaw) * 0.5); this.root.position.copy(f); this.root.rotation.set(-clamp(a - b, -0.4, 0.4), p ? p.rig.root.rotation.y : this.yaw, 0, 'YXZ'); for (const w of this.wheels) w.rotation.x = this.roll; }
+}
+
+/** Jump into a cart, a wheelbarrow or a flamingo and let somebody pull, or paddle along yourself. */
+export class Cart implements Ride {
+  who: Player | null = null; readonly at: { x: number; y: number; z: number };
+  constructor(readonly game: Game, readonly prop: Prop, private seat: number, private paddle: number) { this.at = prop.pos; }
+  start(p: Player) { this.prop.unpin(); this.prop.steady(true); this.prop.touchedBy = p.slot; audio.impact(this.prop.def.snd, 5); }
+  tick(p: Player, c: Controls) {
+    const o = this.prop; if (o.dead || (o.holder as object | null) === p) { p.hop(); return; } const q = o.body.rotation(), v = o.body.linvel(); Q.set(q.x, q.y, q.z, q.w); V.set(0, 1, 0).applyQuaternion(Q); if (V.y < 0.45) { p.hop(); return; }
+    o.idle = 0; const wet = o.wetFor > 0, m = Math.hypot(c.x, c.y), top = this.paddle * (wet ? 1.25 : 1), out = o.pos.z > 43 ? (43 - o.pos.z) * 0.12 : 0;
+    if (m > 0.2 || out) o.body.setLinvel({ x: v.x + (c.x * top - v.x) * (m > 0.2 ? 0.16 : 0), y: v.y, z: v.z + (c.y * top - v.z) * (m > 0.2 ? 0.16 : 0) + out }, true);
+    E.setFromQuaternion(Q, 'YXZ'); p.yaw = m > 0.2 ? Math.atan2(c.x, c.y) : p.yaw; const s = Math.hypot(v.x, v.z); p.place(o.pos.x, o.pos.y - o.half + this.seat - p.rig.legLen * 0.5, o.pos.z); p.rig.anim = s > 2.6 ? 'cheer' : 'sit';
+  }
+  leave() { this.prop.steady(this.game.players.some(q => q.held === this.prop)); const v = this.prop.body.linvel(); return new THREE.Vector3(v.x + 0.6, 4.2, v.z + 1.4); }
+}
+/** Skateboard and scooter: push off, lean, roll. */
+export class Board implements Ride {
+  who: Player | null = null; readonly at: { x: number; y: number; z: number }; private v = 0; private q = new THREE.Quaternion();
+  constructor(readonly game: Game, readonly prop: Prop) { this.at = prop.pos; }
+  start(p: Player) { this.v = 3; this.prop.unpin(); this.prop.touchedBy = p.slot; this.prop.take(this); p.setGhost(false); p.teleport(this.prop.pos.x, heightAt(this.prop.pos.x, this.prop.pos.z) + 0.05, this.prop.pos.z); }
+  tick(p: Player, c: Controls) {
+    const m = Math.min(1, Math.hypot(c.x, c.y)), g = heightAt(p.pos.x, p.pos.z), a = heightAt(p.pos.x + Math.sin(p.yaw), p.pos.z + Math.cos(p.yaw)); if (m > 0.15) p.yaw += clamp(angDiff(p.yaw, Math.atan2(c.x, c.y)), -3.6 * STEP, 3.6 * STEP);
+    this.v = clamp(this.v + (m * 7 - this.v * 0.9 + (g - a) * 16) * STEP, 0, 9.5); p.push(Math.sin(p.yaw) * this.v, Math.cos(p.yaw) * this.v); if (Math.hypot(p.vel.x, p.vel.z) < this.v * 0.4) this.v *= 0.86; p.rig.anim = this.v > 6 ? 'cheer' : 'spin'; p.lift = 0.12;
+    this.prop.body.setNextKinematicTranslation({ x: p.pos.x, y: p.pos.y + this.prop.half, z: p.pos.z }); this.prop.body.setNextKinematicRotation(this.q.setFromEuler(E.set(0, p.yaw - Math.PI / 2, 0))); if (this.v > 2 && Math.random() < 0.12) audio.tock(0.5); if (p.wading > 0.3) p.hop();
+  }
+  leave(p: Player) { p.lift = 0; if (this.prop.holder === (this as object)) this.prop.release(new THREE.Vector3(Math.sin(p.yaw) * this.v * 0.7, 0.4, Math.cos(p.yaw) * this.v * 0.7)); return new THREE.Vector3(Math.sin(p.yaw) * this.v * 0.6, 4, Math.cos(p.yaw) * this.v * 0.6); }
+  readonly isPlayer = false;
 }
 
 /** A closed loop sampled by distance, so everything on it moves at an even speed. */
