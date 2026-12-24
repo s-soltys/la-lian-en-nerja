@@ -246,9 +246,26 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 .k-kart-name b { font-size: 1.25em; }
 .k-kart-strip {
   display: flex;
-  gap: 6px;
+  gap: 7px;
   flex-wrap: wrap;
   justify-content: center;
+  max-width: 380px;
+}
+.k-driver-dock, .k-kart-dock, .k-photo-grid {
+  animation: kpopin 0.24s cubic-bezier(0.25, 1.35, 0.45, 1);
+}
+@keyframes kpopin {
+  from { opacity: 0; transform: translateY(16px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.k-avatar svg .eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kblink 4.6s ease-in-out infinite;
+}
+@keyframes kblink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95%, 97% { transform: scaleY(0.12); }
 }
 .k-kicon {
   width: 44px;

@@ -158,7 +158,7 @@ export const STADIUM_STAGE: StageDef = {
       });
     }
     // Festive overhead garlands framing start/finish & chicane entry
-    ctx.addArch(0.11, { style: 'garland', color: 0xe64858, height: 6.6 });
+    ctx.addArch(0.05, { style: 'garland', color: 0xe64858, height: 6.6 });
     ctx.addArch(0.88, { style: 'garland', color: 0x3f7fb8, height: 6.6 });
 
     // Glowing neon light orbs crowning the skyway arches (pulsing gently!)
@@ -168,10 +168,44 @@ export const STADIUM_STAGE: StageDef = {
       new THREE.MeshBasicMaterial({ color: 0xffd84a }),
       new THREE.MeshBasicMaterial({ color: 0xff5ca8 }),
     ];
-    ctx.trackDisposable(orbGeo, ...orbMats);
+    // Colorful gently pulsing neon LED trim strips along the elevated North Skyway Viaduct arch pillars!
+    const ledStripGeo = new THREE.BoxGeometry(0.16, 5.4, 0.12);
+    const ledBandGeo = new THREE.BoxGeometry(1.32, 0.2, 1.32);
+    const ledColors = [0x45f5e8, 0xff5ca8, 0xffd84a, 0x6ca8ff];
+    const ledMats = ledColors.map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.92 }));
+    ctx.trackDisposable(orbGeo, ...orbMats, ledStripGeo, ledBandGeo, ...ledMats);
     const pulseOrbs: THREE.Mesh[] = [];
+    const pillarHW = ctx.def.halfWidth + 1.45; // Matches addArch pillar offset in tracks.ts
+    const pillarHalf = 0.95 * 1.25 * 0.5;
     for (let i = 0; i < archUs.length; i++) {
       const u = archUs[i];
+      const basePt = ctx.atU(u, 0, 0);
+      const trimGroup = new THREE.Group();
+      trimGroup.position.set(basePt.x, basePt.y, basePt.z);
+      trimGroup.rotation.y = basePt.yaw;
+      const stripMat = ledMats[i % ledMats.length];
+      const bandMat = ledMats[(i + 1) % ledMats.length];
+      for (const side of [-1, 1]) {
+        const px = side * pillarHW;
+        // Front (+Z) & back (-Z) vertical LED trim rails flush against the pillar face
+        for (const zSign of [-1, 1]) {
+          const strip = new THREE.Mesh(ledStripGeo, stripMat);
+          strip.position.set(px, 3.2, zSign * (pillarHalf + 0.05));
+          trimGroup.add(strip);
+        }
+        // Inner track-facing vertical LED strip
+        const innerStrip = new THREE.Mesh(ledStripGeo, bandMat);
+        innerStrip.position.set(px - side * (pillarHalf + 0.05), 3.2, 0);
+        innerStrip.rotation.y = PI / 2;
+        trimGroup.add(innerStrip);
+        // Three crisp neon collar rings accenting each pillar
+        for (const ry of [1.4, 3.2, 5.0]) {
+          const band = new THREE.Mesh(ledBandGeo, bandMat);
+          band.position.set(px, ry, 0);
+          trimGroup.add(band);
+        }
+      }
+      ctx.add(trimGroup);
       for (const lat of [-8.2, 0, 8.2]) {
         const pt = ctx.atU(u, lat, lat === 0 ? 7.2 : 6.9);
         const orb = new THREE.Mesh(orbGeo, orbMats[(i + (lat === 0 ? 1 : 0)) % orbMats.length]);
@@ -214,7 +248,7 @@ export const STADIUM_STAGE: StageDef = {
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xe6f2ff,
       transparent: true,
-      opacity: 0.036,
+      opacity: 0.024,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -304,11 +338,11 @@ export const STADIUM_STAGE: StageDef = {
     }
 
     // Trackside stadium lamps illuminating the south straight & infield chicane
-    // Keep inner lamps clear of the center-ice shortcut bay [0.14, 0.22] on side -1!
+    // Keep inner lamps clear of the center-ice shortcut bay [0.14, 0.22] on side -1 (with ±0.02u buffer)!
     for (const u of [0.02, 0.10, 0.18, 0.28, 0.70, 0.80, 0.90]) {
-      ctx.placeAlong('latarnia', u, 9.6, { scale: 1.25, ryOff: -PI / 2, minExtra: 1.8 });
-      if (u < 0.13 || u > 0.23) {
-        ctx.placeAlong('lamp', u, -9.6, { scale: 1.35, minExtra: 1.8 });
+      ctx.placeAlong('latarnia', u, 11.2, { scale: 1.25, ryOff: -PI / 2, minExtra: 2.8 });
+      if (u < 0.12 || u > 0.24) {
+        ctx.placeAlong('lamp', u, -11.2, { scale: 1.35, minExtra: 2.8 });
       }
     }
 
@@ -386,11 +420,14 @@ export const STADIUM_STAGE: StageDef = {
       ctx.addSpectator(lookId, pt.x, ctx.terrainY(pt.x, pt.z), pt.z, faceYaw, anim);
     }
 
-    // 10. Subtle dynamic stadium lighting animation (sweeping beams + pulsing skyway beacons)
+    // 10. Subtle dynamic stadium lighting animation (sweeping beams + pulsing skyway beacons & LED strips)
     ctx.addAnim((t) => {
       for (let i = 0; i < pulseOrbs.length; i++) {
         const s = 0.85 + 0.35 * Math.sin(t * 4.2 + i * 0.9);
         pulseOrbs[i].scale.setScalar(s);
+      }
+      for (let i = 0; i < ledMats.length; i++) {
+        ledMats[i].opacity = 0.65 + 0.3 * Math.sin(t * 3.1 + i * 1.4);
       }
       for (const b of lightBeams) {
         b.mesh.rotation.z = b.baseRotZ + Math.sin(t * 0.75 + b.phase) * 0.07;

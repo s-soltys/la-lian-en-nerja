@@ -151,6 +151,61 @@ function buildMolinoScene(ctx: StageCtx) {
     ctx.placeGrounded('cypress', mx - 9.2, mz - 4.2, { ry: 0.3, scale: 1.45, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
     ctx.placeGrounded('cypress', mx + 9.4, mz - 3.6, { ry: 1.2, scale: 1.5, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
     ctx.placeGrounded('tree_olive', mx + 8.5, mz + 6.2, { ry: 0.7, scale: 1.3, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
+
+    // Fluttering countryside pennant banner string perched beside the windmill hill crest
+    const p1x = mx - 6.8;
+    const p1z = mz - 9.2;
+    const p2x = mx + 6.8;
+    const p2z = mz - 9.2;
+    const p1y = ctx.terrainY(p1x, p1z);
+    const p2y = ctx.terrainY(p2x, p2z);
+    const postH = 5.4;
+    const postGeo = new THREE.CylinderGeometry(0.14, 0.18, postH, 8);
+    const postMat = toon({ color: 0x7a4e2f });
+    const cordMat = toon({ color: 0xf4ead2 });
+    const flagGeo = new THREE.ConeGeometry(0.42, 0.82, 3);
+    flagGeo.rotateX(Math.PI);
+    const flagCols = [0xe85d3f, 0xf7cf46, 0x35b5ab, 0xec5ea6, 0xfff3dc];
+    const flagMats = flagCols.map(c => toon({ color: c }));
+    ctx.trackDisposable(postGeo, postMat, cordMat, flagGeo, ...flagMats);
+
+    const poleA = new THREE.Mesh(postGeo, postMat);
+    poleA.position.set(p1x, p1y + postH * 0.5 - 0.3, p1z);
+    poleA.castShadow = true;
+    const poleB = new THREE.Mesh(postGeo, postMat);
+    poleB.position.set(p2x, p2y + postH * 0.5 - 0.3, p2z);
+    poleB.castShadow = true;
+    ctx.add(poleA);
+    ctx.add(poleB);
+
+    const topAy = p1y + postH - 0.45;
+    const topBy = p2y + postH - 0.45;
+    const cordPts: THREE.Vector3[] = [];
+    const pennantFlags: { mesh: THREE.Mesh; phase: number }[] = [];
+    const flagCount = 11;
+    for (let i = 0; i < flagCount; i++) {
+      const f = i / (flagCount - 1);
+      const fx = p1x + (p2x - p1x) * f;
+      const fz = p1z + (p2z - p1z) * f;
+      const fy = topAy + (topBy - topAy) * f - Math.sin(f * Math.PI) * 1.15;
+      cordPts.push(new THREE.Vector3(fx, fy, fz));
+      const fl = new THREE.Mesh(flagGeo, flagMats[i % flagMats.length]);
+      fl.position.set(fx, fy - 0.38, fz);
+      fl.castShadow = true;
+      ctx.add(fl);
+      pennantFlags.push({ mesh: fl, phase: i * 0.55 });
+    }
+    const cordGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordPts), 24, 0.04, 6, false);
+    ctx.trackDisposable(cordGeo);
+    const cord = new THREE.Mesh(cordGeo, cordMat);
+    ctx.add(cord);
+
+    ctx.addAnim(t => {
+      for (const pf of pennantFlags) {
+        pf.mesh.rotation.x = Math.sin(t * 4.6 + pf.phase) * 0.32;
+        pf.mesh.rotation.z = Math.cos(t * 3.1 + pf.phase) * 0.14;
+      }
+    });
   }
 
   // 2. Sparkling mountain creek winding along the floor of the deep ravine beneath the viaduct

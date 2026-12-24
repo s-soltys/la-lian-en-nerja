@@ -72,6 +72,13 @@ const SAMPLES = 440;
 const GIFT_IDS = ['giftRed', 'giftBlue', 'giftGreen', 'giftPink'] as const;
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** Right-handed quaternion matching track surface basis (+X left, +Y up, +Z forward tangent). */
+function surfaceBasisQuat(ref: { right: THREE.Vector3; up: THREE.Vector3; tan: THREE.Vector3 }): THREE.Quaternion {
+  const left = ref.right.clone().negate();
+  const m = new THREE.Matrix4().makeBasis(left, ref.up, ref.tan);
+  return new THREE.Quaternion().setFromRotationMatrix(m);
+}
+
 function hex(n: number) {
   return '#' + n.toString(16).padStart(6, '0');
 }
@@ -366,8 +373,13 @@ export class RaceTrack {
     return best;
   }
 
-  private inShortcut(u: number, side: -1 | 1): boolean {
-    return !!this.def.shortcuts?.some(sc => sc.side === side && inWindow(u, sc.uStart, sc.uEnd));
+  private inShortcut(u: number, side: -1 | 1, pad = 0): boolean {
+    return !!this.def.shortcuts?.some(sc => {
+      if (sc.side !== side) return false;
+      const a = ((sc.uStart - pad) % 1 + 1) % 1;
+      const b = ((sc.uEnd + pad) % 1 + 1) % 1;
+      return inWindow(u, a, b);
+    });
   }
 
   private buildSkyDome() {
@@ -673,7 +685,7 @@ export class RaceTrack {
       };
 
       for (let i = 0; i <= SAMPLES; i++) {
-        const active = i < SAMPLES && this.bridgeMask[i] && !this.inShortcut(i / SAMPLES, side);
+        const active = i < SAMPLES && this.bridgeMask[i] && !this.inShortcut(i / SAMPLES, side, 0.018);
         if (active && runStart < 0) runStart = i;
         else if (!active && runStart >= 0) {
           flushRail(runStart, i - 1);
@@ -686,7 +698,7 @@ export class RaceTrack {
       if (!this.bridgeMask[i]) continue;
       const s = this.samples[i];
       for (const side of [-1, 1] as const) {
-        if (this.inShortcut(i / SAMPLES, side)) continue;
+        if (this.inShortcut(i / SAMPLES, side, 0.018)) continue;
         const px = s.p.x + s.right.x * (hw - 0.04) * side;
         const pz = s.p.z + s.right.z * (hw - 0.04) * side;
         const py = s.p.y + s.right.y * (hw - 0.04) * side;
@@ -718,6 +730,8 @@ export class RaceTrack {
     const hw = this.def.halfWidth + 0.45;
     const glowArrowMat = new THREE.MeshBasicMaterial({ map: this.boostTex, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide });
     const arrowGeo = new THREE.PlaneGeometry(2.6, 4.4);
+    arrowGeo.rotateX(-Math.PI / 2);
+    arrowGeo.rotateY(Math.PI);
     this.disposed.push(glowArrowMat, arrowGeo);
 
     for (const sc of list) {
@@ -739,8 +753,13 @@ export class RaceTrack {
         const ix = s.p.x + s.right.x * innerLat, iy = s.p.y + s.right.y * innerLat + 0.08, iz = s.p.z + s.right.z * innerLat;
         const ox = s.p.x + s.right.x * outerLat, oy = s.p.y + s.right.y * outerLat + 0.08, oz = s.p.z + s.right.z * outerLat;
         pos.push(ix, iy, iz, ox, oy, oz);
-        // Solid outer edge bumper curb
-        trimPos.push(ox, oy + 0.42, oz, ox, oy - 0.85, oz);
+        // Solid outer edge bumper curb only along middle of bay so entrance & exit stay completely wide open!
+        if (edge > 0.14) {
+          trimPos.push(ox, oy + 0.36, oz, ox, oy - 0.85, oz);
+        } else {
+          // Keep degenerate segment tucked cleanly down so entrance/exit never form a blocking wall
+          trimPos.push(ox, oy - 0.85, oz, ox, oy - 0.85, oz);
+        }
         if (k < steps) {
           const a = k * 2;
           if (sc.side > 0) {
@@ -774,8 +793,7 @@ export class RaceTrack {
         const ref = this.sampleAt((((sc.uStart + ((sc.uEnd - sc.uStart + 1) % 1) * f) % 1) + 1) % 1 * this.length);
         const arrow = new THREE.Mesh(arrowGeo, glowArrowMat);
         const lat = (hw + sc.extraWidth * 0.45) * sc.side;
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 - Math.asin(clamp(ref.tan.y, -0.7, 0.7)), ref.yaw, -ref.bank, 'YXZ'));
-        arrow.quaternion.copy(q);
+        arrow.quaternion.copy(surfaceBasisQuat(ref));
         arrow.position.copy(ref.p).addScaledVector(ref.right, lat).addScaledVector(ref.up, 0.19);
         this.group.add(arrow);
       }
@@ -824,15 +842,18 @@ export class RaceTrack {
 
   private buildBoostsAndRamps() {
     const bGeo = new THREE.PlaneGeometry(3.4, 5.4);
+    bGeo.rotateX(-Math.PI / 2);
+    bGeo.rotateY(Math.PI);
     const bMat = new THREE.MeshBasicMaterial({ map: this.boostTex, polygonOffset: true, polygonOffsetFactor: -3, side: THREE.DoubleSide });
     const glowRimGeo = new THREE.PlaneGeometry(3.85, 5.85);
+    glowRimGeo.rotateX(-Math.PI / 2);
     const glowRimMat = new THREE.MeshBasicMaterial({ color: 0x35e6c8, transparent: true, opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide });
     this.disposed.push(bGeo, bMat, glowRimGeo, glowRimMat);
 
     for (const [u, lat] of this.def.boosts) {
       const s = u * this.length;
       const ref = this.sampleAt(s);
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 - Math.asin(clamp(ref.tan.y, -0.7, 0.7)), ref.yaw, -ref.bank, 'YXZ'));
+      const q = surfaceBasisQuat(ref);
       const rim = new THREE.Mesh(glowRimGeo, glowRimMat);
       rim.quaternion.copy(q);
       rim.position.copy(ref.p).addScaledVector(ref.right, lat).addScaledVector(ref.up, 0.13);
@@ -870,9 +891,8 @@ export class RaceTrack {
       const s = u * this.length;
       const ref = this.sampleAt(s);
       const grp = new THREE.Group();
-      grp.position.copy(ref.p).addScaledVector(ref.right, lat);
-      grp.position.y += 0.02;
-      grp.rotation.set(-Math.asin(clamp(ref.tan.y, -0.7, 0.7)), ref.yaw, -ref.bank, 'YXZ');
+      grp.position.copy(ref.p).addScaledVector(ref.right, lat).addScaledVector(ref.up, 0.04);
+      grp.quaternion.copy(surfaceBasisQuat(ref));
 
       const body = new THREE.Mesh(rGeo, rMat);
       body.castShadow = body.receiveShadow = true;
@@ -1262,7 +1282,7 @@ export class RaceTrack {
 
         for (let k = 0; k <= steps; k++) {
           const u = ((i0 + k) % SAMPLES) / SAMPLES;
-          const active = k < steps && !self.inShortcut(u, sd);
+          const active = k < steps && !self.inShortcut(u, sd, 0.018);
           if (active && runStart < 0) runStart = k;
           else if (!active && runStart >= 0) {
             flushRun(runStart, k - 1);

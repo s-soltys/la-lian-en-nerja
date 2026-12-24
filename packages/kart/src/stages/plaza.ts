@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { Anim } from '@kids/core/rig';
 import type { StageCtx, StageDef } from '../stage-types';
 
@@ -22,7 +23,7 @@ function placeFan(
   const ref = ctx.atU(u, 0, 0);
   const pt = ctx.atU(u, lat, 0);
   if (ctx.minClearance(pt.x, pt.z) < ctx.def.halfWidth + 1.8) return;
-  const y = onTerrain ? ctx.terrainY(pt.x, pt.z) : pt.y;
+  const y = onTerrain ? ctx.terrainY(pt.x, pt.z) - 0.05 : pt.y;
   const yaw = Math.atan2(ref.x - pt.x, ref.z - pt.z);
   ctx.addSpectator(lookId, pt.x, y, pt.z, yaw, anim);
 }
@@ -150,9 +151,9 @@ export const PLAZA_STAGE: StageDef = {
       lanterns: true
     });
 
-    // Overhead festive bunting garlands & Andalusian stone arch
+    // Overhead festive bunting garlands & Andalusian stone arch (keep clear of [0.08, 0.20] shortcut buffer!)
     ctx.addArch(0.06, { style: 'garland', color: 0xf4e8d4, height: 6.2 });
-    ctx.addArch(0.20, { style: 'garland', color: 0xf4e8d4, height: 6.1 });
+    ctx.addArch(0.215, { style: 'garland', color: 0xf4e8d4, height: 6.1 });
     ctx.addArch(0.30, { style: 'garland', color: 0xf4e8d4, height: 6.1 });
     ctx.addArch(0.39, {
       style: 'stone',
@@ -167,6 +168,59 @@ export const PLAZA_STAGE: StageDef = {
     ctx.addArch(0.96, { style: 'garland', color: 0xf4e8d4, height: 6.2 });
 
     // --- 2. CENTRAL FESTIVE MARKET SQUARE (XMAS TREE, FOUNTAIN SPRAY, STALLS & FIESTA) ---
+    // Gentle drifting warm golden fiesta blossom/confetti motes across the sunny Plaza market square
+    const moteCount = 90;
+    const motePos = new Float32Array(moteCount * 3);
+    const moteCol = new Float32Array(moteCount * 3);
+    let mSeed = 9187;
+    const mRng = () => {
+      mSeed = (mSeed * 16807) % 2147483647;
+      return (mSeed - 1) / 2147483646;
+    };
+    const motePalette = [
+      new THREE.Color(0xffe066),
+      new THREE.Color(0xffd080),
+      new THREE.Color(0xfff4cc),
+      new THREE.Color(0xffb5c8)
+    ];
+    for (let i = 0; i < moteCount; i++) {
+      motePos[i * 3] = -28 + mRng() * 56;
+      motePos[i * 3 + 1] = 1.6 + mRng() * 12.2;
+      motePos[i * 3 + 2] = -18 + mRng() * 54;
+      const c = motePalette[i % motePalette.length];
+      moteCol[i * 3] = c.r;
+      moteCol[i * 3 + 1] = c.g;
+      moteCol[i * 3 + 2] = c.b;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    moteGeo.setAttribute('color', new THREE.BufferAttribute(moteCol, 3));
+    const moteMat = new THREE.PointsMaterial({
+      size: 0.42,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false
+    });
+    ctx.trackDisposable(moteGeo, moteMat);
+    const fiestaMotes = new THREE.Points(moteGeo, moteMat);
+    ctx.add(fiestaMotes);
+    ctx.addAnim((t, dt) => {
+      const a = moteGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < moteCount; i++) {
+        let x = a.getX(i) + (0.35 + Math.sin(t * 0.75 + i) * 0.42) * dt;
+        let y = a.getY(i) - (0.32 + (i % 4) * 0.1) * dt;
+        let z = a.getZ(i) + Math.cos(t * 0.65 + i * 1.17) * 0.35 * dt;
+        if (y < 1.2) y = 13.8;
+        if (x > 28) x = -28;
+        if (x < -28) x = 28;
+        if (z > 36) z = -18;
+        if (z < -18) z = 36;
+        a.setXYZ(i, x, y, z);
+      }
+      a.needsUpdate = true;
+    });
+
     // Centerpiece giant glowing Christmas tree (xmastree height 7.02 * 1.65 = 11.58; anchor star snugly onto tip)
     const treeY = ctx.terrainY(0, 12);
     ctx.put('xmastree', 0, treeY, 12, 0, 1.65);
@@ -317,7 +371,10 @@ export const PLAZA_STAGE: StageDef = {
       if (u > 0.71 && u < 0.93) continue;
       const hillside = u >= 0.34 && u <= 0.71;
       const lampSide = hillside ? -9.2 : 9.2;
-      ctx.placeAlong('lamp', u, lampSide, { ryOff: hillside ? Math.PI * 0.5 : -Math.PI * 0.5, scale: 1.15, minExtra: 2.0 });
+      // Keep the widened plaza shortcut corridor + ±0.02u buffer (u=0.08..0.20, side +1) completely clear of lamps
+      if (hillside || u < 0.07 || u > 0.205) {
+        ctx.placeAlong('lamp', u, lampSide, { ryOff: hillside ? Math.PI * 0.5 : -Math.PI * 0.5, scale: 1.15, minExtra: 2.0 });
+      }
       if (i % 2 === 0 && !hillside) {
         ctx.placeAlong('planter', u + 0.015, -9.2, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.0 });
       }
@@ -395,7 +452,7 @@ export const PLAZA_STAGE: StageDef = {
       ['abuela', 0.02, 9.2, 'cheer'],
       ['paco', 0.05, 9.4, 'wave'],
       ['pepa', 0.09, -9.2, 'ola'],
-      ['carmen', 0.13, 12.6, 'dance'],
+      ['carmen', 0.13, 13.4, 'dance'],
       ['luis', 0.18, -9.2, 'clap'],
       ['rafa', 0.25, 9.4, 'cheer'],
       ['agente', 0.29, -9.2, 'wave'],

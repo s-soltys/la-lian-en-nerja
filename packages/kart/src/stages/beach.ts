@@ -67,6 +67,26 @@ function placeFan(
   ctx.addSpectator(lookId, pt.x, y, pt.z, yaw, anim);
 }
 
+/** Place a baked prop along track progress u grounded by its full bounding box so it never hovers on dunes. */
+function placeAlongGrounded(
+  ctx: StageCtx,
+  id: string,
+  u: number,
+  lat: number,
+  opts: { ryOff?: number; scale?: number; minExtra?: number; sink?: number; maxSlope?: number; yOff?: number } = {}
+) {
+  const pt = ctx.atU(u, lat, 0);
+  return ctx.placeGrounded(id, pt.x, pt.z, {
+    ry: pt.yaw + (opts.ryOff ?? 0),
+    scale: opts.scale,
+    minExtra: opts.minExtra ?? 2.0,
+    centerXZ: true,
+    sink: opts.sink ?? 0.22,
+    maxSlope: opts.maxSlope,
+    yOff: opts.yOff
+  });
+}
+
 export const BEACH_STAGE: StageDef = {
   id: 'beach',
   icon: '🏖️',
@@ -118,7 +138,7 @@ export const BEACH_STAGE: StageDef = {
     [0.96, 1.8]
   ],
   ramps: [
-    [0.19, 1.8, 10.0],
+    [0.19, 1.0, 10.0],
     [0.47, 0.0, 10.6],
     [0.75, -1.2, 9.8]
   ],
@@ -195,6 +215,58 @@ export const BEACH_STAGE: StageDef = {
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(-45, -0.55, 6);
     ctx.add(sea);
+
+    // Subtle shimmering golden sunlight sparkles twinkling across the west ocean & viaduct sea cove
+    const sparkleCount = 170;
+    const sparklePos = new Float32Array(sparkleCount * 3);
+    const sparkleCol = new Float32Array(sparkleCount * 3);
+    const sparkleBase = new Float32Array(sparkleCount * 3);
+    const sparklePhase = new Float32Array(sparkleCount);
+    const sparkleSpeed = new Float32Array(sparkleCount);
+    let sSeed = 48271;
+    const sRng = () => {
+      sSeed = (sSeed * 16807) % 2147483647;
+      return (sSeed - 1) / 2147483646;
+    };
+    const sparklePalette = [new THREE.Color(0xfff5c0), new THREE.Color(0xffe07d), new THREE.Color(0xffffff)];
+    for (let i = 0; i < sparkleCount; i++) {
+      let sx: number;
+      let sz: number;
+      if (i < 130) {
+        // West turquoise ocean
+        sx = -112 + sRng() * 72;
+        sz = -68 + sRng() * 140;
+      } else {
+        // Viaduct sea cove lagoon
+        const ang = sRng() * Math.PI * 2;
+        const rad = 1.5 + Math.sqrt(sRng()) * 9.8;
+        sx = 23.5 + Math.cos(ang) * rad;
+        sz = 24.5 + Math.sin(ang) * (rad * 0.88);
+      }
+      sparklePos[i * 3] = sx;
+      sparklePos[i * 3 + 1] = -0.44;
+      sparklePos[i * 3 + 2] = sz;
+      const c = sparklePalette[i % sparklePalette.length];
+      sparkleBase[i * 3] = c.r;
+      sparkleBase[i * 3 + 1] = c.g;
+      sparkleBase[i * 3 + 2] = c.b;
+      sparklePhase[i] = sRng() * Math.PI * 2;
+      sparkleSpeed[i] = 1.6 + sRng() * 2.4;
+    }
+    const sparkleGeo = new THREE.BufferGeometry();
+    sparkleGeo.setAttribute('position', new THREE.BufferAttribute(sparklePos, 3));
+    sparkleGeo.setAttribute('color', new THREE.BufferAttribute(sparkleCol, 3));
+    const sparkleMat = new THREE.PointsMaterial({
+      size: 0.72,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    ctx.trackDisposable(sparkleGeo, sparkleMat);
+    const sparkles = new THREE.Points(sparkleGeo, sparkleMat);
+    ctx.add(sparkles);
 
     // Organic curved shoreline surf ribbons hugging the actual western beach & viaduct sea cove
     const foamMat = new THREE.MeshBasicMaterial({
@@ -392,6 +464,14 @@ export const BEACH_STAGE: StageDef = {
 
     ctx.addAnim((t) => {
       sea.position.y = -0.55 + Math.sin(t * 1.4) * 0.08;
+      sparkles.position.y = Math.sin(t * 1.4) * 0.06;
+      const colAttr = sparkleGeo.attributes.color as THREE.BufferAttribute;
+      for (let i = 0; i < sparkleCount; i++) {
+        const s = Math.max(0, Math.sin(t * sparkleSpeed[i] + sparklePhase[i]));
+        const glint = 0.08 + 0.92 * s * s * s * s;
+        colAttr.setXYZ(i, sparkleBase[i * 3] * glint, sparkleBase[i * 3 + 1] * glint, sparkleBase[i * 3 + 2] * glint);
+      }
+      colAttr.needsUpdate = true;
       for (const r of foamRibbons) {
         const wave = Math.sin(t * 1.55 + r.phase);
         r.mesh.position.x = r.nx * wave * r.amp;
@@ -447,8 +527,8 @@ export const BEACH_STAGE: StageDef = {
       lanterns: true
     });
 
-    // Festive beach garlands & stone Balcón arch
-    ctx.addArch(0.13, { style: 'garland', color: 0xf3e5cb, height: 6.2 });
+    // Festive beach garlands & stone Balcón arch (placed clear of the [0.06, 0.18] sandbar shortcut!)
+    ctx.addArch(0.21, { style: 'garland', color: 0xf3e5cb, height: 6.2 });
     ctx.addArch(0.49, {
       style: 'stone',
       color: 0xf7f1e5,
@@ -460,25 +540,25 @@ export const BEACH_STAGE: StageDef = {
     ctx.addArch(0.95, { style: 'garland', color: 0xf3e5cb, height: 6.2 });
 
     // --- 3. BEACHFRONT LANDMARKS, SANTA'S CAMP & CHIRINGUITO ---
-    // Lifeguard tower, surf rack & beach hut overlooking the start straight & surf
-    ctx.placeAlong('lifeguard', 0.07, -11.5, { ryOff: Math.PI * 0.5, scale: 1.25, minExtra: 2.2 });
-    ctx.placeAlong('surfrack', 0.05, -10.8, { ryOff: Math.PI * 0.4, scale: 1.2, minExtra: 2.0 });
-    ctx.placeAlong('hut', 0.11, 14.8, { ryOff: -Math.PI * 0.5, scale: 1.2, minExtra: 3.5 });
-    ctx.placeAlong('grillboat', 0.13, 14.5, { ryOff: -Math.PI * 0.3, scale: 1.15, minExtra: 2.5 });
-    ctx.placeAlong('churrovan', 0.03, 12.6, { ryOff: -Math.PI * 0.55, scale: 1.15, minExtra: 3.0 });
-    ctx.placeAlong('icecart', 0.06, 11.4, { ryOff: -Math.PI * 0.5, scale: 1.2, minExtra: 2.4 });
+    // Lifeguard tower, surf rack & beach hut grounded by bounding box so nothing hovers on dune slopes
+    placeAlongGrounded(ctx, 'lifeguard', 0.07, -11.5, { ryOff: Math.PI * 0.5, scale: 1.25, minExtra: 2.2, sink: 0.22 });
+    placeAlongGrounded(ctx, 'surfrack', 0.05, -10.8, { ryOff: Math.PI * 0.4, scale: 1.2, minExtra: 2.0, sink: 0.22 });
+    placeAlongGrounded(ctx, 'hut', 0.11, 14.8, { ryOff: -Math.PI * 0.5, scale: 1.2, minExtra: 3.5, sink: 0.22 });
+    placeAlongGrounded(ctx, 'grillboat', 0.13, 14.5, { ryOff: -Math.PI * 0.3, scale: 1.15, minExtra: 2.5, sink: 0.22 });
+    placeAlongGrounded(ctx, 'churrovan', 0.03, 12.6, { ryOff: -Math.PI * 0.55, scale: 1.15, minExtra: 3.0, sink: 0.22 });
+    placeAlongGrounded(ctx, 'icecart', 0.045, 12.4, { ryOff: -Math.PI * 0.5, scale: 1.2, minExtra: 2.4, sink: 0.22 });
 
-    // Giant sandcastles & sandman along the golden shore
-    ctx.placeOnTerrain('castle', -10, 22, 0.4, 2.0, 3.0);
-    ctx.placeOnTerrain('castle', -14, -10, -0.5, 1.7, 3.0);
-    ctx.placeOnTerrain('castle', -39, -12, 0.8, 1.6, 2.6);
-    ctx.placeOnTerrain('sandman', -12, 6, 1.2, 1.35, 2.6);
-    ctx.placeOnTerrain('boat_flipped', -36, 16, 0.6, 1.15, 2.6);
+    // Giant sandcastles & sandman grounded snugly along the golden shore
+    ctx.placeGrounded('castle', -10, 22, { ry: 0.4, scale: 2.0, minExtra: 3.0, centerXZ: true, sink: 0.22 });
+    ctx.placeGrounded('castle', -14, -10, { ry: -0.5, scale: 1.7, minExtra: 3.0, centerXZ: true, sink: 0.22 });
+    ctx.placeGrounded('castle', -39, -12, { ry: 0.8, scale: 1.6, minExtra: 2.6, centerXZ: true, sink: 0.22 });
+    ctx.placeGrounded('sandman', -12, 6, { ry: 1.2, scale: 1.35, minExtra: 2.6, centerXZ: true, sink: 0.22 });
+    ctx.placeGrounded('boat_flipped', -36, 16, { ry: 0.6, scale: 1.15, minExtra: 2.6, centerXZ: true, sink: 0.22 });
 
-    // Santa's sunny beach holiday camp right outside the sea-cave exit!
-    ctx.placeAlong('camper', 0.945, 13.2, { ryOff: -Math.PI * 0.65, scale: 1.2, minExtra: 3.5 });
-    ctx.placeAlong('sleigh', 0.965, 12.2, { ryOff: -Math.PI * 0.4, scale: 1.2, minExtra: 3.0 });
-    ctx.placeOnTerrain('sandman', -4, 48, -0.6, 1.3, 2.8);
+    // Santa's sunny beach holiday camp seated flat on golden sand in the open beach center (away from the headland slope!)
+    ctx.placeGrounded('camper', -5, 21, { ry: -Math.PI * 0.55, scale: 1.2, minExtra: 3.5, centerXZ: true, sink: 0.25, maxSlope: 0.22 });
+    ctx.placeGrounded('sleigh', -8, 28, { ry: -Math.PI * 0.35, scale: 1.2, minExtra: 3.0, centerXZ: true, sink: 0.25, maxSlope: 0.22 });
+    ctx.placeGrounded('sandman', -3, 25, { ry: -0.6, scale: 1.3, minExtra: 2.8, centerXZ: true, sink: 0.22 });
 
     // Colorful beach umbrella & lounger clusters grounded into the sand so nothing floats
     const beachClusters: [number, number, number][] = [
@@ -513,13 +593,13 @@ export const BEACH_STAGE: StageDef = {
 
     // Balcón de Europa promenade lamps, benches, cannon & planters (side -1 is cliff promenade; +1 is ocean balustrade)
     for (let u = 0.44; u <= 0.59; u += 0.03) {
-      ctx.placeAlong('lamp', u, -9.8, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.0 });
-      ctx.placeAlong('planter', u + 0.015, -9.6, { ryOff: -Math.PI * 0.5, scale: 1.15, minExtra: 2.0 });
+      placeAlongGrounded(ctx, 'lamp', u, -9.8, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.0, sink: 0.22 });
+      placeAlongGrounded(ctx, 'planter', u + 0.015, -9.6, { ryOff: -Math.PI * 0.5, scale: 1.15, minExtra: 2.0, sink: 0.22 });
     }
     ctx.placeAlong('cannon_base', 0.51, 9.6, { ryOff: -Math.PI * 0.5, scale: 1.25, onTerrain: false, minExtra: 1.8 });
-    ctx.placeAlong('bench', 0.47, -10.6, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.2 });
-    ctx.placeAlong('bench', 0.55, -10.6, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.2 });
-    ctx.placeAlong('signpost', 0.25, 10.5, { ryOff: -Math.PI * 0.4, scale: 1.2, minExtra: 2.2 });
+    placeAlongGrounded(ctx, 'bench', 0.47, -10.6, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.2, sink: 0.22 });
+    placeAlongGrounded(ctx, 'bench', 0.55, -10.6, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.2, sink: 0.22 });
+    placeAlongGrounded(ctx, 'signpost', 0.25, 10.5, { ryOff: -Math.PI * 0.4, scale: 1.2, minExtra: 2.2, sink: 0.22 });
 
     // --- 5. DENSE PALM GROVES, CLIFF BOULDERS & MEDITERRANEAN FLORA ---
     const palms: [string, number, number, number][] = [
@@ -617,7 +697,7 @@ export const BEACH_STAGE: StageDef = {
       ['manolo', 0.04, 9.8, 'wave', true],
       ['leo', 0.08, -9.6, 'ola', true],
       ['vega', 0.11, -9.8, 'dance', true],
-      ['rafa', 0.18, 10.6, 'clap', true],
+      ['rafa', 0.055, 10.6, 'clap', true],
       ['lucia', 0.28, 10.0, 'cheer', true],
       ['klaus', 0.47, -9.8, 'wave', true],
       ['carmen', 0.51, -9.8, 'ola', true],

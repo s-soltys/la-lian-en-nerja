@@ -38,7 +38,7 @@ function driverSvg(id: DriverId): string {
         <circle cx="21" cy="24" r="5" fill="#ec5ea6"/><circle cx="59" cy="24" r="5" fill="#ec5ea6"/>
         <circle cx="40" cy="44" r="22" fill="#ffdfc4"/>
         <path d="M18 40 Q40 16 62 40 Q56 26 40 26 Q24 26 18 40Z" fill="#f0b65a"/>
-        <circle cx="32" cy="44" r="3.4" fill="#2d2b35"/><circle cx="48" cy="44" r="3.4" fill="#2d2b35"/>
+        <circle class="eye" cx="32" cy="44" r="3.4" fill="#2d2b35"/><circle class="eye" cx="48" cy="44" r="3.4" fill="#2d2b35"/>
         <circle cx="33.1" cy="42.7" r="1.2" fill="#fff"/><circle cx="49.1" cy="42.7" r="1.2" fill="#fff"/>
         <circle cx="26" cy="51" r="4" fill="#ff9ac4" opacity=".6"/><circle cx="54" cy="51" r="4" fill="#ff9ac4" opacity=".6"/>
         <path d="M32 54 Q40 62 48 54" stroke="#b8446c" stroke-width="3.2" fill="none" stroke-linecap="round"/>
@@ -48,7 +48,7 @@ function driverSvg(id: DriverId): string {
         <circle cx="40" cy="40" r="38" fill="#ccf4ef"/>
         <circle cx="40" cy="44" r="22" fill="#ffe1c4"/>
         <path d="M17 42 Q20 15 41 16 Q60 15 63 42 L58 31 L48 26 L38 32 L28 26 L20 33Z" fill="#e8c36c"/>
-        <circle cx="32" cy="45" r="3.4" fill="#2d2b35"/><circle cx="48" cy="45" r="3.4" fill="#2d2b35"/>
+        <circle class="eye" cx="32" cy="45" r="3.4" fill="#2d2b35"/><circle class="eye" cx="48" cy="45" r="3.4" fill="#2d2b35"/>
         <circle cx="33.1" cy="43.7" r="1.2" fill="#fff"/><circle cx="49.1" cy="43.7" r="1.2" fill="#fff"/>
         <circle cx="26" cy="52" r="3.8" fill="#ff9e9e" opacity=".45"/><circle cx="54" cy="52" r="3.8" fill="#ff9e9e" opacity=".45"/>
         <path d="M31 54 Q40 63 49 54" stroke="#237a72" stroke-width="3.2" fill="none" stroke-linecap="round"/>
@@ -58,7 +58,7 @@ function driverSvg(id: DriverId): string {
         <circle cx="40" cy="40" r="38" fill="#ffe6c7"/>
         <path d="M15 58 Q14 18 40 16 Q66 18 65 58 L58 58 L58 38 Q40 24 22 38 L22 58Z" fill="#7a4e32"/>
         <circle cx="40" cy="44" r="21" fill="#f7d2b4"/>
-        <circle cx="32" cy="44" r="3.3" fill="#2d2b35"/><circle cx="48" cy="44" r="3.3" fill="#2d2b35"/>
+        <circle class="eye" cx="32" cy="44" r="3.3" fill="#2d2b35"/><circle class="eye" cx="48" cy="44" r="3.3" fill="#2d2b35"/>
         <circle cx="33" cy="42.8" r="1.1" fill="#fff"/><circle cx="49" cy="42.8" r="1.1" fill="#fff"/>
         <circle cx="26" cy="51" r="4" fill="#f08f35" opacity=".45"/><circle cx="54" cy="51" r="4" fill="#f08f35" opacity=".45"/>
         <path d="M32 54 Q40 61 48 54" stroke="#a64f2b" stroke-width="3.1" fill="none" stroke-linecap="round"/>
@@ -71,7 +71,7 @@ function driverSvg(id: DriverId): string {
         <rect x="24" y="39" width="14" height="10" rx="4" fill="none" stroke="#2f3e66" stroke-width="2.5"/>
         <rect x="42" y="39" width="14" height="10" rx="4" fill="none" stroke="#2f3e66" stroke-width="2.5"/>
         <line x1="38" y1="43" x2="42" y2="43" stroke="#2f3e66" stroke-width="2.5"/>
-        <circle cx="31" cy="44" r="2.8" fill="#2d2b35"/><circle cx="49" cy="44" r="2.8" fill="#2d2b35"/>
+        <circle class="eye" cx="31" cy="44" r="2.8" fill="#2d2b35"/><circle class="eye" cx="49" cy="44" r="2.8" fill="#2d2b35"/>
         <path d="M33 55 Q40 61 47 55" stroke="#42589c" stroke-width="3" fill="none" stroke-linecap="round"/>
       </svg>`;
   }

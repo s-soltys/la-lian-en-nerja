@@ -170,6 +170,69 @@ function buildForestScene(ctx: StageCtx) {
     ctx.add(lake);
     ctx.add(glint);
 
+    // Delicate shimmering frost-crystal sparkles floating low above the frozen blue ice lake & river under the wooden bridge
+    const crystalCount = 115;
+    const cPos = new Float32Array(crystalCount * 3);
+    const cCol = new Float32Array(crystalCount * 3);
+    const cBaseY = new Float32Array(crystalCount);
+    const cPhase = new Float32Array(crystalCount);
+    const cPalette = [
+      new THREE.Color(0xffffff),
+      new THREE.Color(0xcff6ff),
+      new THREE.Color(0x9be6ff),
+      new THREE.Color(0xe8f9ff)
+    ];
+    for (let i = 0; i < crystalCount; i++) {
+      let cx: number;
+      let cz: number;
+      if (i < 70) {
+        // Across the gleaming oval frozen alpine lake (-8, 15)
+        const ang = rng() * Math.PI * 2;
+        const rad = Math.sqrt(rng());
+        cx = -8 + Math.cos(ang) * rad * 21.5;
+        cz = 15 + Math.sin(ang) * rad * 13.0;
+      } else {
+        // Along the frozen ice river channel flowing directly under the western wooden bridge
+        cx = -66 + rng() * 44;
+        cz = riverZ(cx) + (rng() - 0.5) * 14.5;
+      }
+      const cy = iceY + 0.35 + rng() * 2.5;
+      cPos[i * 3] = cx;
+      cPos[i * 3 + 1] = cy;
+      cPos[i * 3 + 2] = cz;
+      cBaseY[i] = cy;
+      cPhase[i] = rng() * Math.PI * 2;
+      const col = cPalette[i % cPalette.length];
+      cCol[i * 3] = col.r;
+      cCol[i * 3 + 1] = col.g;
+      cCol[i * 3 + 2] = col.b;
+    }
+    const cGeo = new THREE.BufferGeometry();
+    cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3));
+    cGeo.setAttribute('color', new THREE.BufferAttribute(cCol, 3));
+    const cMat = new THREE.PointsMaterial({
+      size: 0.38,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    ctx.trackDisposable(cGeo, cMat);
+    const crystals = new THREE.Points(cGeo, cMat);
+    ctx.add(crystals);
+    ctx.addAnim((t, dt) => {
+      const a = cGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < crystalCount; i++) {
+        const ph = cPhase[i];
+        a.setY(i, cBaseY[i] + Math.sin(t * 1.45 + ph) * 0.28);
+        a.setX(i, a.getX(i) + Math.cos(t * 0.65 + ph) * dt * 0.14);
+        a.setZ(i, a.getZ(i) + Math.sin(t * 0.55 + ph) * dt * 0.12);
+      }
+      a.needsUpdate = true;
+      cMat.opacity = 0.56 + Math.sin(t * 2.6) * 0.22;
+    });
+
     // Snowman skating duo & organic snowdrifts/frosted boulders softening the frozen lake shore
     ctx.placeGrounded('balwan', -12, 27.5, { ry: 0.5, scale: 1.35, minExtra: 3.2, sink: 0.34, maxSlope: 0.24 });
     ctx.placeGrounded('balwan_lysy', -4, 28.5, { ry: -0.4, scale: 1.25, minExtra: 3.2, sink: 0.34, maxSlope: 0.24 });

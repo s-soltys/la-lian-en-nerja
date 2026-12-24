@@ -162,9 +162,17 @@ interface RingFx {
   maxRadius: number;
 }
 
+interface SkidDecal {
+  mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
+}
+
 const STEP = 1 / 60;
 const SPARK_GEO = new THREE.BoxGeometry(0.11, 0.11, 0.11);
 const PUFF_GEO = new THREE.SphereGeometry(0.16, 6, 5);
+const SKID_GEO = new THREE.PlaneGeometry(0.24, 0.62);
+SKID_GEO.rotateX(-Math.PI / 2);
 const RING_GEO = new THREE.RingGeometry(0.76, 1.0, 28);
 RING_GEO.rotateX(-Math.PI / 2);
 
@@ -176,6 +184,7 @@ export class RaceWorld {
   hazards: Hazard[] = [];
   private sparks: Spark[] = [];
   private rings: RingFx[] = [];
+  private skids: SkidDecal[] = [];
   private podiumGrp: THREE.Group | null = null;
 
   phase: 'lobby' | 'countdown' | 'race' | 'finish' | 'podium' = 'lobby';
@@ -237,6 +246,7 @@ export class RaceWorld {
       const driver = DRIVERS[cfg.driverIdx];
       const kart = KARTS[cfg.kartIdx];
       const mesh = buildKartMesh(driver, kart);
+      mesh.headGlow.visible = (this.stage.sky.night ?? 0) >= 0.6;
       this.root.add(mesh.root);
       this.root.add(mesh.shadowBlob);
 
@@ -426,6 +436,8 @@ export class RaceWorld {
     this.sparks = [];
     for (const r of this.rings) this.root.remove(r.mesh);
     this.rings = [];
+    for (const sk of this.skids) this.root.remove(sk.mesh);
+    this.skids = [];
   }
 
   private speak(r: Racer, kind: 'ola' | 'yuju' | 'ay' | 'bien' | 'mega' | 'hoho') {
@@ -697,6 +709,12 @@ export class RaceWorld {
               this.spawnPuff(backX + rx, r.y + 0.12, backZ + rz, rand(-0.4, 0.4), rand(0.3, 0.7), rand(-0.4, 0.4), 0x3b3f4a, 0.32, 0.65);
               this.spawnPuff(backX - rx, r.y + 0.12, backZ - rz, rand(-0.4, 0.4), rand(0.3, 0.7), rand(-0.4, 0.4), 0x3b3f4a, 0.32, 0.65);
             }
+            // Persistent drifting skid-mark ribbons on the road deck (tinted cyan/orange when charged!)
+            if (Math.random() < 0.65) {
+              const skCol = tier === 2 ? 0xff922b : tier === 1 ? 0x3bc9db : 0x222633;
+              this.spawnSkid(backX + rx, r.groundY + 0.085, backZ + rz, r.yaw, skCol);
+              this.spawnSkid(backX - rx, r.groundY + 0.085, backZ - rz, r.yaw, skCol);
+            }
           }
         }
       }
@@ -890,9 +908,35 @@ export class RaceWorld {
       );
     }
 
-    // Smooth damped pitch & bank targets (eliminates raw slope/bank snapping jitter!)
+    // Slipstream draft: riding closely behind a rival spawns wind streaks & gives a gentle catch-up surge!
+    let drafting = false;
+    if (!r.finished && r.grounded && r.speed > 12) {
+      for (const o of this.racers) {
+        if (o === r || o.finished) continue;
+        const ahead = this.aheadDist(after.s, o.trackS);
+        if (ahead > 2.8 && ahead < 10.5 && Math.abs(o.trackLat - r.trackLat) < 1.9) {
+          drafting = true;
+          r.speed = Math.min(r.speed + 4.5 * STEP, maxSpeed + 4.5);
+          if (Math.random() < 0.35) {
+            this.spawnPuff(
+              r.x + Math.sin(r.yaw) * 1.6 + rand(-0.6, 0.6),
+              r.y + 0.65 + rand(-0.2, 0.3),
+              r.z + Math.cos(r.yaw) * 1.6 + rand(-0.6, 0.6),
+              -Math.sin(r.yaw) * 6.5, 0.3, -Math.cos(r.yaw) * 6.5,
+              0xe8f9ff, 0.24, 0.55
+            );
+          }
+          break;
+        }
+      }
+    }
+    if (drafting && r.humanSlot >= 0 && Math.random() < 0.08) {
+      this.spawnRing(r.x, r.y + 0.3, r.z, 2.2, 0xe8f9ff);
+    }
+
+    // Smooth damped pitch & bank targets aligned strictly to road banking (eliminates slope/bank snapping jitter!)
     r.curPitch = damp(r.curPitch, -clamp(after.slope * 0.65, -0.4, 0.4), 10, STEP);
-    r.curBank = damp(r.curBank, -after.bank * 0.85, 10, STEP);
+    r.curBank = damp(r.curBank, after.bank * 0.85, 10, STEP);
     r.wheelRoll += (r.speed * STEP) / Math.max(0.14, r.mesh.wr);
 
     // Driver pose & expressions!
@@ -1243,6 +1287,20 @@ export class RaceWorld {
     this.rings.push({ mesh, age: 0, maxAge: 0.6, maxRadius });
   }
 
+  private spawnSkid(x: number, y: number, z: number, yaw: number, color: number) {
+    if (this.skids.length > 96) {
+      const old = this.skids.shift()!;
+      this.root.remove(old.mesh);
+      (old.mesh.material as THREE.Material).dispose();
+    }
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+    const mesh = new THREE.Mesh(SKID_GEO, mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = yaw;
+    this.root.add(mesh);
+    this.skids.push({ mesh, life: 1.4, maxLife: 1.4 });
+  }
+
   /** Outward-forward gift box sparkle burst that never blinds the chase camera lens! */
   private burstPickupSparkles(x: number, y: number, z: number, fwdX: number, fwdZ: number) {
     const cols = [0xec5ea6, 0x35e6c8, 0xffe066, 0x6ea8fe, 0xffffff];
@@ -1307,6 +1365,17 @@ export class RaceWorld {
       }
       r.mesh.scale.setScalar(0.5 + u * r.maxRadius);
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - u) * 0.85;
+    }
+    for (let i = this.skids.length - 1; i >= 0; i--) {
+      const sk = this.skids[i];
+      sk.life -= dt;
+      if (sk.life <= 0) {
+        this.root.remove(sk.mesh);
+        (sk.mesh.material as THREE.Material).dispose();
+        this.skids.splice(i, 1);
+        continue;
+      }
+      (sk.mesh.material as THREE.MeshBasicMaterial).opacity = (sk.life / sk.maxLife) * 0.45;
     }
   }
 

@@ -131,7 +131,7 @@ export const TOYS_STAGE: StageDef = {
     buildBedroomEnclosure(ctx);
 
     // 2. Giant Wooden-Block Castle Arches, Cardboard Tunnel & Colorful Block Guardrails!
-    ctx.addArch(0.08, {
+    ctx.addArch(0.04, {
       style: 'blocks',
       color: 0xe84d46,
       accent: 0xf7cf46,
@@ -298,6 +298,89 @@ function buildBedroomEnclosure(ctx: StageCtx) {
   ctx.trackDisposable(dustGeo, dustMat);
   const dust = new THREE.Points(dustGeo, dustMat);
   ctx.add(dust);
+
+  // Gently bobbing plastic clouds & colorful mobile stars hanging high near the bedroom ceiling!
+  const cloudMat = toon({ color: 0xfffdf8 });
+  const stringMat = new THREE.MeshBasicMaterial({ color: 0xeef5fb, transparent: true, opacity: 0.65 });
+  const puffGeoA = new THREE.SphereGeometry(2.6, 12, 10);
+  const puffGeoB = new THREE.SphereGeometry(1.9, 10, 8);
+  const stringGeo = new THREE.CylinderGeometry(0.06, 0.06, 1, 6);
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 1.55 : 0.72;
+    const a = (i / 10) * PI * 2 - PI / 2;
+    const sx = Math.cos(a) * r;
+    const sy = Math.sin(a) * r;
+    if (i === 0) starShape.moveTo(sx, sy);
+    else starShape.lineTo(sx, sy);
+  }
+  starShape.closePath();
+  const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 2 });
+  starGeo.center();
+  const starCols = [0xffd84a, 0xff84a8, 0x6ecbff, 0x7be08a, 0xffb347];
+  const starMats = starCols.map(c => new THREE.MeshBasicMaterial({ color: c }));
+  ctx.trackDisposable(cloudMat, stringMat, puffGeoA, puffGeoB, stringGeo, starGeo, ...starMats);
+
+  const ceilingY = 43.5;
+  const mobileClouds: { g: THREE.Group; baseY: number; phase: number; speed: number }[] = [];
+  const cloudSpots: [number, number, number, number][] = [
+    [-46, 31, -24, 1.15],
+    [-8, 33, -12, 1.3],
+    [32, 30, -28, 1.05],
+    [54, 32, 16, 1.1],
+    [-22, 29, 26, 1.0],
+    [14, 34, 30, 1.2],
+  ];
+  cloudSpots.forEach(([cx, cy, cz, sc], idx) => {
+    const g = new THREE.Group();
+    g.position.set(cx, cy, cz);
+    const center = new THREE.Mesh(puffGeoA, cloudMat);
+    center.scale.set(1.35, 0.88, 0.9);
+    const left = new THREE.Mesh(puffGeoB, cloudMat);
+    left.position.set(-2.6, -0.35, 0.1);
+    const right = new THREE.Mesh(puffGeoB, cloudMat);
+    right.position.set(2.6, -0.3, -0.1);
+    const top = new THREE.Mesh(puffGeoB, cloudMat);
+    top.position.set(0.8, 1.15, 0.25);
+    top.scale.setScalar(0.88);
+    g.add(center, left, right, top);
+    const hangLen = Math.max(1, ceilingY - cy);
+    const cord = new THREE.Mesh(stringGeo, stringMat);
+    cord.scale.set(1, hangLen / sc, 1);
+    cord.position.set(0, hangLen * 0.5 / sc, 0);
+    g.add(cord);
+    g.scale.setScalar(sc);
+    g.rotation.y = idx * 0.7;
+    ctx.add(g);
+    mobileClouds.push({ g, baseY: cy, phase: idx * 1.15, speed: 0.7 + (idx % 3) * 0.18 });
+  });
+
+  const mobileStars: { g: THREE.Group; baseY: number; phase: number; spin: number }[] = [];
+  const starSpots: [number, number, number, number][] = [
+    [-62, 27, -6, 1.1],
+    [-28, 28, -32, 0.95],
+    [8, 29, -30, 1.15],
+    [46, 27, -4, 1.0],
+    [28, 26, 18, 0.95],
+    [-4, 27, 14, 1.1],
+    [-42, 28, 18, 1.0],
+    [68, 29, -24, 1.05],
+  ];
+  starSpots.forEach(([sx, sy, sz, sc], idx) => {
+    const g = new THREE.Group();
+    g.position.set(sx, sy, sz);
+    const st = new THREE.Mesh(starGeo, starMats[idx % starMats.length]);
+    g.add(st);
+    const hangLen = Math.max(1, ceilingY - sy);
+    const cord = new THREE.Mesh(stringGeo, stringMat);
+    cord.scale.set(0.85, hangLen / sc, 0.85);
+    cord.position.set(0, hangLen * 0.5 / sc, 0);
+    g.add(cord);
+    g.scale.setScalar(sc);
+    ctx.add(g);
+    mobileStars.push({ g, baseY: sy, phase: idx * 0.9, spin: (idx % 2 === 0 ? 1 : -1) * (0.45 + (idx % 3) * 0.14) });
+  });
+
   ctx.addAnim((t, dt) => {
     const attr = dustGeo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < moteCount; i++) {
@@ -309,6 +392,14 @@ function buildBedroomEnclosure(ctx: StageCtx) {
     }
     attr.needsUpdate = true;
     dustMat.opacity = 0.58 + Math.sin(t * 1.4) * 0.14;
+    for (const c of mobileClouds) {
+      c.g.position.y = c.baseY + Math.sin(t * c.speed + c.phase) * 0.85;
+      c.g.rotation.y += dt * 0.06;
+    }
+    for (const st of mobileStars) {
+      st.g.position.y = st.baseY + Math.sin(t * 1.15 + st.phase) * 0.65;
+      st.g.rotation.y += dt * st.spin;
+    }
   });
 }
 
@@ -464,11 +555,34 @@ function buildAnimatedToyTrain(ctx: StageCtx) {
   const carOffsets = [0, 5.2, 10.0]; // Trailing distance behind locomotive along the curve
   const cars: THREE.Group[] = [];
   const allWheels: THREE.Object3D[] = [];
+  let headlightGlow: THREE.Mesh | null = null;
 
   for (const id of carIds) {
     const car = new THREE.Group();
     const body = kPart(id);
     car.add(body);
+    if (id === 'loko_z') {
+      if (!body.geometry.boundingBox) body.geometry.computeBoundingBox();
+      const bb = body.geometry.boundingBox!;
+      const hlY = bb.min.y + (bb.max.y - bb.min.y) * 0.45;
+      const hlZ = bb.max.z - 0.02;
+      const hlGeo = new THREE.SphereGeometry(0.18, 12, 10);
+      const hlMat = new THREE.MeshBasicMaterial({ color: 0xffe46b });
+      const glowGeo = new THREE.SphereGeometry(0.34, 12, 10);
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: 0xffd23f,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      ctx.trackDisposable(hlGeo, hlMat, glowGeo, glowMat);
+      const hl = new THREE.Mesh(hlGeo, hlMat);
+      hl.position.set(0, hlY, hlZ);
+      headlightGlow = new THREE.Mesh(glowGeo, glowMat);
+      headlightGlow.position.set(0, hlY, hlZ + 0.05);
+      car.add(hl, headlightGlow);
+    }
     for (const [wx, wy, wz] of wheelCoords) {
       const w = kPart('kolo_z');
       w.position.set(wx, wy, wz);
@@ -517,7 +631,10 @@ function buildAnimatedToyTrain(ctx: StageCtx) {
       cars[i].rotation.y = Math.atan2(tmpT.x, tmpT.z);
     }
 
-    // Animate cute puffs rising out of the locomotive funnel
+    // Animate cute puffs rising out of the locomotive funnel & warm headlight pulse
+    if (headlightGlow) {
+      headlightGlow.scale.setScalar(0.92 + Math.sin(t * 5.2) * 0.14);
+    }
     const loco = cars[0];
     const yaw = loco.rotation.y;
     const funnelX = loco.position.x + Math.sin(yaw) * 1.45;

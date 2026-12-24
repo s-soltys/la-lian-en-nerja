@@ -122,7 +122,7 @@ export const KARTS: KartDef[] = [
     name: { es: 'VW Eurovan Azul', pl: 'Niebieski VW Eurovan', en: 'Blue VW Eurovan' },
     model: 'car_van', scale: 0.66,
     customChassis: buildEurovanT4,
-    seat: [0, 0.78, 0.24], stats: { speed: 5, turn: 4, boost: 4 }
+    seat: [0, 0.76, 0.18], stats: { speed: 5, turn: 4, boost: 4 }
   }
 ];
 
@@ -186,11 +186,12 @@ function buildEurovanT4(chassis: THREE.Group) {
     box(0.14, 0.24, 0.78, bumper, s * 0.86, 0.42, 1.08);
     box(0.14, 0.24, 0.78, bumper, s * 0.86, 0.42, -1.04);
     box(0.05, 0.05, 1.5, chrome, s * 0.87, 1.2, -0.78);
-    // Lower front door sills so seated driver legs stay cleanly tucked inside the cabin
-    box(0.12, 0.56, 1.15, blue, s * 0.84, 0.94, 0.42);
+    // Lower front door sills & solid dashboard so seated driver legs never peek through glass or side cutouts
+    box(0.18, 0.72, 1.38, blue, s * 0.83, 0.96, 0.36);
     // Front bumper fog lights
     box(0.22, 0.1, 0.06, light, s * 0.56, 0.36, 1.88);
   }
+  box(1.58, 0.44, 0.56, bumper, 0, 0.98, 0.86);
   box(1.3, 0.06, 0.1, chrome, 0, 2.08, -0.22);
   box(1.3, 0.06, 0.1, chrome, 0, 2.08, -1.32);
 
@@ -277,6 +278,7 @@ export interface KartMesh {
   flame: THREE.Mesh;
   shield: THREE.Mesh;
   shadowBlob: THREE.Mesh;
+  headGlow: THREE.Group;
   wr: number;
 }
 
@@ -387,8 +389,35 @@ export function buildKartMesh(driver: DriverDef, kart: KartDef): KartMesh {
   shield.visible = false;
   tilt.add(shield);
 
+  // Night-stage warm headlight glow cones + red taillight markers (enabled on night stages)
+  const headGlow = new THREE.Group();
+  const beamGeo = new THREE.ConeGeometry(0.65, 3.6, 10, 1, true);
+  beamGeo.translate(0, -1.8, 0);
+  beamGeo.rotateX(-Math.PI / 2);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xfff3b0,
+    transparent: true,
+    opacity: 0.09,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const tailGeo = new THREE.SphereGeometry(0.11, 6, 6);
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff4242 });
+  for (const s of [-0.4, 0.4]) {
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.set(s, 0.42, 1.18);
+    beam.rotation.x = 0.08;
+    headGlow.add(beam);
+    const tl = new THREE.Mesh(tailGeo, tailMat);
+    tl.position.set(s, 0.42, -0.95);
+    headGlow.add(tl);
+  }
+  headGlow.visible = false;
+  tilt.add(headGlow);
+
   // Soft ground-projected contact shadow oval (added separately to world root so it stays glued during jumps!)
   const shadowBlob = getShadowOval();
 
-  return { root, tilt, rig, wheels, frontWheels, propeller, flame, shield, shadowBlob, wr };
+  return { root, tilt, rig, wheels, frontWheels, propeller, flame, shield, shadowBlob, headGlow, wr };
 }
