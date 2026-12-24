@@ -5,7 +5,7 @@ import { toon } from '@kids/core/look';
 import { clamp, rand } from '@kids/core/model';
 import { kPart } from './assets';
 import type {
-  ArchOpts, EmitterOpts, GuardrailOpts, RoadStyle, StageCtx, StageDef,
+  ArchOpts, EmitterOpts, GroundedOpts, GuardrailOpts, RoadStyle, StageCtx, StageDef,
   TrackSample, TunnelOpts
 } from './stage-types';
 import { BEACH_STAGE } from './stages/beach';
@@ -189,9 +189,9 @@ function makeBoostTex(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#1b2642';
+  g.fillStyle = '#14213d';
   g.fillRect(0, 0, 128, 128);
-  const cols = ['#ff5a5f', '#ffd23f', '#35e6c8'];
+  const cols = ['#ff595e', '#ffd23f', '#35e6c8'];
   for (let i = 0; i < 3; i++) {
     g.strokeStyle = cols[i];
     g.lineWidth = 14;
@@ -208,6 +208,55 @@ function makeBoostTex(): THREE.CanvasTexture {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function makeRampTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const g = c.getContext('2d')!;
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#ff6b2b');
+  grad.addColorStop(0.5, '#ffb703');
+  grad.addColorStop(1, '#ffe066');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 256);
+  // Crisp white/orange forward chevrons
+  for (let i = 0; i < 4; i++) {
+    const y = 36 + i * 58;
+    g.strokeStyle = i % 2 === 0 ? '#fffaf0' : '#ff4d4d';
+    g.lineWidth = 12;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(20, y + 26);
+    g.lineTo(64, y - 12);
+    g.lineTo(108, y + 26);
+    g.stroke();
+  }
+  // Bold side edge stripes
+  g.fillStyle = '#fffaf0';
+  g.fillRect(0, 0, 10, 256);
+  g.fillRect(118, 0, 10, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function inWindow(u: number, uStart: number, uEnd: number): boolean {
+  const n = ((u % 1) + 1) % 1;
+  const a = ((uStart % 1) + 1) % 1;
+  const b = ((uEnd % 1) + 1) % 1;
+  return a <= b ? (n >= a && n <= b) : (n >= a || n <= b);
+}
+
+function windowDist(u: number, uStart: number, uEnd: number): number {
+  const n = ((u % 1) + 1) % 1;
+  const a = ((uStart % 1) + 1) % 1;
+  const b = ((uEnd % 1) + 1) % 1;
+  const len = (b - a + 1) % 1 || 1;
+  const rel = (n - a + 1) % 1;
+  if (rel > len) return -1;
+  return Math.min(rel, len - rel);
 }
 
 function smoothstep(a: number, b: number, x: number) {
@@ -289,8 +338,10 @@ export class RaceTrack {
     this.boostTex = makeBoostTex();
     this.disposed.push(this.boostTex);
 
+    this.buildSkyDome();
     this.buildSculptedTerrain();
     this.buildRibbonAndBridges();
+    this.buildShortcuts();
     this.buildStartGantry();
     this.buildBoostsAndRamps();
     this.buildItemBoxes();
@@ -298,6 +349,114 @@ export class RaceTrack {
 
     // Run stage-specific 3D architecture, landmarks, tunnels, spectators & setpieces
     def.build(this.makeCtx());
+  }
+
+  /** Extra safe drivable width provided by any clearly marked shortcut bay at progress u on side (-1 | +1). */
+  shortcutExtraAt(u: number, side: -1 | 1): number {
+    const list = this.def.shortcuts;
+    if (!list?.length) return 0;
+    let best = 0;
+    for (const sc of list) {
+      if (sc.side !== side) continue;
+      const edge = windowDist(u, sc.uStart, sc.uEnd);
+      if (edge < 0) continue;
+      const ramp = smoothstep(0, 0.016, edge);
+      best = Math.max(best, sc.extraWidth * ramp);
+    }
+    return best;
+  }
+
+  private inShortcut(u: number, side: -1 | 1): boolean {
+    return !!this.def.shortcuts?.some(sc => sc.side === side && inWindow(u, sc.uStart, sc.uEnd));
+  }
+
+  private buildSkyDome() {
+    const s = this.def.sky;
+    const isNight = (s.night ?? 0) >= 0.6;
+    const geo = new THREE.SphereGeometry(295, 24, 14);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    const colors = new Float32Array(pos.count * 3);
+    const horCol = new THREE.Color(s.fog);
+    const midCol = new THREE.Color(s.up);
+    const zenCol = midCol.clone().multiplyScalar(isNight ? 0.55 : 0.88).lerp(new THREE.Color(isNight ? 0x0c1638 : 0x3a8be8), isNight ? 0.5 : 0.25);
+    const tmp = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const yn = clamp(pos.getY(i) / 295, 0, 1);
+      if (yn < 0.45) tmp.copy(horCol).lerp(midCol, smoothstep(0, 0.45, yn));
+      else tmp.copy(midCol).lerp(zenCol, smoothstep(0.45, 1.0, yn));
+      colors[i * 3] = tmp.r;
+      colors[i * 3 + 1] = tmp.g;
+      colors[i * 3 + 2] = tmp.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.BackSide,
+      fog: false,
+      depthWrite: false
+    });
+    this.disposed.push(geo, mat);
+    const dome = new THREE.Mesh(geo, mat);
+    dome.position.set(this.bounds.cx, 0, this.bounds.cz);
+    dome.renderOrder = -10;
+    this.group.add(dome);
+
+    if (isNight) {
+      // Twinkling night sky stars over the stadium!
+      const starN = 260;
+      const arr = new Float32Array(starN * 3);
+      for (let i = 0; i < starN; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = 0.25 + Math.random() * 1.15;
+        const rad = 245 + Math.random() * 25;
+        arr[i * 3] = this.bounds.cx + Math.cos(theta) * Math.cos(phi) * rad;
+        arr[i * 3 + 1] = Math.sin(phi) * rad;
+        arr[i * 3 + 2] = this.bounds.cz + Math.sin(theta) * Math.cos(phi) * rad;
+      }
+      const sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const sMat = new THREE.PointsMaterial({ color: 0xfff8d6, size: 1.9, sizeAttenuation: true, fog: false, transparent: true, opacity: 0.9 });
+      this.disposed.push(sGeo, sMat);
+      const stars = new THREE.Points(sGeo, sMat);
+      this.group.add(stars);
+      this.anims.push(t => {
+        sMat.opacity = 0.72 + Math.sin(t * 2.2) * 0.22;
+      });
+    } else if (this.def.id !== 'toys') {
+      // Drifting fluffy cartoon clouds for outdoor stages
+      const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true, transparent: true, opacity: 0.92 });
+      const puffGeo = new THREE.SphereGeometry(1, 10, 8);
+      this.disposed.push(cloudMat, puffGeo);
+      const clouds: { grp: THREE.Group; baseX: number; speed: number; span: number }[] = [];
+      for (let i = 0; i < 14; i++) {
+        const grp = new THREE.Group();
+        const sc = 4.2 + (i % 4) * 1.9;
+        const puffs: [number, number, number, number][] = [
+          [0, 0, 0, 1.0], [-1.05, -0.22, 0.1, 0.76], [1.05, -0.18, -0.08, 0.8],
+          [-0.4, 0.42, 0.2, 0.72], [0.55, 0.34, -0.1, 0.68]
+        ];
+        for (const [px, py, pz, ps] of puffs) {
+          const m = new THREE.Mesh(puffGeo, cloudMat);
+          m.position.set(px * sc, py * sc * 0.62, pz * sc);
+          m.scale.set(ps * sc * 1.15, ps * sc * 0.68, ps * sc * 0.85);
+          grp.add(m);
+        }
+        const bx = this.bounds.cx + ((i * 61) % 340) - 170;
+        const by = 52 + (i % 5) * 6.5;
+        const bz = this.bounds.cz + ((i * 89) % 280) - 140;
+        grp.position.set(bx, by, bz);
+        this.group.add(grp);
+        clouds.push({ grp, baseX: bx, speed: 1.4 + (i % 4) * 0.55, span: 190 });
+      }
+      this.anims.push((_t, dt) => {
+        for (const cl of clouds) {
+          cl.grp.position.x += cl.speed * dt;
+          if (cl.grp.position.x > this.bounds.cx + cl.span) {
+            cl.grp.position.x = this.bounds.cx - cl.span;
+          }
+        }
+      });
+    }
   }
 
   private nearestSample(x: number, z: number, step = 2): { idx: number; dist: number } {
@@ -471,21 +630,68 @@ export class RaceTrack {
     deckMesh.castShadow = deckMesh.receiveShadow = true;
     this.group.add(deckMesh);
 
-    // Bridge support piers + safety rails wherever bridgeMask is true!
+    // Bridge support piers + continuous 3D safety railings wherever bridgeMask is true!
     const pierMat = toon({ color: this.def.pierColor ?? 0x998e82 });
     const railMat = toon({ color: this.def.curbA });
-    const postGeo = new THREE.BoxGeometry(0.32, 1.15, 0.32);
-    this.disposed.push(pierMat, railMat, postGeo);
+    const railAltMat = toon({ color: this.def.curbB });
+    const postGeo = new THREE.BoxGeometry(0.32, 1.18, 0.32);
+    this.disposed.push(pierMat, railMat, railAltMat, postGeo);
+
+    for (const side of [-1, 1] as const) {
+      let runStart = -1;
+      const flushRail = (start: number, end: number) => {
+        if (end - start < 2) return;
+        for (const [yBot, yTop, mat] of [[0.84, 1.08, railMat], [0.42, 0.62, railAltMat]] as const) {
+          const rPos: number[] = [];
+          const rIdx: number[] = [];
+          const thick = 0.24;
+          for (let k = start; k <= end; k++) {
+            const s = this.samples[k % SAMPLES];
+            const innerLat = (hw - 0.14) * side;
+            const outerLat = (hw + thick - 0.14) * side;
+            const ix = s.p.x + s.right.x * innerLat, iy = s.p.y + s.right.y * innerLat, iz = s.p.z + s.right.z * innerLat;
+            const ox = s.p.x + s.right.x * outerLat, oy = s.p.y + s.right.y * outerLat, oz = s.p.z + s.right.z * outerLat;
+            rPos.push(ix, iy + yBot, iz, ix, iy + yTop, iz, ox, oy + yTop, oz, ox, oy + yBot, oz);
+            if (k < end) {
+              const a = (k - start) * 4, b = a + 4;
+              // Inner, top, outer faces
+              rIdx.push(a, b, a + 1, a + 1, b, b + 1);
+              rIdx.push(a + 1, b + 1, a + 2, a + 2, b + 1, b + 2);
+              rIdx.push(a + 2, b + 2, a + 3, a + 3, b + 2, b + 3);
+            }
+          }
+          const rg = new THREE.BufferGeometry();
+          rg.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+          rg.setIndex(rIdx);
+          rg.computeVertexNormals();
+          const rMat2 = toon({ color: (mat as THREE.MeshToonMaterial).color.getHex(), side: THREE.DoubleSide });
+          this.disposed.push(rg, rMat2);
+          const rm = new THREE.Mesh(rg, rMat2);
+          rm.castShadow = true;
+          this.group.add(rm);
+        }
+      };
+
+      for (let i = 0; i <= SAMPLES; i++) {
+        const active = i < SAMPLES && this.bridgeMask[i] && !this.inShortcut(i / SAMPLES, side);
+        if (active && runStart < 0) runStart = i;
+        else if (!active && runStart >= 0) {
+          flushRail(runStart, i - 1);
+          runStart = -1;
+        }
+      }
+    }
 
     for (let i = 0; i < SAMPLES; i += 6) {
       if (!this.bridgeMask[i]) continue;
       const s = this.samples[i];
       for (const side of [-1, 1] as const) {
-        const px = s.p.x + s.right.x * (hw - 0.15) * side;
-        const pz = s.p.z + s.right.z * (hw - 0.15) * side;
-        const py = s.p.y + s.right.y * (hw - 0.15) * side;
+        if (this.inShortcut(i / SAMPLES, side)) continue;
+        const px = s.p.x + s.right.x * (hw - 0.04) * side;
+        const pz = s.p.z + s.right.z * (hw - 0.04) * side;
+        const py = s.p.y + s.right.y * (hw - 0.04) * side;
         const post = new THREE.Mesh(postGeo, railMat);
-        post.position.set(px, py + 0.55, pz);
+        post.position.set(px, py + 0.52, pz);
         post.rotation.y = s.yaw;
         post.castShadow = true;
         this.group.add(post);
@@ -493,7 +699,7 @@ export class RaceTrack {
       // Tall stone/wood support piers every 18 samples
       if (i % 18 === 0) {
         const gy = Math.min(this.terrainY(s.p.x, s.p.z), s.p.y - 3);
-        const h = Math.max(2, s.p.y - gy + 1.5);
+        const h = Math.max(2, s.p.y - gy + 2.2);
         const pierGeo = new THREE.BoxGeometry(hw * 1.45, h, 1.4);
         this.disposed.push(pierGeo);
         const pier = new THREE.Mesh(pierGeo, pierMat);
@@ -505,40 +711,112 @@ export class RaceTrack {
     }
   }
 
+  /** Render clearly marked legitimate shortcut bays widening one side of the road + glowing entry chevrons. */
+  private buildShortcuts() {
+    const list = this.def.shortcuts;
+    if (!list?.length) return;
+    const hw = this.def.halfWidth + 0.45;
+    const glowArrowMat = new THREE.MeshBasicMaterial({ map: this.boostTex, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide });
+    const arrowGeo = new THREE.PlaneGeometry(2.6, 4.4);
+    this.disposed.push(glowArrowMat, arrowGeo);
+
+    for (const sc of list) {
+      const i0 = Math.floor(((sc.uStart % 1) + 1) % 1 * SAMPLES);
+      const i1 = Math.floor(((sc.uEnd % 1) + 1) % 1 * SAMPLES);
+      const steps = ((i1 - i0 + SAMPLES) % SAMPLES) || 1;
+      const pos: number[] = [];
+      const idx: number[] = [];
+      const trimPos: number[] = [];
+      const trimIdx: number[] = [];
+
+      for (let k = 0; k <= steps; k++) {
+        const si = (i0 + k) % SAMPLES;
+        const s = this.samples[si];
+        const edge = Math.min(k / steps, 1 - k / steps);
+        const ext = sc.extraWidth * smoothstep(0, 0.22, edge);
+        const innerLat = (hw - 0.2) * sc.side;
+        const outerLat = (hw + ext) * sc.side;
+        const ix = s.p.x + s.right.x * innerLat, iy = s.p.y + s.right.y * innerLat + 0.08, iz = s.p.z + s.right.z * innerLat;
+        const ox = s.p.x + s.right.x * outerLat, oy = s.p.y + s.right.y * outerLat + 0.08, oz = s.p.z + s.right.z * outerLat;
+        pos.push(ix, iy, iz, ox, oy, oz);
+        // Solid outer edge bumper curb
+        trimPos.push(ox, oy + 0.42, oz, ox, oy - 0.85, oz);
+        if (k < steps) {
+          const a = k * 2;
+          if (sc.side > 0) {
+            idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+            trimIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          } else {
+            idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+            trimIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+          }
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const m = toon({ color: sc.color ?? 0xffe066, side: THREE.DoubleSide });
+
+      const tg = new THREE.BufferGeometry();
+      tg.setAttribute('position', new THREE.Float32BufferAttribute(trimPos, 3));
+      tg.setIndex(trimIdx);
+      tg.computeVertexNormals();
+      const tm = toon({ color: 0x35e6c8, side: THREE.DoubleSide });
+      this.disposed.push(g, m, tg, tm);
+      const mesh = new THREE.Mesh(g, m);
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      this.group.add(new THREE.Mesh(tg, tm));
+
+      // Place glowing entrance & mid-shortcut chevron strips so kids spot the shortcut immediately!
+      for (const f of [0.16, 0.5, 0.82]) {
+        const ref = this.sampleAt((((sc.uStart + ((sc.uEnd - sc.uStart + 1) % 1) * f) % 1) + 1) % 1 * this.length);
+        const arrow = new THREE.Mesh(arrowGeo, glowArrowMat);
+        const lat = (hw + sc.extraWidth * 0.45) * sc.side;
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 - Math.asin(clamp(ref.tan.y, -0.7, 0.7)), ref.yaw, -ref.bank, 'YXZ'));
+        arrow.quaternion.copy(q);
+        arrow.position.copy(ref.p).addScaledVector(ref.right, lat).addScaledVector(ref.up, 0.19);
+        this.group.add(arrow);
+      }
+    }
+  }
+
   private buildStartGantry() {
     const s0 = this.samples[0];
-    const hw = this.def.halfWidth + 0.7;
-
-    const cTex = makeCheckTex();
-    const cGeo = new THREE.PlaneGeometry(hw * 2, 3.2);
-    const cMat = new THREE.MeshBasicMaterial({ map: cTex, polygonOffset: true, polygonOffsetFactor: -2 });
-    this.disposed.push(cTex, cGeo, cMat);
-    const line = new THREE.Mesh(cGeo, cMat);
-    line.rotation.x = -Math.PI / 2;
-    line.rotation.z = -s0.yaw;
-    line.position.set(s0.p.x, s0.p.y + 0.09, s0.p.z);
-    this.group.add(line);
+    const hw = this.def.halfWidth + 0.9;
 
     const g = new THREE.Group();
     g.position.copy(s0.p);
     g.rotation.y = s0.yaw;
-    const pGeo = new THREE.CylinderGeometry(0.36, 0.45, 6.8, 10);
+
+    // Mount checkered strip INSIDE gantry group so it sits perfectly perpendicular to track heading!
+    const cTex = makeCheckTex();
+    const cGeo = new THREE.PlaneGeometry(hw * 2.04, 3.2);
+    const cMat = new THREE.MeshBasicMaterial({ map: cTex, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide });
+    this.disposed.push(cTex, cGeo, cMat);
+    const line = new THREE.Mesh(cGeo, cMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(0, 0.10, 0);
+    g.add(line);
+
+    const pGeo = new THREE.CylinderGeometry(0.38, 0.48, 7.6, 10);
     const pMat = toon({ color: this.def.curbA });
-    const topGeo = new THREE.BoxGeometry(hw * 2 + 1.6, 1.45, 0.65);
+    const topGeo = new THREE.BoxGeometry(hw * 2 + 2.5, 1.35, 0.72);
     const topMat = toon({ map: cTex });
     this.disposed.push(pGeo, pMat, topGeo, topMat);
     for (const side of [-1, 1]) {
       const pil = new THREE.Mesh(pGeo, pMat);
-      pil.position.set(side * (hw + 0.8), 3.4, 0);
+      pil.position.set(side * (hw + 1.25), 3.6, 0);
       pil.castShadow = true;
       g.add(pil);
       const star = kPart('star_big');
       star.scale.setScalar(0.85);
-      star.position.set(side * (hw + 0.8), 7.2, 0);
+      star.position.set(side * (hw + 1.25), 7.9, 0);
       g.add(star);
     }
     const bar = new THREE.Mesh(topGeo, topMat);
-    bar.position.set(0, 6.2, 0);
+    bar.position.set(0, 6.95, 0);
     bar.castShadow = true;
     g.add(bar);
     this.group.add(g);
@@ -546,42 +824,74 @@ export class RaceTrack {
 
   private buildBoostsAndRamps() {
     const bGeo = new THREE.PlaneGeometry(3.4, 5.4);
-    const bMat = new THREE.MeshBasicMaterial({ map: this.boostTex, polygonOffset: true, polygonOffsetFactor: -3 });
-    this.disposed.push(bGeo, bMat);
+    const bMat = new THREE.MeshBasicMaterial({ map: this.boostTex, polygonOffset: true, polygonOffsetFactor: -3, side: THREE.DoubleSide });
+    const glowRimGeo = new THREE.PlaneGeometry(3.85, 5.85);
+    const glowRimMat = new THREE.MeshBasicMaterial({ color: 0x35e6c8, transparent: true, opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide });
+    this.disposed.push(bGeo, bMat, glowRimGeo, glowRimMat);
 
     for (const [u, lat] of this.def.boosts) {
       const s = u * this.length;
       const ref = this.sampleAt(s);
-      const mesh = new THREE.Mesh(bGeo, bMat);
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 - Math.asin(clamp(ref.tan.y, -0.7, 0.7)), ref.yaw, -ref.bank, 'YXZ'));
+      const rim = new THREE.Mesh(glowRimGeo, glowRimMat);
+      rim.quaternion.copy(q);
+      rim.position.copy(ref.p).addScaledVector(ref.right, lat).addScaledVector(ref.up, 0.13);
+      this.group.add(rim);
+
+      const mesh = new THREE.Mesh(bGeo, bMat);
       mesh.quaternion.copy(q);
       mesh.position.copy(ref.p).addScaledVector(ref.right, lat).addScaledVector(ref.up, 0.16);
       this.group.add(mesh);
       this.boosts.push({ s, lat, len: 5.5, w: 3.5, mesh });
     }
+    this.anims.push(t => {
+      glowRimMat.opacity = 0.28 + Math.sin(t * 5.2) * 0.18;
+    });
 
+    const rampTex = makeRampTex();
     const rShape = new THREE.Shape();
-    rShape.moveTo(0, 0);
-    rShape.lineTo(4.6, 0);
-    rShape.lineTo(4.6, 1.2);
+    rShape.moveTo(0, -0.14);
+    rShape.lineTo(4.7, -0.14);
+    rShape.lineTo(4.7, 1.18);
     rShape.closePath();
     const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: 3.8, bevelEnabled: false });
-    rGeo.translate(-2.3, 0, -1.9);
+    rGeo.translate(-2.35, 0, -1.9);
     rGeo.rotateY(-Math.PI / 2);
     const rMat = toon({ color: 0xffb627 });
-    this.disposed.push(rGeo, rMat);
+    const topGeo = new THREE.PlaneGeometry(3.6, 4.88);
+    const topMat = new THREE.MeshBasicMaterial({ map: rampTex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    const trimGeo = new THREE.BoxGeometry(0.18, 0.26, 4.9);
+    const trimMat = toon({ color: 0xe84d46 });
+    this.disposed.push(rampTex, rGeo, rMat, topGeo, topMat, trimGeo, trimMat);
 
+    const rampAngle = Math.atan2(1.18, 4.7);
     for (const rm of this.def.ramps) {
       const [u, lat, power = 10.2] = rm;
       const s = u * this.length;
       const ref = this.sampleAt(s);
-      const mesh = new THREE.Mesh(rGeo, rMat);
-      mesh.position.copy(ref.p).addScaledVector(ref.right, lat);
-      mesh.position.y += 0.05;
-      mesh.rotation.set(0, ref.yaw, -ref.bank, 'YXZ');
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.group.add(mesh);
-      this.ramps.push({ s, lat, len: 4.8, w: 4.0, power, mesh });
+      const grp = new THREE.Group();
+      grp.position.copy(ref.p).addScaledVector(ref.right, lat);
+      grp.position.y += 0.02;
+      grp.rotation.set(-Math.asin(clamp(ref.tan.y, -0.7, 0.7)), ref.yaw, -ref.bank, 'YXZ');
+
+      const body = new THREE.Mesh(rGeo, rMat);
+      body.castShadow = body.receiveShadow = true;
+      grp.add(body);
+
+      const top = new THREE.Mesh(topGeo, topMat);
+      top.rotation.x = -Math.PI / 2 - rampAngle;
+      top.position.set(0, 0.59 + 0.04, 0);
+      grp.add(top);
+
+      for (const sd of [-1.92, 1.92]) {
+        const rail = new THREE.Mesh(trimGeo, trimMat);
+        rail.position.set(sd, 0.62, 0);
+        rail.rotation.x = -rampAngle;
+        grp.add(rail);
+      }
+
+      this.group.add(grp);
+      this.ramps.push({ s, lat, len: 4.8, w: 4.0, power, mesh: grp });
     }
   }
 
@@ -651,9 +961,81 @@ export class RaceTrack {
       return { x, y, z, yaw: ref.yaw, bank: ref.bank, tan: ref.tan, right: ref.right, p: new THREE.Vector3(x, y, z) };
     };
 
+    const addPlinth = (x: number, z: number, w: number, d: number, topY: number, color: number, ry = 0, bottomY?: number) => {
+      const cos = Math.cos(ry), sin = Math.sin(ry);
+      const hw = w * 0.5, hd = d * 0.5;
+      let minTy = self.terrainY(x, z);
+      for (const [cx, cz] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]) {
+        const wx = x + cx * cos + cz * sin;
+        const wz = z - cx * sin + cz * cos;
+        minTy = Math.min(minTy, self.terrainY(wx, wz));
+      }
+      const bot = bottomY !== undefined ? Math.min(bottomY, minTy - 2.5) : minTy - 3.6;
+      const h = Math.max(1.2, topY - bot);
+      const pg = new THREE.BoxGeometry(w, h, d);
+      const pm = toon({ color });
+      self.disposed.push(pg, pm);
+      const pmMesh = new THREE.Mesh(pg, pm);
+      pmMesh.position.set(x, topY - h * 0.5, z);
+      pmMesh.rotation.y = ry;
+      pmMesh.castShadow = pmMesh.receiveShadow = true;
+      self.group.add(pmMesh);
+      return pmMesh;
+    };
+
+    const placeGrounded = (id: string, x: number, z: number, opts: GroundedOpts = {}) => {
+      const minExtra = opts.minExtra ?? 2.6;
+      if (self.minClearance(x, z) < self.def.halfWidth + minExtra) return null;
+      const scale = opts.scale ?? 1;
+      const ry = opts.ry ?? 0;
+
+      const mesh = kPart(id);
+      const g = mesh.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const bb = g.boundingBox!;
+      const szX = (bb.max.x - bb.min.x) * scale;
+      const szZ = (bb.max.z - bb.min.z) * scale;
+      const centerOffsetX = opts.centerXZ ? (bb.min.x + bb.max.x) * 0.5 : 0;
+      const centerOffsetZ = opts.centerXZ ? (bb.min.z + bb.max.z) * 0.5 : 0;
+
+      // Measure terrain across center and all 4 rotated footprint corners
+      const cos = Math.cos(ry), sin = Math.sin(ry);
+      const hw = szX * 0.45, hd = szZ * 0.45;
+      const centerY = self.terrainY(x, z);
+      let minCornerY = centerY, maxCornerY = centerY;
+      for (const [ox, oz] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]) {
+        const ty = self.terrainY(x + ox * cos + oz * sin, z - ox * sin + oz * cos);
+        if (ty < minCornerY) minCornerY = ty;
+        if (ty > maxCornerY) maxCornerY = ty;
+      }
+      const span = Math.max(0.8, Math.hypot(szX, szZ));
+      const slope = (maxCornerY - minCornerY) / span;
+      if (opts.maxSlope !== undefined && slope > opts.maxSlope) return null;
+
+      mesh.position.set(-centerOffsetX, -bb.min.y, -centerOffsetZ);
+
+      const pivot = new THREE.Group();
+      pivot.rotation.y = ry;
+      pivot.scale.setScalar(scale);
+      pivot.add(mesh);
+
+      if (opts.plinthColor !== undefined) {
+        const seatY = (opts.baseY !== undefined ? opts.baseY : Math.max(centerY, maxCornerY - 0.35)) + (opts.yOff ?? 0);
+        pivot.position.set(x, seatY, z);
+        self.group.add(pivot);
+        addPlinth(x, z, Math.max(0.8, szX * 0.98), Math.max(0.8, szZ * 0.98), seatY + 0.25, opts.plinthColor, ry, minCornerY - 3.6);
+      } else {
+        const sink = opts.sink ?? 0.18;
+        const seatY = (opts.baseY !== undefined ? opts.baseY : Math.min(centerY, minCornerY) - sink) + (opts.yOff ?? 0);
+        pivot.position.set(x, seatY, z);
+        self.group.add(pivot);
+      }
+      return pivot;
+    };
+
     const placeOnTerrain = (id: string, x: number, z: number, ry = 0, scale = 1, minExtra = 2.6, yOff = 0) => {
       if (self.minClearance(x, z) < self.def.halfWidth + minExtra) return null;
-      return put(id, x, self.terrainY(x, z) + yOff, z, ry, scale);
+      return placeGrounded(id, x, z, { ry, scale, minExtra, yOff, sink: 0.14 });
     };
 
     const placeAlong = (id: string, u: number, lat: number, opts: { ryOff?: number; scale?: number; yOff?: number; onTerrain?: boolean; minExtra?: number } = {}) => {
@@ -738,29 +1120,47 @@ export class RaceTrack {
       const i0 = Math.floor(((uStart % 1) + 1) % 1 * SAMPLES);
       const i1 = Math.floor(((uEnd % 1) + 1) % 1 * SAMPLES);
       const steps = ((i1 - i0 + SAMPLES) % SAMPLES) || 1;
-      const hw = self.def.halfWidth + 1.45;
-      const h = opts.height ?? 6.0;
-      const arcSegs = 10;
+      const hwIn = self.def.halfWidth + 1.45;
+      const wallT = 0.85;
+      const hwOut = hwIn + wallT;
+      const hIn = opts.height ?? 6.2;
+      const hOut = hIn + wallT;
+      const arcSegs = 12;
       const pos: number[] = [], idx: number[] = [];
 
+      const ringStride = (arcSegs + 1) * 2;
       for (let k = 0; k <= steps; k++) {
         const s = self.samples[(i0 + k) % SAMPLES];
         for (let a = 0; a <= arcSegs; a++) {
-          const ang = (a / arcSegs) * Math.PI; // 0 (right) -> PI (left)
-          const lx = Math.cos(ang) * hw;
-          const ly = Math.sin(ang) * h;
+          const ang = (a / arcSegs) * Math.PI;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const ix = ca * hwIn, iy = sa * hIn - 0.55;
+          const ox = ca * hwOut, oy = sa * hOut - 0.95;
           pos.push(
-            s.p.x + s.right.x * lx,
-            s.p.y + ly - 0.3,
-            s.p.z + s.right.z * lx
+            s.p.x + s.right.x * ix, s.p.y + iy, s.p.z + s.right.z * ix,
+            s.p.x + s.right.x * ox, s.p.y + oy, s.p.z + s.right.z * ox
           );
         }
         if (k < steps) {
           for (let a = 0; a < arcSegs; a++) {
-            const r0 = k * (arcSegs + 1) + a;
-            const r1 = (k + 1) * (arcSegs + 1) + a;
-            idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
+            const in0 = k * ringStride + a * 2;
+            const out0 = in0 + 1;
+            const in1 = (k + 1) * ringStride + a * 2;
+            const out1 = in1 + 1;
+            // Inner vaulted wall
+            idx.push(in0, in0 + 2, in1, in1, in0 + 2, in1 + 2);
+            // Outer solid wall
+            idx.push(out0, out1, out0 + 2, out0 + 2, out1, out1 + 2);
           }
+        }
+      }
+      // Solid front and rear arch end-caps!
+      for (const endK of [0, steps]) {
+        for (let a = 0; a < arcSegs; a++) {
+          const in0 = endK * ringStride + a * 2;
+          const out0 = in0 + 1;
+          if (endK === 0) idx.push(in0, out0, in0 + 2, in0 + 2, out0, out0 + 2);
+          else idx.push(in0, in0 + 2, out0, in0 + 2, out0 + 2, out0);
         }
       }
 
@@ -774,15 +1174,32 @@ export class RaceTrack {
       mesh.castShadow = mesh.receiveShadow = true;
       self.group.add(mesh);
 
-      // Glowing interior ribs/lanterns for depth inside the tunnel
-      if (opts.lanterns !== false) {
-        const glowGeo = new THREE.SphereGeometry(0.32, 8, 8);
-        const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe48f });
-        self.disposed.push(glowGeo, glowMat);
-        for (let k = 3; k < steps; k += 5) {
-          const s = self.samples[(i0 + k) % SAMPLES];
+      // Thick portal arch rings at entrance & exit + interior structural ribs & mounted lanterns
+      const ribMat = toon({ color: opts.innerColor ?? 0x5c4738 });
+      const glowGeo = new THREE.SphereGeometry(0.28, 8, 8);
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe48f });
+      const stemGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.55, 6);
+      self.disposed.push(ribMat, glowGeo, glowMat, stemGeo);
+
+      for (let k = 0; k <= steps; k++) {
+        const isPortal = k === 0 || k === steps;
+        if (!isPortal && k % 5 !== 0) continue;
+        const s = self.samples[(i0 + k) % SAMPLES];
+        const rGeo = new THREE.TorusGeometry(hwIn + 0.12, isPortal ? 0.55 : 0.24, 6, 16, Math.PI);
+        self.disposed.push(rGeo);
+        const rib = new THREE.Mesh(rGeo, ribMat);
+        rib.position.set(s.p.x, s.p.y - 0.15, s.p.z);
+        rib.rotation.y = s.yaw;
+        rib.scale.set(1, (hIn + 0.1) / (hwIn + 0.12), 1);
+        rib.castShadow = true;
+        self.group.add(rib);
+
+        if (opts.lanterns !== false && !isPortal) {
+          const stem = new THREE.Mesh(stemGeo, ribMat);
+          stem.position.set(s.p.x, s.p.y + hIn - 0.35, s.p.z);
           const bulb = new THREE.Mesh(glowGeo, glowMat);
-          bulb.position.set(s.p.x, s.p.y + h - 0.65, s.p.z);
+          bulb.position.set(s.p.x, s.p.y + hIn - 0.68, s.p.z);
+          self.group.add(stem);
           self.group.add(bulb);
         }
       }
@@ -793,47 +1210,64 @@ export class RaceTrack {
       const i1 = Math.floor(((uEnd % 1) + 1) % 1 * SAMPLES);
       const steps = ((i1 - i0 + SAMPLES) % SAMPLES) || SAMPLES;
       const sides: (-1 | 1)[] = side === 0 ? [-1, 1] : [side];
-      const hw = self.def.halfWidth + 1.35;
+      const hw = self.def.halfWidth + 1.2;
+      const thick = 0.42;
       const h = opts.height ?? 1.05;
+      const yBot = -0.45; // Sink cleanly below road edge so underside never floats!
       const matA = toon({ color: opts.color ?? self.def.curbA, side: THREE.DoubleSide });
       const matB = toon({ color: opts.accent ?? self.def.curbB, side: THREE.DoubleSide });
-      self.disposed.push(matA, matB);
+      const postGeo = new THREE.BoxGeometry(0.34, h + 0.65, 0.34);
+      self.disposed.push(matA, matB, postGeo);
 
       for (const sd of sides) {
-        const pos: number[] = [], idx: number[] = [];
-        const yBot = opts.style === 'rail' ? 0.35 : 0;
-        for (let k = 0; k <= steps; k++) {
-          const s = self.samples[(i0 + k) % SAMPLES];
-          const x = s.p.x + s.right.x * hw * sd;
-          const z = s.p.z + s.right.z * hw * sd;
-          const y = s.p.y + s.right.y * hw * sd;
-          pos.push(x, y + yBot, z, x, y + h, z);
-          if (k < steps) {
-            const a = k * 2;
-            idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        let runStart = -1;
+        const flushRun = (startK: number, endK: number) => {
+          if (endK - startK < 1) return;
+          const pos: number[] = [], idx: number[] = [];
+          for (let k = startK; k <= endK; k++) {
+            const s = self.samples[(i0 + k) % SAMPLES];
+            const inLat = hw * sd;
+            const outLat = (hw + thick) * sd;
+            const ix = s.p.x + s.right.x * inLat, iy = s.p.y + s.right.y * inLat, iz = s.p.z + s.right.z * inLat;
+            const ox = s.p.x + s.right.x * outLat, oy = s.p.y + s.right.y * outLat, oz = s.p.z + s.right.z * outLat;
+            pos.push(ix, iy + yBot, iz, ix, iy + h, iz, ox, oy + h, oz, ox, oy + yBot, oz);
+            if (k < endK) {
+              const a = (k - startK) * 4, b = a + 4;
+              idx.push(a, b, a + 1, a + 1, b, b + 1);
+              idx.push(a + 1, b + 1, a + 2, a + 2, b + 1, b + 2);
+              idx.push(a + 2, b + 2, a + 3, a + 3, b + 2, b + 3);
+            }
           }
-        }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        g.setIndex(idx);
-        g.computeVertexNormals();
-        self.disposed.push(g);
-        const rail = new THREE.Mesh(g, matA);
-        rail.castShadow = rail.receiveShadow = true;
-        self.group.add(rail);
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setIndex(idx);
+          g.computeVertexNormals();
+          self.disposed.push(g);
+          const rail = new THREE.Mesh(g, matA);
+          rail.castShadow = rail.receiveShadow = true;
+          self.group.add(rail);
 
-        // Rhythm posts along the guardrail
-        const postGeo = new THREE.BoxGeometry(0.28, h + 0.25, 0.28);
-        self.disposed.push(postGeo);
-        for (let k = 0; k <= steps; k += 5) {
-          const s = self.samples[(i0 + k) % SAMPLES];
-          const x = s.p.x + s.right.x * (hw + 0.08) * sd;
-          const z = s.p.z + s.right.z * (hw + 0.08) * sd;
-          const y = s.p.y + s.right.y * (hw + 0.08) * sd;
-          const post = new THREE.Mesh(postGeo, (k / 5) % 2 === 0 ? matB : matA);
-          post.position.set(x, y + (h + 0.25) * 0.5, z);
-          post.rotation.y = s.yaw;
-          self.group.add(post);
+          for (let k = startK; k <= endK; k += 5) {
+            const s = self.samples[(i0 + k) % SAMPLES];
+            const midLat = (hw + thick * 0.5) * sd;
+            const x = s.p.x + s.right.x * midLat;
+            const z = s.p.z + s.right.z * midLat;
+            const y = s.p.y + s.right.y * midLat;
+            const post = new THREE.Mesh(postGeo, ((k - startK) / 5) % 2 === 0 ? matB : matA);
+            post.position.set(x, y + (h + 0.15) * 0.5 - 0.12, z);
+            post.rotation.y = s.yaw;
+            self.group.add(post);
+          }
+        };
+
+        for (let k = 0; k <= steps; k++) {
+          const u = ((i0 + k) % SAMPLES) / SAMPLES;
+          const active = k < steps && !self.inShortcut(u, sd);
+          if (active && runStart < 0) runStart = k;
+          else if (!active && runStart >= 0) {
+            flushRun(runStart, k - 1);
+            runStart = -1;
+          }
         }
       }
     };
@@ -913,6 +1347,8 @@ export class RaceTrack {
       minClearance: self.minClearance.bind(self),
       put,
       placeOnTerrain,
+      placeGrounded,
+      addPlinth,
       placeAlong,
       add: obj => { self.group.add(obj); return obj; },
       trackDisposable: (...objs) => { self.disposed.push(...objs); },

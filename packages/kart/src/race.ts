@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { audio } from '@kids/core/audio';
 import type { Controls } from '@kids/core/input';
+import { toon } from '@kids/core/look';
 import { angDiff, clamp, damp, rand } from '@kids/core/model';
 import { kPart } from './assets';
+import type { KartKey } from './i18n';
 import { DRIVERS, KARTS, buildKartMesh, type DriverDef, type KartDef, type KartMesh } from './roster';
+import type { KartSound } from './sound';
 import { RaceTrack, STAGES, type StageDef } from './tracks';
 
 export type ItemId = 'banana' | 'shell' | 'boost' | 'star' | 'cream' | 'hola';
@@ -57,15 +60,36 @@ export interface Racer {
   x: number;
   y: number;
   z: number;
+  prevX: number;
+  prevY: number;
+  prevZ: number;
+  visX: number;
+  visY: number;
+  visZ: number;
+  groundY: number;
   vy: number;
   yaw: number;
+  prevYaw: number;
+  visYaw: number;
+  curPitch: number;
+  prevPitch: number;
+  curBank: number;
+  prevBank: number;
   speed: number;
   steer: number;
   wheelRoll: number;
+  prevWheelRoll: number;
   grounded: boolean;
+  airTime: number;
+
+  squashY: number;
+  squashV: number;
+  accelTilt: number;
+  revAmount: number;
 
   driftDir: -1 | 0 | 1;
   driftCharge: number;
+  prevDriftTier: 0 | 1 | 2;
 
   trackS: number;
   trackLat: number;
@@ -74,11 +98,15 @@ export interface Racer {
   checkpoint: number;
   progress: number;
   place: number;
+  prevPlace: number;
   finished: boolean;
   finishTime: number;
 
   wrongWay: boolean;
   wrongTimer: number;
+  stuckTimer: number;
+  rescueFx: number;
+  sharpTurnDir: -1 | 0 | 1;
 
   item: ItemId | null;
   roulette: number;
@@ -123,6 +151,8 @@ interface Spark {
   life: number;
   maxLife: number;
   grav: number;
+  baseScale: number;
+  isPuff: boolean;
 }
 
 interface RingFx {
@@ -133,8 +163,9 @@ interface RingFx {
 }
 
 const STEP = 1 / 60;
-const SPARK_GEO = new THREE.BoxGeometry(0.22, 0.22, 0.22);
-const RING_GEO = new THREE.RingGeometry(0.75, 1.0, 28);
+const SPARK_GEO = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+const PUFF_GEO = new THREE.SphereGeometry(0.16, 6, 5);
+const RING_GEO = new THREE.RingGeometry(0.76, 1.0, 28);
 RING_GEO.rotateX(-Math.PI / 2);
 
 export class RaceWorld {
@@ -145,12 +176,16 @@ export class RaceWorld {
   hazards: Hazard[] = [];
   private sparks: Spark[] = [];
   private rings: RingFx[] = [];
+  private podiumGrp: THREE.Group | null = null;
 
   phase: 'lobby' | 'countdown' | 'race' | 'finish' | 'podium' = 'lobby';
   time = 0;
   raceTime = 0;
-  countdown = 3.2;
+  countdown = 3.0;
   private lastBeep = 4;
+
+  smartSteer = true;
+  sound: KartSound | null = null;
 
   cupMode = false;
   stageIdx = 0;
@@ -159,6 +194,9 @@ export class RaceWorld {
 
   onFinishRace: () => void = () => {};
   onFinalLap: (slot: 0 | 1) => void = () => {};
+  onCallout: (slot: 0 | 1, key: KartKey) => void = () => {};
+  onBoostPunch: (slot: 0 | 1, strength: number) => void = () => {};
+  onOvertake: (slot: 0 | 1) => void = () => {};
 
   constructor(stageIdx = 0) {
     this.stageIdx = stageIdx;
@@ -183,16 +221,16 @@ export class RaceWorld {
 
     this.racers = [];
     this.raceTime = 0;
-    this.countdown = 3.2;
+    this.countdown = 3.0;
     this.lastBeep = 4;
     this.phase = startCountdown ? 'countdown' : 'lobby';
 
     // Starting grid just behind the start line in staggered 2x2 formation
     const gridSlots: [number, number][] = [
-      [-4.2, -2.2],
-      [-5.6, 2.2],
-      [-9.2, -2.2],
-      [-10.6, 2.2]
+      [-4.6, -2.2],
+      [-6.0, 2.2],
+      [-9.6, -2.2],
+      [-11.0, 2.2]
     ];
 
     configs.forEach((cfg, i) => {
@@ -200,6 +238,7 @@ export class RaceWorld {
       const kart = KARTS[cfg.kartIdx];
       const mesh = buildKartMesh(driver, kart);
       this.root.add(mesh.root);
+      this.root.add(mesh.shadowBlob);
 
       const [sOff, lat] = gridSlots[i];
       const startS = this.track.length + sOff;
@@ -215,14 +254,28 @@ export class RaceWorld {
         mesh,
         humanSlot: cfg.humanSlot,
         autoGas: cfg.autoGas,
-        x, y, z, vy: 0,
+        x, y, z,
+        prevX: x, prevY: y, prevZ: z,
+        visX: x, visY: y, visZ: z,
+        groundY: y,
+        vy: 0,
         yaw: ref.yaw,
+        prevYaw: ref.yaw,
+        visYaw: ref.yaw,
+        curPitch: 0, prevPitch: 0,
+        curBank: 0, prevBank: 0,
         speed: 0,
         steer: 0,
-        wheelRoll: 0,
+        wheelRoll: 0, prevWheelRoll: 0,
         grounded: true,
+        airTime: 0,
+        squashY: 1,
+        squashV: 0,
+        accelTilt: 0,
+        revAmount: 0,
         driftDir: 0,
         driftCharge: 0,
+        prevDriftTier: 0,
         trackS: startS,
         trackLat: lat,
         trackIdx: ref.idx,
@@ -230,10 +283,14 @@ export class RaceWorld {
         checkpoint: 0,
         progress: sOff,
         place: i + 1,
+        prevPlace: i + 1,
         finished: false,
         finishTime: 0,
         wrongWay: false,
         wrongTimer: 0,
+        stuckTimer: 0,
+        rescueFx: 0,
+        sharpTurnDir: 0,
         item: null,
         roulette: 0,
         rouletteIcon: '',
@@ -256,6 +313,8 @@ export class RaceWorld {
 
       mesh.root.position.set(x, y, z);
       mesh.root.rotation.y = ref.yaw;
+      mesh.shadowBlob.position.set(x, y + 0.07, z);
+      mesh.shadowBlob.rotation.y = ref.yaw;
       this.racers.push(r);
     });
 
@@ -263,33 +322,91 @@ export class RaceWorld {
     for (const d of DRIVERS) audio.rec.prime(d.id);
   }
 
-  /** Arrange all 4 racers on a festive podium after finishing a Grand Prix cup. */
+  /** Arrange all 4 racers on a physical 3D trophy podium after finishing a Grand Prix cup. */
   setupPodium() {
     this.phase = 'podium';
     this.clearHazards();
-    const order = [...this.racers].sort((a, b) => this.cupScores[b.driver.id === DRIVERS[0].id ? 0 : DRIVERS.indexOf(b.driver)] - this.cupScores[DRIVERS.indexOf(a.driver)]);
+    if (this.podiumGrp) { this.root.remove(this.podiumGrp); this.podiumGrp = null; }
+
+    const order = [...this.racers].sort((a, b) => this.cupScores[DRIVERS.indexOf(b.driver)] - this.cupScores[DRIVERS.indexOf(a.driver)]);
     const ref = this.track.sampleAt(12);
+
+    // Physical 3D stepped podium blocks + golden trophy cup + glowing star pillars
+    const pg = new THREE.Group();
+    pg.position.set(ref.p.x, ref.p.y, ref.p.z);
+    pg.rotation.y = ref.yaw + Math.PI;
+
+    const goldMat = toon({ color: 0xf6c445 });
+    const silverMat = toon({ color: 0xc2d0dc });
+    const bronzeMat = toon({ color: 0xd98752 });
+    const darkMat = toon({ color: 0x2c344a });
+
+    const steps: [number, number, number, THREE.Material][] = [
+      [0, 1.35, 3.0, goldMat],
+      [-3.1, 0.85, 2.7, silverMat],
+      [3.1, 0.55, 2.7, bronzeMat]
+    ];
+    for (const [lx, h, w, mat] of steps) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3.2), mat);
+      box.position.set(lx, h * 0.5, 0);
+      box.castShadow = box.receiveShadow = true;
+      pg.add(box);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.14, 3.36), darkMat);
+      trim.position.set(lx, h - 0.04, 0);
+      pg.add(trim);
+    }
+
+    // Golden Champion Cup in front of 1st place pedestal
+    const cup = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.25, 12), darkMat);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.6, 10), goldMat);
+    stem.position.y = 0.42;
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.28, 0.72, 14), goldMat);
+    bowl.position.y = 1.02;
+    cup.add(base, stem, bowl);
+    cup.position.set(0, 1.48, 1.35);
+    pg.add(cup);
+
+    // Flanking glowing star pillars
+    for (const sx of [-5.2, 5.2]) {
+      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 3.2, 10), darkMat);
+      pil.position.set(sx, 1.6, -1.6);
+      pg.add(pil);
+      const star = kPart('star_big');
+      star.scale.setScalar(1.0);
+      star.position.set(sx, 3.7, -1.6);
+      pg.add(star);
+    }
+    this.podiumGrp = pg;
+    this.root.add(pg);
+
     const offsets: [number, number, number][] = [
-      [0, 0.9, 0],     // 1st center elevated
-      [-2.8, 0.45, -1], // 2nd left
-      [2.8, 0.2, -1],   // 3rd right
-      [5.2, 0, -2]      // 4th side
+      [0, 1.38, -0.25],     // 1st center elevated
+      [-3.1, 0.88, -0.25],  // 2nd left
+      [3.1, 0.58, -0.25],   // 3rd right
+      [5.9, 0.0, -0.6]      // 4th side cheering
     ];
     order.forEach((r, idx) => {
       const [lat, h, fwd] = offsets[idx] ?? [0, 0, 0];
-      r.x = ref.p.x + ref.right.x * lat + ref.tan.x * fwd;
-      r.z = ref.p.z + ref.right.z * lat + ref.tan.z * fwd;
-      r.y = ref.p.y + h;
-      r.yaw = ref.yaw + Math.PI; // face the celebration camera
+      const worldOffset = new THREE.Vector3(lat, h, fwd).applyAxisAngle(new THREE.Vector3(0, 1, 0), ref.yaw + Math.PI);
+      r.x = r.prevX = r.visX = ref.p.x + worldOffset.x;
+      r.z = r.prevZ = r.visZ = ref.p.z + worldOffset.z;
+      r.y = r.prevY = r.visY = r.groundY = ref.p.y + worldOffset.y;
+      r.yaw = r.prevYaw = r.visYaw = ref.yaw + Math.PI;
       r.speed = 0;
       r.mesh.root.position.set(r.x, r.y, r.z);
       r.mesh.root.rotation.set(0, r.yaw, 0);
+      r.mesh.tilt.rotation.set(0, 0, 0);
+      r.mesh.tilt.scale.set(1, 1, 1);
+      r.mesh.tilt.position.set(0, 0, 0);
+      r.mesh.shadowBlob.position.set(r.x, r.y + 0.06, r.z);
+      r.mesh.shadowBlob.scale.setScalar(0.95);
       r.mesh.rig.anim = idx === 0 ? 'cheer' : idx < 3 ? 'wave' : 'clap';
       r.mesh.rig.mood = 'happy';
     });
     audio.raceMusic('tema', 0.5);
-    audio.chime();
-    this.burstConfetti(ref.p.x, ref.p.y + 4, ref.p.z, 60);
+    this.sound?.finishFanfare(1);
+    this.burstConfetti(ref.p.x, ref.p.y + 4.4, ref.p.z, 55);
   }
 
   private clearHazards() {
@@ -299,7 +416,11 @@ export class RaceWorld {
 
   private clearDynamic() {
     this.clearHazards();
-    for (const r of this.racers) this.root.remove(r.mesh.root);
+    if (this.podiumGrp) { this.root.remove(this.podiumGrp); this.podiumGrp = null; }
+    for (const r of this.racers) {
+      this.root.remove(r.mesh.root);
+      this.root.remove(r.mesh.shadowBlob);
+    }
     this.racers = [];
     for (const s of this.sparks) this.root.remove(s.mesh);
     this.sparks = [];
@@ -320,17 +441,39 @@ export class RaceWorld {
     }
   }
 
+  private surfaceParticleColor(): number {
+    switch (this.stage.id) {
+      case 'beach': return 0xf7e0a8;
+      case 'forest': return 0xf4f9ff;
+      case 'stadium': return 0x9ce2ff;
+      case 'toys': return 0xffe066;
+      case 'plaza': return 0xe8d8be;
+      default: return 0xd29c6e;
+    }
+  }
+
   /** Step simulation at 60Hz. */
   fixed(controls: [Controls, Controls]) {
     this.time += STEP;
 
     if (this.phase === 'lobby' || this.phase === 'podium') {
-      if (this.phase === 'podium' && Math.random() < 0.08 && this.racers[0]) {
+      if (this.phase === 'podium' && Math.random() < 0.1 && this.racers[0]) {
         const p = this.racers[0];
-        this.burstConfetti(p.x + rand(-4, 4), p.y + 4, p.z + rand(-4, 4), 6);
+        this.burstConfetti(p.x + rand(-5, 5), p.y + 4.5, p.z + rand(-3, 3), 5);
       }
       this.updateFx(STEP);
       return;
+    }
+
+    // Snapshot previous poses for jitter-free 60/120Hz interpolation
+    for (const r of this.racers) {
+      r.prevX = r.x;
+      r.prevY = r.y;
+      r.prevZ = r.z;
+      r.prevYaw = r.yaw;
+      r.prevPitch = r.curPitch;
+      r.prevBank = r.curBank;
+      r.prevWheelRoll = r.wheelRoll;
     }
 
     if (this.phase === 'countdown') {
@@ -342,19 +485,37 @@ export class RaceWorld {
         if (sec === 0) {
           this.phase = 'race';
           audio.raceMusic(this.stage.song, 0.44);
-          // Rocket start bonus if holding jump/gas right on GO!
+          // Rocket start bonus if revving right on GO!
           for (const r of this.racers) {
             if (r.humanSlot === 0 || r.humanSlot === 1) {
               const c = controls[r.humanSlot];
-              if (c.jump || c.ola) this.giveBoost(r, 0.9, 8);
+              if (c.jump || c.ola) {
+                this.giveBoost(r, 1.0, 9.5, true);
+                this.onCallout(r.humanSlot, 'rocketStart');
+              }
             }
           }
         }
       }
-      // Rev engines gently during countdown
+      // Subtle exhaust rev puffs & engine anticipation during countdown (no jittery rattle!)
       for (const r of this.racers) {
-        r.mesh.rig.anim = 'drive';
-        r.mesh.tilt.position.y = Math.sin(this.time * 28 + r.index) * 0.015;
+        const c = (r.humanSlot === 0 || r.humanSlot === 1) ? controls[r.humanSlot] : null;
+        const revving = c ? (c.jump || c.ola ? 1 : 0) : 0;
+        r.revAmount = damp(r.revAmount, revving, 10, STEP);
+        r.mesh.rig.anim = revving ? 'cheer' : 'drive';
+        r.mesh.tilt.rotation.x = damp(r.mesh.tilt.rotation.x, -r.revAmount * 0.04, 12, STEP);
+        if (Math.random() < (revving ? 0.38 : 0.08)) {
+          this.spawnPuff(
+            r.x - Math.sin(r.yaw) * 1.15 + rand(-0.22, 0.22),
+            r.y + 0.3,
+            r.z - Math.cos(r.yaw) * 1.15 + rand(-0.22, 0.22),
+            -Math.sin(r.yaw) * (revving ? 3.2 : 1.4),
+            rand(0.5, 1.4),
+            -Math.cos(r.yaw) * (revving ? 3.2 : 1.4),
+            revving ? 0xffc857 : 0xf2f4f8,
+            0.35, 0.9
+          );
+        }
       }
       this.updateFx(STEP);
       return;
@@ -372,7 +533,7 @@ export class RaceWorld {
   }
 
   private stepRacer(r: Racer, c: Controls | null) {
-    // Decrement timers
+    r.revAmount = 0;
     r.boostTime = Math.max(0, r.boostTime - STEP);
     r.starTime = Math.max(0, r.starTime - STEP);
     r.spinTime = Math.max(0, r.spinTime - STEP);
@@ -382,19 +543,26 @@ export class RaceWorld {
     r.voiceCd = Math.max(0, r.voiceCd - STEP);
     r.rampCd = Math.max(0, r.rampCd - STEP);
     r.padCd = Math.max(0, r.padCd - STEP);
+    r.rescueFx = Math.max(0, r.rescueFx - STEP);
 
-    // Roulette item reveal
+    // Spring suspension squash & stretch integration (replaces fake sinusoidal rattle!)
+    r.squashV += (1 - r.squashY) * 145 * STEP;
+    r.squashV *= Math.exp(-11 * STEP);
+    r.squashY = clamp(r.squashY + r.squashV * STEP, 0.72, 1.24);
+
+    // Roulette item reveal with arcade ticks + reveal DING!
     if (r.roulette > 0) {
       r.roulette = Math.max(0, r.roulette - STEP);
-      r.rouletteIcon = ITEM_ICON[ALL_ITEMS[Math.floor(this.time * 16 + r.index) % ALL_ITEMS.length]];
+      const stepIdx = Math.floor(this.time * 16 + r.index);
+      r.rouletteIcon = ITEM_ICON[ALL_ITEMS[stepIdx % ALL_ITEMS.length]];
+      if (r.humanSlot >= 0) this.sound?.rouletteTick(stepIdx);
       if (r.roulette === 0) {
         r.item = rollItem(r.place);
         r.rouletteIcon = ITEM_ICON[r.item];
-        if (r.humanSlot >= 0) audio.chime();
+        if (r.humanSlot >= 0) this.sound?.rouletteWin();
       }
     }
 
-    // Decide input: human or AI (finished humans switch to victory AI cruise!)
     let steerIn = 0;
     let gasIn = 0;
     let brakeIn = false;
@@ -406,8 +574,14 @@ export class RaceWorld {
     r.trackIdx = proj.idx;
     r.trackLat = proj.lat;
 
+    // Look ahead for upcoming sharp hairpin signifier arrow (↪ / ↩)
+    const curRef = this.track.sampleAt(proj.s + 6);
+    const farRef = this.track.sampleAt(proj.s + 32);
+    const turnAhead = angDiff(curRef.yaw, farRef.yaw);
+    r.sharpTurnDir = Math.abs(turnAhead) > 0.72 && r.speed > 10 ? (turnAhead > 0 ? -1 : 1) : 0;
+
     if (c && !r.finished) {
-      steerIn = -clamp(c.x, -1, 1); // Three.js +Y yaw: left stick (-x) turns yaw positive (left)
+      steerIn = -clamp(c.x, -1, 1);
       if (r.autoGas) {
         brakeIn = c.grab;
         gasIn = brakeIn ? 0 : 1;
@@ -428,7 +602,6 @@ export class RaceWorld {
       useItem = ai.useItem;
     }
 
-    // Use item or honk!
     if (useItem && r.spinTime <= 0 && !r.finished) {
       if (r.item && r.roulette <= 0) {
         this.activateItem(r, r.item);
@@ -440,12 +613,10 @@ export class RaceWorld {
       }
     }
 
-    // Vehicle stats tuning (kid-friendly pace, brisk and exciting!)
-    const baseTop = 21.5 + r.kart.stats.speed * 1.15;
-    const baseTurn = 2.05 + r.kart.stats.turn * 0.19;
+    const baseTop = 21.8 + r.kart.stats.speed * 1.15;
+    const baseTurn = 2.15 + r.kart.stats.turn * 0.2;
     const baseBoost = 1.0 + r.kart.stats.boost * 0.07;
 
-    // Gentle rubber-banding for AI so races stay close and fun for kids
     let aiPace = 1.0;
     if (r.humanSlot < 0) {
       const leadHuman = this.racers.filter(q => q.humanSlot >= 0).reduce((m, q) => Math.max(m, q.progress), -1e9);
@@ -457,86 +628,120 @@ export class RaceWorld {
       aiPace *= r.aiSkill;
     }
 
-    // Offroad drag (Star ignores offroad!)
-    const offroad = Math.abs(proj.lat) > this.stage.halfWidth + 0.35;
+    const uNow = proj.s / this.track.length;
+    const inShortcut =
+      (proj.lat < -this.stage.halfWidth && this.track.shortcutExtraAt(uNow, -1) > 0.2) ||
+      (proj.lat > this.stage.halfWidth && this.track.shortcutExtraAt(uNow, 1) > 0.2);
+
+    const offroad = !inShortcut && Math.abs(proj.lat) > this.stage.halfWidth + 0.3;
     const offMult = offroad && r.starTime <= 0 ? this.stage.offroadDrag : 1.0;
-    const starBonus = r.starTime > 0 ? 7.5 : 0;
+    const starBonus = r.starTime > 0 ? 7.8 : 0;
     const boostBonus = r.boostTime > 0 ? r.boostPower * baseBoost : 0;
     const maxSpeed = (baseTop * aiPace * offMult) + starBonus + boostBonus;
 
-    // Spinout handling
+    const prevSpeed = r.speed;
+
     if (r.spinTime > 0) {
       r.speed = damp(r.speed, 4.5, 4.5, STEP);
       r.driftDir = 0;
       r.driftCharge = 0;
+      r.prevDriftTier = 0;
     } else {
-      // Hop & Drift
+      // Hop & Drift with tier chimes!
       if (hopHit && r.grounded && r.speed > 7) {
-        r.vy = 4.6;
+        r.vy = 4.9;
         r.grounded = false;
+        r.squashV = 2.6;
         audio.jump();
-        if (Math.abs(steerIn) > 0.25) {
+        if (Math.abs(steerIn) > 0.22) {
           r.driftDir = steerIn > 0 ? 1 : -1;
           r.driftCharge = 0;
+          r.prevDriftTier = 0;
         }
       }
       if (r.driftDir !== 0) {
         if (!hopHeld || r.speed < 6.5) {
           if (r.driftCharge > 0.55) {
             const lvl = r.driftCharge > 1.15 ? 2 : 1;
-            this.giveBoost(r, lvl === 2 ? 1.15 : 0.7, lvl === 2 ? 10.5 : 7.5);
-            if (r.humanSlot >= 0) this.speak(r, 'yuju');
+            this.giveBoost(r, lvl === 2 ? 1.25 : 0.78, lvl === 2 ? 11.2 : 8.2, lvl === 2);
+            if (r.humanSlot === 0 || r.humanSlot === 1) {
+              this.speak(r, 'yuju');
+              if (lvl === 2) this.onCallout(r.humanSlot, 'turbo');
+            }
           }
           r.driftDir = 0;
           r.driftCharge = 0;
+          r.prevDriftTier = 0;
         } else {
-          r.driftCharge += STEP * (0.85 + Math.abs(steerIn) * 0.55);
-          if (r.grounded && Math.random() < 0.6) {
-            const col = r.driftCharge > 1.15 ? 0xff922b : r.driftCharge > 0.55 ? 0x3bc9db : 0xffffff;
-            this.spawnSpark(
-              r.x - Math.sin(r.yaw) * 0.9 + rand(-0.35, 0.35),
-              r.y + 0.16,
-              r.z - Math.cos(r.yaw) * 0.9 + rand(-0.35, 0.35),
-              rand(-1.8, 1.8), rand(1.4, 3.0), rand(-1.8, 1.8), col, 0.32
-            );
+          r.driftCharge += STEP * (0.9 + Math.abs(steerIn) * 0.55);
+          const tier: 0 | 1 | 2 = r.driftCharge > 1.15 ? 2 : r.driftCharge > 0.55 ? 1 : 0;
+          if (tier > r.prevDriftTier) {
+            r.prevDriftTier = tier;
+            if (r.humanSlot >= 0) this.sound?.driftTier(tier as 1 | 2);
+          }
+          if (r.grounded) {
+            const col = tier === 2 ? 0xff922b : tier === 1 ? 0x3bc9db : 0xffffff;
+            const backX = r.x - Math.sin(r.yaw) * 0.85;
+            const backZ = r.z - Math.cos(r.yaw) * 0.85;
+            const rx = Math.cos(r.yaw) * 0.48;
+            const rz = -Math.sin(r.yaw) * 0.48;
+            if (Math.random() < 0.78) {
+              this.spawnSpark(
+                backX + (Math.random() < 0.5 ? rx : -rx),
+                r.y + 0.14,
+                backZ + (Math.random() < 0.5 ? rz : -rz),
+                rand(-2.0, 2.0), rand(1.4, 3.2), rand(-2.0, 2.0), col, 0.28, 12, 1.0
+              );
+            }
+            if (Math.random() < 0.35) {
+              this.spawnPuff(backX + rx, r.y + 0.12, backZ + rz, rand(-0.4, 0.4), rand(0.3, 0.7), rand(-0.4, 0.4), 0x3b3f4a, 0.32, 0.65);
+              this.spawnPuff(backX - rx, r.y + 0.12, backZ - rz, rand(-0.4, 0.4), rand(0.3, 0.7), rand(-0.4, 0.4), 0x3b3f4a, 0.32, 0.65);
+            }
           }
         }
       }
 
-      // Gentle stay-on-track assist for human players with auto-gas ON
-      if (c && r.autoGas && !r.finished) {
-        const edge = this.stage.halfWidth * 0.82;
-        if (Math.abs(proj.lat) > edge) {
-          const toCenter = -Math.sign(proj.lat);
-          const headingErr = angDiff(r.yaw, proj.yaw);
-          const nudge = clamp(headingErr * 0.55 + toCenter * 0.65, -0.75, 0.75);
-          const blend = clamp((Math.abs(proj.lat) - edge) / (this.stage.wallMargin + 1.2), 0, 0.75);
-          steerIn = steerIn * (1 - blend * 0.45) + nudge * blend;
+      // Upgraded kid-friendly Smart Steering (keeps kids cleanly around curves while allowing item/shortcut aiming!)
+      if (c && this.smartSteer && !r.finished) {
+        const edge = this.stage.halfWidth * 0.42;
+        const hardEdge = this.stage.halfWidth * 0.82;
+        const aheadRef = this.track.sampleAt(proj.s + 14);
+        const headingErr = angDiff(r.yaw, aheadRef.yaw);
+        if (Math.abs(proj.lat) > edge || Math.abs(headingErr) > 0.55) {
+          const safeCenter = inShortcut ? proj.lat : 0;
+          const toCenter = clamp((safeCenter - proj.lat) / (this.stage.halfWidth * 0.9), -1, 1);
+          const guide = clamp(headingErr * 0.9 + toCenter * 0.85, -1, 1);
+          const edgeBlend = clamp((Math.abs(proj.lat) - edge) / (hardEdge - edge + 0.6), 0, 1);
+          const turnBlend = clamp((Math.abs(headingErr) - 0.5) / 0.8, 0, 0.75);
+          const blend = inShortcut ? turnBlend * 0.45 : Math.max(edgeBlend * 0.68, turnBlend * 0.55);
+          steerIn = steerIn * (1 - blend * 0.62) + guide * blend;
         }
       }
 
-      // Smooth steering
       const grip = this.stage.grip;
       const targetSteer = r.driftDir !== 0
-        ? r.driftDir * 0.85 + steerIn * 0.45
+        ? r.driftDir * 0.82 + steerIn * 0.48
         : steerIn;
-      r.steer = damp(r.steer, targetSteer, 8 * grip + 2, STEP);
+      r.steer = damp(r.steer, targetSteer, 8.5 * grip + 2.5, STEP);
 
-      // Acceleration / braking
       if (brakeIn) {
         if (r.speed > 0.5) r.speed = damp(r.speed, 0, 5.5, STEP);
         else r.speed = damp(r.speed, -6.5, 4.0, STEP);
       } else if (gasIn > 0) {
-        const accel = (r.boostTime > 0 || r.starTime > 0) ? 6.5 : 2.35;
+        const accel = (r.boostTime > 0 || r.starTime > 0) ? 7.2 : 2.65;
         r.speed = damp(r.speed, maxSpeed * gasIn, accel, STEP);
       } else {
-        r.speed = damp(r.speed, 0, 1.5, STEP);
+        r.speed = damp(r.speed, 0, 1.6, STEP);
       }
 
-      const speedTurn = clamp(Math.abs(r.speed) / 7.5, 0.28, 1.0);
+      const speedTurn = clamp(Math.abs(r.speed) / 7.2, 0.3, 1.0);
       const revSign = r.speed < -0.2 ? -1 : 1;
       r.yaw += r.steer * baseTurn * speedTurn * revSign * STEP;
     }
+
+    // Track squat/dive tilt from acceleration!
+    const accelVal = clamp((r.speed - prevSpeed) / STEP, -18, 22);
+    r.accelTilt = damp(r.accelTilt, -accelVal * 0.0042, 8, STEP);
 
     // Move horizontally
     const slipAngle = r.driftDir * 0.22;
@@ -544,45 +749,74 @@ export class RaceWorld {
     r.x += Math.sin(moveYaw) * r.speed * STEP;
     r.z += Math.cos(moveYaw) * r.speed * STEP;
 
-    // Re-project for height, soft track barriers, and lap progression
+    // Strict kid-safe barrier clamping (allow only marked legitimate shortcuts!)
     const after = this.track.project(r.x, r.z, r.trackIdx);
-    const maxLat = this.stage.halfWidth + this.stage.wallMargin;
-    if (Math.abs(after.lat) > maxLat) {
-      const clampedLat = Math.sign(after.lat) * maxLat;
+    const uAfter = after.s / this.track.length;
+    const baseWall = Math.min(0.45, this.stage.wallMargin);
+    const leftLimit = this.stage.halfWidth + baseWall + this.track.shortcutExtraAt(uAfter, -1);
+    const rightLimit = this.stage.halfWidth + baseWall + this.track.shortcutExtraAt(uAfter, 1);
+
+    if (after.lat < -leftLimit || after.lat > rightLimit) {
+      const clampedLat = after.lat < -leftLimit ? -leftLimit : rightLimit;
       r.x = after.center.x + after.right.x * clampedLat;
       r.z = after.center.z + after.right.z * clampedLat;
-      // Gently align heading along track so karts glide along barriers instead of sticking
-      const diff = angDiff(r.yaw, after.yaw);
-      r.yaw += diff * 0.14;
-      r.speed *= 0.96;
+      // Rubbery deflection: keep kids gliding fast along the barrier, never stuck!
+      let diff = angDiff(after.yaw, r.yaw);
+      diff = clamp(diff, -0.82, 0.82);
+      r.yaw = after.yaw + diff * 0.72;
+      if (r.speed > 5) r.speed = Math.max(r.speed * 0.88, Math.min(r.speed, 14));
       r.trackLat = clampedLat;
+      r.squashV = -1.6;
+      if (r.humanSlot >= 0 && r.speed > 4) {
+        this.sound?.wallBoing();
+        this.spawnSpark(
+          r.x + after.right.x * Math.sign(clampedLat) * 0.65,
+          r.y + 0.35,
+          r.z + after.right.z * Math.sign(clampedLat) * 0.65,
+          -after.right.x * Math.sign(clampedLat) * rand(2, 4),
+          rand(1.5, 3.2),
+          -after.right.z * Math.sign(clampedLat) * rand(2, 4),
+          0xffe066, 0.25, 11, 0.9
+        );
+      }
     } else {
       r.trackLat = after.lat;
     }
 
     // Vertical physics (ramps & hops)
     const groundY = after.y;
+    r.groundY = groundY;
     r.vy -= 26 * STEP;
     r.y += r.vy * STEP;
     if (r.y <= groundY) {
-      if (!r.grounded && r.vy < -6.5) {
-        // Juicy landing mini-pop after a big ramp jump!
-        this.giveBoost(r, 0.45, 5.5);
-        for (let k = 0; k < 6; k++) {
-          this.spawnSpark(r.x + rand(-0.6, 0.6), groundY + 0.15, r.z + rand(-0.6, 0.6), rand(-2, 2), rand(1, 2.5), rand(-2, 2), 0xfffaf0, 0.35);
+      if (!r.grounded) {
+        if (r.vy < -6.2) {
+          // Juicy landing mini-turbo + squash + dust ring!
+          r.squashV = -3.4;
+          this.giveBoost(r, 0.5, 6.2, false);
+          if (r.airTime > 0.65 && (r.humanSlot === 0 || r.humanSlot === 1)) {
+            this.onCallout(r.humanSlot, 'bigAir');
+            this.onBoostPunch(r.humanSlot, 0.65);
+          }
+          for (let k = 0; k < 6; k++) {
+            this.spawnPuff(r.x + rand(-0.6, 0.6), groundY + 0.16, r.z + rand(-0.6, 0.6), rand(-2.4, 2.4), rand(0.9, 2.2), rand(-2.4, 2.4), 0xfffaf0, 0.4, 1.0);
+          }
+        } else if (r.vy < -2.5) {
+          r.squashV = -1.6;
         }
       }
       r.y = groundY;
       r.vy = 0;
       r.grounded = true;
+      r.airTime = 0;
     } else {
       r.grounded = false;
+      r.airTime += STEP;
     }
 
-    // Track features: Boost pads, Jump ramps, Gift item boxes
     this.checkTrackFeatures(r, after.s, r.trackLat);
 
-    // Checkpoint & Lap tracking (4 quarter-track gates prevent cheating or false laps)
+    // Checkpoint & Lap tracking
     const u = after.s / this.track.length;
     if (r.checkpoint === 0 && u > 0.2 && u < 0.45) r.checkpoint = 1;
     else if (r.checkpoint === 1 && u > 0.45 && u < 0.72) r.checkpoint = 2;
@@ -595,15 +829,15 @@ export class RaceWorld {
           r.finishTime = this.raceTime;
           r.mesh.rig.anim = 'cheer';
           if (r.humanSlot >= 0) {
-            audio.chime();
+            this.sound?.finishFanfare(r.place);
             this.speak(r, 'bien');
-            this.burstConfetti(r.x, r.y + 2, r.z, 32);
+            this.burstConfetti(r.x, r.y + 2.2, r.z, 34);
           }
           this.checkRaceEnd();
         } else {
           r.lap++;
           if (r.humanSlot === 0 || r.humanSlot === 1) {
-            audio.chime();
+            this.sound?.lapFanfare(r.lap === LAPS);
             if (r.lap === LAPS) {
               this.onFinalLap(r.humanSlot);
               this.speak(r, 'yuju');
@@ -613,7 +847,7 @@ export class RaceWorld {
       }
     }
 
-    // Wrong way check
+    // Wrong way & stuck Lakitu auto-rescue!
     const headDiff = Math.abs(angDiff(r.yaw, after.yaw));
     if (headDiff > 2.05 && r.speed > 2 && !r.finished) {
       r.wrongTimer += STEP;
@@ -623,44 +857,43 @@ export class RaceWorld {
       r.wrongWay = false;
     }
 
-    // Monotonic race progress for real-time 1st/2nd/3rd/4th ranking
+    if (r.humanSlot >= 0 && !r.finished && !brakeIn && r.spinTime <= 0) {
+      if (Math.abs(r.speed) < 2.2) r.stuckTimer += STEP;
+      else r.stuckTimer = 0;
+      if (r.stuckTimer > 1.8 || r.wrongTimer > 2.6) {
+        this.rescueRacer(r, after);
+      }
+    } else {
+      r.stuckTimer = 0;
+    }
+
     r.trackS = after.s;
     r.trackIdx = after.idx;
     const lapFrac = r.checkpoint === 0 && u > 0.85 ? u - 1 : u;
     r.progress = (r.lap - 1 + lapFrac) * this.track.length;
 
-    // Offroad dust & boost exhaust sparks
-    if (offroad && r.grounded && r.speed > 7 && Math.random() < 0.25) {
-      this.spawnSpark(r.x + rand(-0.4, 0.4), r.y + 0.15, r.z + rand(-0.4, 0.4), rand(-1, 1), rand(0.8, 1.8), rand(-1, 1), this.stage.ground, 0.4);
+    // Rich dynamic driving particles!
+    const backX = r.x - Math.sin(r.yaw) * 1.05;
+    const backZ = r.z - Math.cos(r.yaw) * 1.05;
+    if (r.grounded && r.speed > 18 && Math.random() < (offroad ? 0.45 : 0.16)) {
+      const col = this.surfaceParticleColor();
+      this.spawnPuff(backX + rand(-0.45, 0.45), r.y + 0.14, backZ + rand(-0.45, 0.45), rand(-1.2, 1.2), rand(0.6, 1.5), rand(-1.2, 1.2), col, 0.36, 0.85);
     }
-    if ((r.boostTime > 0 || r.starTime > 0) && Math.random() < 0.5) {
+    if ((r.boostTime > 0 || r.starTime > 0) && Math.random() < 0.7) {
       const col = r.starTime > 0 ? [0xff595e, 0xffca3a, 0x8ac926, 0x1982c4, 0xec5ea6][Math.floor(Math.random() * 5)] : 0xffb703;
-      this.spawnSpark(r.x - Math.sin(r.yaw) * 1.1, r.y + 0.35, r.z - Math.cos(r.yaw) * 1.1, rand(-1.2, 1.2), rand(0.8, 2), rand(-1.2, 1.2), col, 0.3);
+      this.spawnSpark(
+        backX + rand(-0.25, 0.25), r.y + 0.32, backZ + rand(-0.25, 0.25),
+        -Math.sin(r.yaw) * rand(2, 5) + rand(-0.8, 0.8),
+        rand(0.5, 2.0),
+        -Math.cos(r.yaw) * rand(2, 5) + rand(-0.8, 0.8),
+        col, 0.32, 8, 1.25
+      );
     }
 
-    // Update 3D kart visuals
+    // Smooth damped pitch & bank targets (eliminates raw slope/bank snapping jitter!)
+    r.curPitch = damp(r.curPitch, -clamp(after.slope * 0.65, -0.4, 0.4), 10, STEP);
+    r.curBank = damp(r.curBank, -after.bank * 0.85, 10, STEP);
     r.wheelRoll += (r.speed * STEP) / Math.max(0.14, r.mesh.wr);
-    r.mesh.root.position.set(r.x, r.y, r.z);
-    const spinVisual = r.spinTime > 0 ? r.spinTime * 11 : 0;
-    const driftVisual = r.driftDir * 0.24;
-    r.mesh.root.rotation.set(-clamp(after.slope * 0.65, -0.45, 0.45), r.yaw + driftVisual + spinVisual, -after.bank * 0.85, 'YXZ');
-    r.mesh.tilt.rotation.z = damp(r.mesh.tilt.rotation.z, -r.steer * 0.14, 10, STEP);
-    r.mesh.tilt.position.y = r.grounded ? Math.sin(this.time * 24 + r.index) * Math.min(0.025, Math.abs(r.speed) * 0.001) : 0;
-
-    for (const w of r.mesh.wheels) w.rotation.x = r.wheelRoll;
-    for (const fw of r.mesh.frontWheels) fw.rotation.y = clamp(r.steer * 0.45, -0.45, 0.45);
-    if (r.mesh.propeller) r.mesh.propeller.rotation.z += (12 + Math.abs(r.speed) * 1.4) * STEP;
-
-    r.mesh.flame.visible = r.boostTime > 0 || r.starTime > 0;
-    if (r.mesh.flame.visible) {
-      const s = 0.8 + Math.sin(this.time * 40) * 0.25;
-      r.mesh.flame.scale.set(s, s * 1.25, s);
-    }
-    r.mesh.shield.visible = r.starTime > 0;
-    if (r.starTime > 0) {
-      r.mesh.shield.rotation.y += STEP * 4;
-      (r.mesh.shield.material as THREE.MeshBasicMaterial).color.setHSL((this.time * 2.4) % 1, 0.9, 0.6);
-    }
 
     // Driver pose & expressions!
     if (r.finished) {
@@ -680,6 +913,26 @@ export class RaceWorld {
     r.mesh.rig.update(STEP);
   }
 
+  private rescueRacer(r: Racer, ref: ReturnType<RaceTrack['project']>) {
+    r.stuckTimer = 0;
+    r.wrongTimer = 0;
+    r.wrongWay = false;
+    r.rescueFx = 1.0;
+    r.x = r.prevX = ref.center.x;
+    r.z = r.prevZ = ref.center.z;
+    r.y = r.prevY = ref.y + 0.9;
+    r.vy = 0;
+    r.yaw = r.prevYaw = ref.yaw;
+    r.speed = 11;
+    r.trackLat = 0;
+    r.squashV = 2.2;
+    this.spawnRing(r.x, ref.y + 0.25, r.z, 3.8, 0x35e6c8);
+    if (r.humanSlot === 0 || r.humanSlot === 1) {
+      this.sound?.rescue();
+      this.onCallout(r.humanSlot, 'rescued');
+    }
+  }
+
   private computeAI(r: Racer, proj: ReturnType<RaceTrack['project']>) {
     r.aiLaneTimer -= STEP;
     if (r.aiLaneTimer <= 0) {
@@ -687,13 +940,11 @@ export class RaceWorld {
       r.aiLane = rand(-this.stage.halfWidth * 0.52, this.stage.halfWidth * 0.52);
     }
 
-    // Steer toward nearby gift box if empty, or boost pad
     let targetLat = r.aiLane;
     if (!r.item && r.roulette <= 0) {
       const box = this.track.items.find(b => b.cooldown <= 0 && this.aheadDist(proj.s, b.s) > 2 && this.aheadDist(proj.s, b.s) < 22);
       if (box) targetLat = box.lat;
     }
-    // Dodge banana peels ahead
     for (const h of this.hazards) {
       if (h.kind === 'banana') {
         const d = this.aheadDist(proj.s, h.s);
@@ -734,24 +985,26 @@ export class RaceWorld {
   }
 
   private checkTrackFeatures(r: Racer, s: number, lat: number) {
-    // Boost pads
     if (r.padCd <= 0 && r.grounded) {
       for (const b of this.track.boosts) {
         if (Math.abs(this.wrapDiff(s, b.s)) < b.len * 0.5 && Math.abs(lat - b.lat) < b.w * 0.55) {
           r.padCd = 0.75;
-          this.giveBoost(r, 1.05, 9.5);
+          this.giveBoost(r, 1.15, 10.2, true);
+          this.spawnRing(r.x, r.y + 0.25, r.z, 3.4, 0x35e6c8);
+          if (r.humanSlot >= 0) this.sound?.boostPad();
           break;
         }
       }
     }
 
-    // Jump ramps
     if (r.rampCd <= 0 && r.grounded && r.speed > 8) {
       for (const rm of this.track.ramps) {
         if (Math.abs(this.wrapDiff(s, rm.s)) < rm.len * 0.45 && Math.abs(lat - rm.lat) < rm.w * 0.55) {
           r.rampCd = 1.1;
           r.vy = rm.power;
           r.grounded = false;
+          r.squashV = 3.2;
+          this.spawnRing(r.x, r.y + 0.25, r.z, 3.8, 0xffd23f);
           audio.boing();
           this.speak(r, 'yuju');
           break;
@@ -759,44 +1012,53 @@ export class RaceWorld {
       }
     }
 
-    // Gift item boxes
     if (!r.item && r.roulette <= 0 && !r.finished) {
       for (const box of this.track.items) {
         if (box.cooldown > 0) continue;
-        if (Math.hypot(r.x - box.pos.x, r.z - box.pos.z) < 1.65) {
+        if (Math.hypot(r.x - box.pos.x, r.z - box.pos.z) < 1.68) {
           box.cooldown = 4.5;
           r.roulette = 1.15;
           if (r.humanSlot >= 0) audio.grab();
-          this.burstConfetti(box.pos.x, box.pos.y, box.pos.z, 10);
+          // Push sparkles outward/forward away from chase camera so screen never flashes/blinds!
+          this.burstPickupSparkles(box.pos.x, box.pos.y, box.pos.z, Math.sin(r.yaw), Math.cos(r.yaw));
           break;
         }
       }
     }
   }
 
-  private giveBoost(r: Racer, dur: number, power: number) {
+  private giveBoost(r: Racer, dur: number, power: number, big = false) {
     r.boostTime = Math.max(r.boostTime, dur);
     r.boostPower = Math.max(r.boostPower, power);
-    if (r.humanSlot >= 0) audio.whoosh();
+    r.squashV = Math.max(r.squashV, big ? 2.4 : 1.4);
+    if (r.humanSlot === 0 || r.humanSlot === 1) {
+      this.sound?.turboBoost(big);
+      if (big) this.onBoostPunch(r.humanSlot, 0.8);
+    }
   }
 
   private hitRacer(r: Racer, heavy = false) {
     if (r.starTime > 0 || r.spinTime > 0 || r.finished) return;
     r.spinTime = heavy ? 1.25 : 0.95;
-    r.speed *= 0.42;
-    r.vy = Math.max(r.vy, 3.6);
+    r.speed *= 0.45;
+    r.vy = Math.max(r.vy, 3.8);
     r.grounded = false;
+    r.squashV = -2.8;
     this.speak(r, 'ay');
   }
 
   private activateItem(r: Racer, item: ItemId) {
     if (item === 'boost') {
-      this.giveBoost(r, 1.45, 11.5);
+      this.giveBoost(r, 1.5, 11.8, true);
       this.speak(r, 'yuju');
+      if (r.humanSlot === 0 || r.humanSlot === 1) this.onCallout(r.humanSlot, 'turbo');
     } else if (item === 'star') {
-      r.starTime = 5.5;
+      r.starTime = 5.6;
+      r.squashV = 2.8;
+      this.spawnRing(r.x, r.y + 0.35, r.z, 5.0, 0xffe44d);
       audio.chime();
       this.speak(r, 'yuju');
+      if (r.humanSlot === 0 || r.humanSlot === 1) this.onBoostPunch(r.humanSlot, 0.9);
     } else if (item === 'banana') {
       const s = ((r.trackS - 2.6) % this.track.length + this.track.length) % this.track.length;
       const ref = this.track.sampleAt(s);
@@ -827,14 +1089,15 @@ export class RaceWorld {
         if (o.place < r.place || r.place === 1) {
           o.creamTime = 2.8;
           if (o.humanSlot < 0) o.speed *= 0.72;
-          this.spawnSpark(o.x, o.y + 1.4, o.z, rand(-1, 1), 2.5, rand(-1, 1), 0xfff8eb, 0.5);
+          this.spawnPuff(o.x, o.y + 1.4, o.z, rand(-1, 1), 2.5, rand(-1, 1), 0xfff8eb, 0.5, 1.3);
         }
       }
     } else if (item === 'hola') {
       audio.boom();
       this.speak(r, 'mega');
       this.spawnRing(r.x, r.y + 0.4, r.z, 13.5, 0xeebf45);
-      this.giveBoost(r, 0.9, 8.5);
+      this.giveBoost(r, 1.0, 9.2, true);
+      if (r.humanSlot === 0 || r.humanSlot === 1) this.onBoostPunch(r.humanSlot, 1.0);
       for (const o of this.racers) {
         if (o === r || o.finished) continue;
         const d = Math.hypot(o.x - r.x, o.z - r.z);
@@ -857,7 +1120,9 @@ export class RaceWorld {
           b.x += nx * push; b.z += nz * push;
           if (a.starTime > 0 && b.starTime <= 0) this.hitRacer(b, true);
           else if (b.starTime > 0 && a.starTime <= 0) this.hitRacer(a, true);
-          else if (a.humanSlot >= 0 || b.humanSlot >= 0) audio.impact('soft', 3.5);
+          else if (a.humanSlot >= 0 || b.humanSlot >= 0) {
+            this.sound?.wallBoing();
+          }
         }
       }
     }
@@ -874,7 +1139,6 @@ export class RaceWorld {
       }
       if (h.kind === 'shell') {
         h.s = (h.s + h.speed * STEP) % this.track.length;
-        // Mild homing toward closest target ahead
         let targetLat = h.lat;
         let bestAhead = 28;
         for (const r of this.racers) {
@@ -893,7 +1157,6 @@ export class RaceWorld {
         h.mesh.rotation.y += STEP * 1.4;
       }
 
-      // Hit check against racers
       let popped = false;
       for (const r of this.racers) {
         if (h.kind === 'shell' && r.index === h.owner && h.life > 6.1) continue;
@@ -903,7 +1166,7 @@ export class RaceWorld {
           else audio.splash(0.8);
           this.hitRacer(r, h.kind === 'shell');
           for (let k = 0; k < 10; k++) {
-            this.spawnSpark(h.x, h.y + 0.3, h.z, rand(-3, 3), rand(2, 5), rand(-3, 3), h.kind === 'banana' ? 0xf4c645 : 0x56cfe1, 0.45);
+            this.spawnSpark(h.x, h.y + 0.3, h.z, rand(-3.4, 3.4), rand(2, 5.2), rand(-3.4, 3.4), h.kind === 'banana' ? 0xf4c645 : 0x56cfe1, 0.42, 12, 1.0);
           }
           popped = true;
           break;
@@ -923,13 +1186,18 @@ export class RaceWorld {
       if (b.finished) return 1;
       return b.progress - a.progress;
     });
-    sorted.forEach((r, idx) => { r.place = idx + 1; });
+    sorted.forEach((r, idx) => {
+      r.prevPlace = r.place;
+      r.place = idx + 1;
+      if (this.raceTime > 1.2 && r.place < r.prevPlace && (r.humanSlot === 0 || r.humanSlot === 1)) {
+        this.onOvertake(r.humanSlot);
+      }
+    });
   }
 
   private checkRaceEnd() {
     const humans = this.racers.filter(r => r.humanSlot >= 0);
     if (humans.length && humans.every(h => h.finished) && this.phase === 'race') {
-      // Assign final finish order to any AI still on track
       const still = this.racers.filter(r => !r.finished).sort((a, b) => b.progress - a.progress);
       still.forEach((r, idx) => {
         r.finished = true;
@@ -947,13 +1215,24 @@ export class RaceWorld {
     }
   }
 
-  private spawnSpark(x: number, y: number, z: number, vx: number, vy: number, vz: number, color: number, life: number, grav = 12) {
-    if (this.sparks.length > 140) return;
+  private spawnSpark(x: number, y: number, z: number, vx: number, vy: number, vz: number, color: number, life: number, grav = 12, baseScale = 1.0) {
+    if (this.sparks.length > 160) return;
     const mat = new THREE.MeshBasicMaterial({ color });
     const mesh = new THREE.Mesh(SPARK_GEO, mat);
     mesh.position.set(x, y, z);
+    mesh.scale.setScalar(baseScale);
     this.root.add(mesh);
-    this.sparks.push({ mesh, vx, vy, vz, life, maxLife: life, grav });
+    this.sparks.push({ mesh, vx, vy, vz, life, maxLife: life, grav, baseScale, isPuff: false });
+  }
+
+  private spawnPuff(x: number, y: number, z: number, vx: number, vy: number, vz: number, color: number, life: number, baseScale = 1.0) {
+    if (this.sparks.length > 160) return;
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62 });
+    const mesh = new THREE.Mesh(PUFF_GEO, mat);
+    mesh.position.set(x, y, z);
+    mesh.scale.setScalar(baseScale * 0.6);
+    this.root.add(mesh);
+    this.sparks.push({ mesh, vx, vy, vz, life, maxLife: life, grav: -0.8, baseScale, isPuff: true });
   }
 
   private spawnRing(x: number, y: number, z: number, maxRadius: number, color: number) {
@@ -961,7 +1240,24 @@ export class RaceWorld {
     const mesh = new THREE.Mesh(RING_GEO, mat);
     mesh.position.set(x, y, z);
     this.root.add(mesh);
-    this.rings.push({ mesh, age: 0, maxAge: 0.65, maxRadius });
+    this.rings.push({ mesh, age: 0, maxAge: 0.6, maxRadius });
+  }
+
+  /** Outward-forward gift box sparkle burst that never blinds the chase camera lens! */
+  private burstPickupSparkles(x: number, y: number, z: number, fwdX: number, fwdZ: number) {
+    const cols = [0xec5ea6, 0x35e6c8, 0xffe066, 0x6ea8fe, 0xffffff];
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const ox = Math.cos(ang) * 3.8 + fwdX * 2.2;
+      const oz = Math.sin(ang) * 3.8 + fwdZ * 2.2;
+      this.spawnSpark(
+        x + fwdX * 0.8 + Math.cos(ang) * 0.35,
+        y + 0.1,
+        z + fwdZ * 0.8 + Math.sin(ang) * 0.35,
+        ox, rand(2.2, 4.2), oz,
+        cols[i % cols.length], 0.42, 10, 0.85
+      );
+    }
   }
 
   burstConfetti(x: number, y: number, z: number, n: number) {
@@ -970,7 +1266,7 @@ export class RaceWorld {
       this.spawnSpark(
         x + rand(-1, 1), y + rand(-0.3, 0.6), z + rand(-1, 1),
         rand(-4, 4), rand(3.5, 8.5), rand(-4, 4),
-        cols[i % cols.length], rand(0.9, 1.6), 9
+        cols[i % cols.length], rand(0.9, 1.6), 9, 1.35
       );
     }
   }
@@ -989,9 +1285,15 @@ export class RaceWorld {
       s.mesh.position.x += s.vx * dt;
       s.mesh.position.y += s.vy * dt;
       s.mesh.position.z += s.vz * dt;
-      s.mesh.rotation.x += dt * 7;
-      s.mesh.rotation.y += dt * 5;
-      s.mesh.scale.setScalar(clamp(s.life / s.maxLife, 0.05, 1));
+      const u = clamp(s.life / s.maxLife, 0.05, 1);
+      if (s.isPuff) {
+        s.mesh.scale.setScalar(s.baseScale * (1.4 - u * 0.8));
+        (s.mesh.material as THREE.MeshBasicMaterial).opacity = u * 0.56;
+      } else {
+        s.mesh.rotation.x += dt * 7;
+        s.mesh.rotation.y += dt * 5;
+        s.mesh.scale.setScalar(s.baseScale * u);
+      }
     }
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i];
@@ -1005,6 +1307,67 @@ export class RaceWorld {
       }
       r.mesh.scale.setScalar(0.5 + u * r.maxRadius);
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - u) * 0.85;
+    }
+  }
+
+  /** Interpolate physics poses between previous and current 60Hz ticks for silky 60/120Hz rendering! */
+  interpolate(alpha: number) {
+    const a = clamp(alpha, 0, 1);
+    for (const r of this.racers) {
+      if (this.phase === 'lobby' || this.phase === 'podium') {
+        r.visX = r.x;
+        r.visY = r.y;
+        r.visZ = r.z;
+        r.visYaw = r.yaw;
+        continue;
+      }
+
+      r.visX = r.prevX + (r.x - r.prevX) * a;
+      r.visY = r.prevY + (r.y - r.prevY) * a;
+      r.visZ = r.prevZ + (r.z - r.prevZ) * a;
+      r.visYaw = r.prevYaw + angDiff(r.prevYaw, r.yaw) * a;
+      const visPitch = r.prevPitch + (r.curPitch - r.prevPitch) * a;
+      const visBank = r.prevBank + (r.curBank - r.prevBank) * a;
+      const visRoll = r.prevWheelRoll + (r.wheelRoll - r.prevWheelRoll) * a;
+
+      r.mesh.root.position.set(r.visX, r.visY, r.visZ);
+      const spinVisual = r.spinTime > 0 ? r.spinTime * 11 : 0;
+      const driftVisual = r.driftDir * 0.24;
+      r.mesh.root.rotation.set(visPitch, r.visYaw + driftVisual + spinVisual, visBank, 'YXZ');
+
+      // Dynamic squash/stretch + steering roll + acceleration squat!
+      const sy = r.squashY;
+      const sxz = 1 / Math.sqrt(Math.max(0.7, sy));
+      r.mesh.tilt.scale.set(sxz, sy, sxz);
+      r.mesh.tilt.rotation.z = -r.steer * 0.14;
+      r.mesh.tilt.rotation.x = r.accelTilt;
+      r.mesh.tilt.position.y = 0;
+
+      // Expressive driver lean into corners!
+      r.mesh.rig.root.rotation.z = -r.steer * 0.16;
+
+      // Ground contact shadow oval glued cleanly to road surface below kart!
+      const height = Math.max(0, r.visY - r.groundY);
+      const shScale = clamp(1 - height * 0.08, 0.45, 1.0);
+      r.mesh.shadowBlob.position.set(r.visX, r.groundY + 0.075, r.visZ);
+      r.mesh.shadowBlob.rotation.set(visPitch, r.visYaw, visBank, 'YXZ');
+      r.mesh.shadowBlob.scale.setScalar(shScale);
+      (r.mesh.shadowBlob.material as THREE.MeshBasicMaterial).opacity = clamp(0.92 - height * 0.1, 0.2, 0.92);
+
+      for (const w of r.mesh.wheels) w.rotation.x = visRoll;
+      for (const fw of r.mesh.frontWheels) fw.rotation.y = clamp(r.steer * 0.45, -0.45, 0.45);
+      if (r.mesh.propeller) r.mesh.propeller.rotation.z = this.time * (14 + Math.abs(r.speed) * 1.4);
+
+      r.mesh.flame.visible = r.boostTime > 0 || r.starTime > 0;
+      if (r.mesh.flame.visible) {
+        const s = 0.85 + Math.sin(this.time * 42) * 0.22;
+        r.mesh.flame.scale.set(s, s * 1.35, s);
+      }
+      r.mesh.shield.visible = r.starTime > 0;
+      if (r.starTime > 0) {
+        r.mesh.shield.rotation.y = this.time * 4.5;
+        (r.mesh.shield.material as THREE.MeshBasicMaterial).color.setHSL((this.time * 2.4) % 1, 0.9, 0.6);
+      }
     }
   }
 

@@ -41,6 +41,10 @@ class AudioEngine {
     const order: Song[] = ['rumba', 'salsa', 'charanga', 'surf', 'disco']; let at = 0; this.base = new Deck(c, this.out, () => order[++at % order.length]); this.base.play(order[0]); this.set = new Deck(c, this.out, () => this.tuned, true); this.hot = new Deck(c, this.out, () => (this.mood >= 2 ? 'tema' : null));
   }
   get awake() { return this.ctx?.state === 'running'; }
+  /** Read-only audio graph bus for isolated game modules to route synth voices through shared master gain/mute. */
+  get bus(): { ctx: AudioContext; out: GainNode } | null {
+    return this.ctx ? { ctx: this.ctx, out: this.out } : null;
+  }
   toggleMute() { this.muted = !this.muted; if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05); }
 
   private seaGain?: GainNode;

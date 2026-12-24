@@ -51,7 +51,7 @@ export const STADIUM_STAGE: StageDef = {
   },
   song: 'disco',
   halfWidth: 7.0,
-  wallMargin: 2.2,
+  wallMargin: 0.4,
   grip: 0.78,
   offroadDrag: 0.88,
   roadStyle: 'ice',
@@ -87,6 +87,7 @@ export const STADIUM_STAGE: StageDef = {
     [0.85, 1.4, 9.8],
   ],
   itemRows: [0.14, 0.48, 0.78, 0.94],
+  shortcuts: [{ uStart: 0.14, uEnd: 0.22, side: -1, extraWidth: 4.2, color: 0x45e8f5 }],
 
   terrain(x, z, cx, cz) {
     const dx = x - cx;
@@ -195,7 +196,7 @@ export const STADIUM_STAGE: StageDef = {
       if (Math.abs(bx - (cx - 10)) < 18 && bz < cz - 52) continue;
       if (Math.abs(bx - (cx + 12)) < 11 && bz > cz + 52) continue;
       const yaw = Math.atan2(cx - bx, cz - bz);
-      ctx.placeOnTerrain('trybuna', bx, bz, yaw, 1.55, 4.0, -0.15);
+      ctx.placeGrounded('trybuna', bx, bz, { ry: yaw, scale: 1.55, minExtra: 4.0, plinthColor: 0x344e80, centerXZ: true });
     }
 
     // Secondary upper tier bleachers along the sweeping east & south bowls for grand stadium scale
@@ -204,16 +205,16 @@ export const STADIUM_STAGE: StageDef = {
       const bx = cx + Math.cos(ang) * 95;
       const bz = cz + Math.sin(ang) * 73;
       const yaw = Math.atan2(cx - bx, cz - bz);
-      ctx.placeOnTerrain('trybuna', bx, bz, yaw, 1.75, 5.0, -0.15);
+      ctx.placeGrounded('trybuna', bx, bz, { ry: yaw, scale: 1.75, minExtra: 5.0, plinthColor: 0x344e80, centerXZ: true });
     }
 
-    // 5. Towering Jupiter Floodlight Towers with Volumetric Additive Light Cones!
-    const beamGeo = new THREE.ConeGeometry(13.5, 44, 18, 1, true);
-    beamGeo.translate(0, -22, 0);
+    // 5. Towering Jupiter Floodlight Towers with Subtle Stadium Light Shafts!
+    const beamGeo = new THREE.ConeGeometry(6.2, 30, 16, 1, true);
+    beamGeo.translate(0, -15, 0);
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xe6f2ff,
       transparent: true,
-      opacity: 0.085,
+      opacity: 0.036,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -234,12 +235,19 @@ export const STADIUM_STAGE: StageDef = {
     floodSpots.forEach(([fx, fz], idx) => {
       const yaw = Math.atan2(cx - fx, cz - fz);
       const y = ctx.terrainY(fx, fz);
-      ctx.put('jupiter', fx, y - 0.1, fz, yaw, 1.6);
+      const tower = ctx.placeGrounded('jupiter', fx, fz, {
+        ry: yaw,
+        scale: 1.6,
+        minExtra: 2.0,
+        plinthColor: 0x344e80,
+        centerXZ: true,
+      });
+      const lampBaseY = tower ? tower.position.y : y;
 
-      // Additive translucent floodlight cone aimed diagonally onto the ice track!
+      // Subtle translucent floodlight shaft anchored at lamp head (height 9.4 * 1.6) aimed downward at center ice rink!
       const beam = new THREE.Mesh(beamGeo, beamMat);
-      beam.position.set(fx, y + 14.4, fz);
-      beam.lookAt(cx * 0.5 + fx * 0.5, 0.5, cz * 0.5 + fz * 0.5);
+      beam.position.set(fx, lampBaseY + 14.95, fz);
+      beam.lookAt(fx * 0.42 + 8 * 0.58, 0.2, fz * 0.42 + (-2) * 0.58);
       beam.rotateX(-PI / 2);
       ctx.add(beam);
       lightBeams.push({ mesh: beam, baseRotZ: beam.rotation.z, phase: idx * 0.85 });
@@ -249,52 +257,59 @@ export const STADIUM_STAGE: StageDef = {
     // Primary colossal scoreboard facing the start/finish straight & center ice!
     const sb1x = cx + 10;
     const sb1z = cz + 61;
-    ctx.put('tablica_wynikow', sb1x, ctx.terrainY(sb1x, sb1z) - 0.2, sb1z, PI, 2.5);
+    ctx.placeGrounded('tablica_wynikow', sb1x, sb1z, { ry: PI, scale: 2.5, minExtra: 2.0, plinthColor: 0x344e80, centerXZ: true });
 
     // Opposite stadium scoreboard overlooking the East bowl & viaduct
     const sb2x = cx + 48;
     const sb2z = cz - 64;
-    ctx.put('tablica_wynikow', sb2x, ctx.terrainY(sb2x, sb2z) - 0.2, sb2z, Math.atan2(cx - sb2x, cz - sb2z), 2.3);
+    ctx.placeGrounded('tablica_wynikow', sb2x, sb2z, { ry: Math.atan2(cx - sb2x, cz - sb2z), scale: 2.3, minExtra: 2.0, plinthColor: 0x344e80, centerXZ: true });
 
     // Towering Hala Sports Arena building crowning the far North stadium ridge!
     const halaX = cx - 12;
     const halaZ = cz - 72;
-    ctx.put('hala', halaX, ctx.terrainY(halaX, halaZ) - 0.2, halaZ, 0.08, 1.75);
+    ctx.placeGrounded('hala', halaX, halaZ, { ry: 0.08, scale: 1.75, minExtra: 2.0, plinthColor: 0x344e80, centerXZ: true });
 
     // Arena Village Fan Zone on outer ridges: shop, bus stop, igloos, bounce castle, snowmen!
-    ctx.placeOnTerrain('sklep', cx - 64, cz + 64, 0.65, 1.35, 5.0);
-    ctx.placeOnTerrain('przystanek', cx - 42, cz + 62, 0.25, 1.35, 4.0);
-    ctx.placeOnTerrain('hinchable', cx + 56, cz + 56, -0.75, 1.45, 5.0);
-    ctx.placeOnTerrain('stage', cx - 14, cz + 60, PI, 1.45, 4.5);
-    ctx.placeOnTerrain('arcoglobos', cx - 22, cz + 56, 0.1, 1.4, 3.0);
+    ctx.placeGrounded('sklep', cx - 64, cz + 64, { ry: 0.65, scale: 1.35, minExtra: 5.0, plinthColor: 0x344e80, centerXZ: true });
+    ctx.placeGrounded('przystanek', cx - 42, cz + 62, { ry: 0.25, scale: 1.35, minExtra: 4.0, plinthColor: 0x344e80, centerXZ: true });
+    ctx.placeGrounded('hinchable', cx + 56, cz + 56, { ry: -0.75, scale: 1.45, minExtra: 5.0, plinthColor: 0x344e80, centerXZ: true });
+    ctx.placeGrounded('stage', cx - 14, cz + 60, { ry: PI, scale: 1.45, minExtra: 4.5, plinthColor: 0x344e80, centerXZ: true });
+    ctx.placeGrounded('arcoglobos', cx - 22, cz + 56, { ry: 0.1, scale: 1.4, minExtra: 3.0, sink: 0.25 });
 
     // 7. Crisp Apex Markers (Cones, Tyres, Barriers), Lamp Posts & Alpine Snow Forest Rim
+    // Keep cones out of the center-ice infield shortcut bay [0.14, 0.22] on side -1!
     const apexCones: [number, number][] = [
-      [0.16, -7.8], [0.18, -7.8], [0.20, -7.8],
-      [0.29, -7.8], [0.31, -7.8],
+      [0.25, -7.8], [0.27, -7.8], [0.29, -7.8], [0.31, -7.8],
       [0.72, 7.8], [0.74, 7.8], [0.76, 7.8],
       [0.82, -7.8], [0.84, -7.8], [0.86, -7.8],
     ];
     for (const [u, lat] of apexCones) {
-      ctx.placeAlong('cone', u, lat, { scale: 1.5, yOff: 0.39, onTerrain: false, minExtra: 0.2 });
+      ctx.placeAlong('cone', u, lat, { scale: 1.5, yOff: 0.26 * 1.5 - 0.02, onTerrain: false, minExtra: 0.2 });
     }
     const tyreStacks: [number, number][] = [
       [0.21, 8.6], [0.23, 8.6], [0.25, 8.6],
-      [0.69, 8.6], [0.71, 8.6],
+      [0.75, 8.6], [0.77, 8.6],
       [0.84, 8.6], [0.86, 8.6],
     ];
     for (const [u, lat] of tyreStacks) {
-      ctx.placeAlong('tyre', u, lat, { scale: 1.55, yOff: 0.16, onTerrain: true, minExtra: 1.2 });
-      ctx.placeAlong('tyre', u, lat, { scale: 1.45, yOff: 0.46, onTerrain: true, minExtra: 1.2 });
+      const pt = ctx.atU(u, lat, 0);
+      const base = ctx.placeGrounded('tyre', pt.x, pt.z, { ry: pt.yaw, scale: 1.55, minExtra: 1.2, sink: 0.04 });
+      if (base) {
+        ctx.put('tyre', pt.x, base.position.y + 0.21 * 1.55 + 0.10 * 1.45, pt.z, pt.yaw, 1.45);
+      }
     }
     for (const [u, lat] of [[0.04, 9.2], [0.07, 9.2], [0.95, 9.2], [0.98, 9.2]] as [number, number][]) {
-      ctx.placeAlong('valla', u, lat, { scale: 1.35, yOff: 0.66, ryOff: PI / 2, onTerrain: true, minExtra: 1.5 });
+      const pt = ctx.atU(u, lat, 0);
+      ctx.placeGrounded('valla', pt.x, pt.z, { ry: pt.yaw + PI / 2, scale: 1.35, minExtra: 1.5, sink: 0.06 });
     }
 
     // Trackside stadium lamps illuminating the south straight & infield chicane
+    // Keep inner lamps clear of the center-ice shortcut bay [0.14, 0.22] on side -1!
     for (const u of [0.02, 0.10, 0.18, 0.28, 0.70, 0.80, 0.90]) {
       ctx.placeAlong('latarnia', u, 9.6, { scale: 1.25, ryOff: -PI / 2, minExtra: 1.8 });
-      ctx.placeAlong('lamp', u, -9.6, { scale: 1.35, minExtra: 1.8 });
+      if (u < 0.13 || u > 0.23) {
+        ctx.placeAlong('lamp', u, -9.6, { scale: 1.35, minExtra: 1.8 });
+      }
     }
 
     // Snowdrifts, snow forts, igloos, snowmen & snow-laden evergreens ringing the upper bowl
@@ -305,7 +320,7 @@ export const STADIUM_STAGE: StageDef = {
       const px = cx + Math.cos(ang) * rBoost;
       const pz = cz + Math.sin(ang) * (rBoost * 0.77);
       const scale = 1.25 + (i % 4) * 0.35;
-      ctx.placeOnTerrain(pineIds[i % 3], px, pz, ang * 2.3, scale, 4.5);
+      ctx.placeGrounded(pineIds[i % 3], px, pz, { ry: ang * 2.3, scale, minExtra: 4.5, sink: 0.25 });
     }
     const snowDecor: [string, number, number, number, number][] = [
       ['igloo', cx - 34, cz - 24, 0.6, 1.35],
@@ -321,7 +336,7 @@ export const STADIUM_STAGE: StageDef = {
       ['kopiec', cx - 26, cz - 14, 1.4, 1.6],
     ];
     for (const [id, x, z, ry, sc] of snowDecor) {
-      ctx.placeOnTerrain(id, x, z, ry, sc, 3.2);
+      ctx.placeGrounded(id, x, z, { ry, scale: sc, minExtra: 3.2, sink: 0.25 });
     }
 
     // 8. Animated Night Fireworks High Above the Arena! (pink, gold, cyan, coral)
@@ -378,7 +393,7 @@ export const STADIUM_STAGE: StageDef = {
         pulseOrbs[i].scale.setScalar(s);
       }
       for (const b of lightBeams) {
-        b.mesh.rotation.z = b.baseRotZ + Math.sin(t * 0.75 + b.phase) * 0.12;
+        b.mesh.rotation.z = b.baseRotZ + Math.sin(t * 0.75 + b.phase) * 0.07;
       }
     });
   },
@@ -447,13 +462,13 @@ function buildCenterIceInfield(ctx: StageCtx) {
   rim.position.set(rx, yBase + 0.86, rz);
   ctx.add(rim);
 
-  // Giant glowing choinka centerpiece!
+  // Giant glowing choinka centerpiece! (bbox height 2.46 * 4.4 + 0.92 = 11.74 -> star seated cleanly at 11.52)
   ctx.put('choinka', rx, yBase + 0.92, rz, 0, 4.4);
-  const starTop = ctx.put('star_big', rx, yBase + 12.1, rz, 0, 1.35);
+  const starTop = ctx.put('star_big', rx, yBase + 11.52, rz, 0, 1.35);
 
   // Flanking festive xmastrees & glowing stars around the podium
-  ctx.placeOnTerrain('xmastree', rx - 11, rz - 11, 0.4, 1.15, 3.0);
-  ctx.placeOnTerrain('xmastree', rx + 12, rz + 10, -0.6, 1.15, 3.0);
+  ctx.placeGrounded('xmastree', rx - 11, rz - 11, { ry: 0.4, scale: 1.15, minExtra: 3.0, sink: 0.2 });
+  ctx.placeGrounded('xmastree', rx + 12, rz + 10, { ry: -0.6, scale: 1.15, minExtra: 3.0, sink: 0.2 });
 
   // Spin the golden star atop the centerpiece tree!
   ctx.addAnim((t) => {

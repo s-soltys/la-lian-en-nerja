@@ -12,33 +12,42 @@ function smoothstep(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Place any baked model (including world-offset town buildings or center-origin props) flush on terrain. */
-function placeCentered(
-  ctx: StageCtx,
-  id: string,
-  x: number,
-  z: number,
-  ry = 0,
-  scale = 1,
-  minExtra = 3.2,
-  yOff = 0
-): THREE.Object3D | null {
-  if (ctx.minClearance(x, z) < ctx.def.halfWidth + minExtra) return null;
-  const mesh = ctx.put(id, 0, 0, 0, 0, 1);
-  const g = (mesh as THREE.Mesh).geometry;
-  if (g) {
-    if (!g.boundingBox) g.computeBoundingBox();
-    const bb = g.boundingBox!;
-    const cx = (bb.min.x + bb.max.x) * 0.5;
-    const cz = (bb.min.z + bb.max.z) * 0.5;
-    mesh.position.set(-cx, -bb.min.y, -cz);
+/** Build a smooth, scalloped, end-tapered surf foam ribbon along a curved path of XZ points. */
+function makeSurfRibbon(
+  pts: [number, number][],
+  normals: [number, number][],
+  halfWidth: number,
+  scallopAmp = 0.55,
+  scallopFreq = 1.35
+): THREE.BufferGeometry {
+  const n = pts.length;
+  const pos = new Float32Array(n * 2 * 3);
+  const idx: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const f = i / Math.max(1, n - 1);
+    // Smooth taper to zero width at both ends so there are no sharp rectangle caps
+    const endTaper = smoothstep(0, 0.14, f) * smoothstep(1, 0.86, f);
+    const scallop = 1 + Math.sin(i * scallopFreq) * scallopAmp + Math.cos(i * scallopFreq * 0.53) * scallopAmp * 0.35;
+    const w = halfWidth * endTaper * scallop;
+    const [px, pz] = pts[i];
+    const [nx, nz] = normals[i];
+    const v0 = i * 2;
+    pos[v0 * 3] = px - nx * w * 0.55;
+    pos[v0 * 3 + 1] = 0;
+    pos[v0 * 3 + 2] = pz - nz * w * 0.55;
+    pos[(v0 + 1) * 3] = px + nx * w * 0.95;
+    pos[(v0 + 1) * 3 + 1] = 0;
+    pos[(v0 + 1) * 3 + 2] = pz + nz * w * 0.95;
+    if (i < n - 1) {
+      const a = i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
   }
-  const pivot = new THREE.Group();
-  pivot.position.set(x, ctx.terrainY(x, z) + yOff, z);
-  pivot.rotation.y = ry;
-  pivot.scale.setScalar(scale);
-  pivot.add(mesh);
-  return ctx.add(pivot);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Place a cheering spectator safely off-road facing toward the track. */
@@ -69,7 +78,7 @@ export const BEACH_STAGE: StageDef = {
   },
   song: 'surf',
   halfWidth: 6.8,
-  wallMargin: 3.4,
+  wallMargin: 0.4,
   grip: 0.96,
   offroadDrag: 0.72,
   roadStyle: 'boardwalk',
@@ -109,12 +118,14 @@ export const BEACH_STAGE: StageDef = {
     [0.96, 1.8]
   ],
   ramps: [
-    [0.15, 1.8, 10.0],
+    [0.19, 1.8, 10.0],
     [0.47, 0.0, 10.6],
     [0.75, -1.2, 9.8]
   ],
   itemRows: [0.12, 0.34, 0.58, 0.79],
   bridges: [[0.61, 0.73]],
+  // Golden sandbar shortcut widening the dry east beach side (+1) along P0->P2
+  shortcuts: [{ uStart: 0.08, uEnd: 0.16, side: 1, extraWidth: 4.0, color: 0xf7d774 }],
 
   terrain(x, z) {
     // 1. West ocean seabed drop-off
@@ -185,41 +196,124 @@ export const BEACH_STAGE: StageDef = {
     sea.position.set(-45, -0.55, 6);
     ctx.add(sea);
 
-    // Animated white wave foam ribbons along the western beach & viaduct sea cove
+    // Organic curved shoreline surf ribbons hugging the actual western beach & viaduct sea cove
     const foamMat = new THREE.MeshBasicMaterial({
-      color: 0xf6feff,
+      color: 0xf4feff,
       transparent: true,
-      opacity: 0.78
+      opacity: 0.74,
+      side: THREE.DoubleSide
     });
-    const foamGeo = new THREE.PlaneGeometry(2.6, 20);
-    ctx.trackDisposable(foamGeo, foamMat);
+    const surfAquaMat = new THREE.MeshBasicMaterial({
+      color: 0x9cf0f6,
+      transparent: true,
+      opacity: 0.46,
+      side: THREE.DoubleSide
+    });
+    ctx.trackDisposable(foamMat, surfAquaMat);
 
-    const foamStrips: { mesh: THREE.Mesh; baseX: number; baseZ: number; phase: number; amp: number; axis: 'x' | 'z' }[] = [];
-    for (let i = 0; i < 9; i++) {
-      const fz = -62 + i * 18;
-      const fx = -39 - (i % 3) * 3.8 + Math.sin(i * 0.9) * 2.5;
-      const m = new THREE.Mesh(foamGeo, foamMat);
-      m.rotation.x = -Math.PI / 2;
-      m.rotation.z = Math.sin(i) * 0.15;
-      m.position.set(fx, -0.49, fz);
-      ctx.add(m);
-      foamStrips.push({ mesh: m, baseX: fx, baseZ: fz, phase: i * 0.85, amp: 2.2, axis: 'x' });
+    // Sample the true western shoreline where blended terrain dips beneath the sea surface (y ≈ -0.55)
+    const rawShoreX: number[] = [];
+    const shoreZ: number[] = [];
+    for (let z = -66; z <= 70; z += 4) {
+      let sx = -42;
+      for (let x = -22; x >= -54; x -= 0.75) {
+        if (ctx.terrainY(x, z) <= -0.55) {
+          sx = x;
+          break;
+        }
+      }
+      rawShoreX.push(sx);
+      shoreZ.push(z);
     }
-    // Cove surf ribbons shimmering directly beneath the elevated coastal viaduct
-    const coveFoamGeo = new THREE.PlaneGeometry(14, 1.9);
-    ctx.trackDisposable(coveFoamGeo);
-    for (let i = 0; i < 4; i++) {
-      const fx = 16 + i * 6.5;
-      const fz = 16 + (i % 2) * 14;
-      const m = new THREE.Mesh(coveFoamGeo, foamMat);
-      m.rotation.x = -Math.PI / 2;
-      m.rotation.z = -0.35 + i * 0.2;
-      m.position.set(fx, -0.49, fz);
-      ctx.add(m);
-      foamStrips.push({ mesh: m, baseX: fx, baseZ: fz, phase: i * 1.4, amp: 1.5, axis: 'z' });
+    // Gentle moving-average smooth so surf ribbons flow in silky coastal curves
+    const smoothShorePts: [number, number][] = [];
+    const shoreNorms: [number, number][] = [];
+    for (let i = 0; i < rawShoreX.length; i++) {
+      let sum = 0;
+      let cnt = 0;
+      for (let k = -2; k <= 2; k++) {
+        const j = clamp(i + k, 0, rawShoreX.length - 1);
+        sum += rawShoreX[j];
+        cnt++;
+      }
+      smoothShorePts.push([sum / cnt, shoreZ[i]]);
+    }
+    for (let i = 0; i < smoothShorePts.length; i++) {
+      const a = smoothShorePts[Math.max(0, i - 1)];
+      const b = smoothShorePts[Math.min(smoothShorePts.length - 1, i + 1)];
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const l = Math.hypot(dx, dz) || 1;
+      // Normal pointing seaward (-X)
+      shoreNorms.push([-dz / l, dx / l]);
     }
 
-    // Bobbing boats, pedalo & floating buoys in the open sea and turquoise cove
+    const foamRibbons: { mesh: THREE.Mesh; nx: number; nz: number; baseY: number; phase: number; amp: number }[] = [];
+    // Two staggered curved western shoreline surf lines + soft pale-aqua wash band
+    const shoreSpecs: { offset: number; width: number; mat: THREE.Material; baseY: number; phase: number; amp: number; freq: number }[] = [
+      { offset: 0.4, width: 1.55, mat: foamMat, baseY: -0.47, phase: 0, amp: 1.35, freq: 0.9 },
+      { offset: 2.9, width: 2.35, mat: surfAquaMat, baseY: -0.49, phase: 1.3, amp: 1.75, freq: 0.72 },
+      { offset: 5.4, width: 1.05, mat: foamMat, baseY: -0.48, phase: 2.6, amp: 2.1, freq: 1.15 }
+    ];
+    for (const sp of shoreSpecs) {
+      const pts: [number, number][] = smoothShorePts.map(([px, pz], idx) => [
+        px + shoreNorms[idx][0] * sp.offset,
+        pz + shoreNorms[idx][1] * sp.offset
+      ]);
+      const g = makeSurfRibbon(pts, shoreNorms, sp.width, 0.48, sp.freq);
+      ctx.trackDisposable(g);
+      const m = new THREE.Mesh(g, sp.mat);
+      m.position.y = sp.baseY;
+      ctx.add(m);
+      foamRibbons.push({ mesh: m, nx: -1, nz: 0, baseY: sp.baseY, phase: sp.phase, amp: sp.amp });
+    }
+
+    // Soft scalloped curved surf arc hugging the turquoise viaduct sea-cove perimeter
+    const covePts: [number, number][] = [];
+    const coveNorms: [number, number][] = [];
+    for (let i = 0; i <= 26; i++) {
+      const ang = -0.3 + (i / 26) * (Math.PI * 2 + 0.05);
+      const radX = 12.2 + Math.sin(ang * 3) * 1.1;
+      const radZ = 10.6 + Math.cos(ang * 2) * 0.9;
+      covePts.push([23.5 + Math.cos(ang) * radX, 24.5 + Math.sin(ang) * radZ]);
+      coveNorms.push([-Math.cos(ang), -Math.sin(ang)]);
+    }
+    const coveWhiteGeo = makeSurfRibbon(covePts, coveNorms, 1.05, 0.5, 1.2);
+    const coveAquaGeo = makeSurfRibbon(covePts, coveNorms, 2.0, 0.35, 0.85);
+    ctx.trackDisposable(coveWhiteGeo, coveAquaGeo);
+    const coveFoam = new THREE.Mesh(coveWhiteGeo, foamMat);
+    coveFoam.position.y = -0.47;
+    ctx.add(coveFoam);
+    const coveWash = new THREE.Mesh(coveAquaGeo, surfAquaMat);
+    coveWash.position.y = -0.49;
+    ctx.add(coveWash);
+
+    // Soft gentle sea-foam spray emitters along the western surf edge & cove shore
+    const sprayIndices = [5, 10, 15, 20, 25, 30];
+    for (const idx of sprayIndices) {
+      if (idx >= smoothShorePts.length) continue;
+      const [sx, sz] = smoothShorePts[idx];
+      ctx.addEmitter(sx - 0.8, -0.36, sz, {
+        color: [0xe8fcff, 0x9ef0f7, 0xffffff],
+        rate: 5,
+        spread: 1.5,
+        up: 1.9,
+        size: 0.24,
+        life: 0.95,
+        grav: 4.8
+      });
+    }
+    ctx.addEmitter(23.5, -0.36, 15.0, {
+      color: [0xe8fcff, 0x9ef0f7, 0xffffff],
+      rate: 5,
+      spread: 1.8,
+      up: 1.8,
+      size: 0.24,
+      life: 0.9,
+      grav: 4.8
+    });
+
+    // Bobbing boats, pedalo & floating buoys well clear of the shoreline sand (x < -44 on west sea, deep inside cove)
     const bobbers: { obj: THREE.Object3D; baseY: number; phase: number; rollAmp: number }[] = [];
     const addFloater = (id: string, x: number, z: number, ry: number, scale = 1.1, yOff = -0.52) => {
       const o = ctx.put(id, x, yOff, z, ry, scale);
@@ -230,24 +324,102 @@ export const BEACH_STAGE: StageDef = {
     addFloater('pedalo', -47, -38, 1.1, 1.2);
     addFloater('rowboat_red', 24, 25, 0.8, 1.15);   // Right under the coastal viaduct cove!
     addFloater('pedalo', 18, 19, -0.4, 1.1);
-    addFloater('buoy', -44, 42, 0, 1.25, -0.48);
+    addFloater('buoy', -48, 42, 0, 1.25, -0.48);
     addFloater('buoy', -46, 8, 0.4, 1.25, -0.48);
     addFloater('buoy', -52, -24, 0.8, 1.25, -0.48);
     addFloater('buoy', 28, 30, 0.2, 1.15, -0.48);
     addFloater('buoy', 15, 29, 0.6, 1.15, -0.48);
 
+    // Stylized animated white seagulls gently circling above the sunlit beach & Balcón cliff
+    const gullBodyGeo = new THREE.ConeGeometry(0.18, 0.95, 6);
+    gullBodyGeo.rotateX(Math.PI / 2);
+    const gullWingGeo = new THREE.BoxGeometry(0.92, 0.06, 0.34);
+    gullWingGeo.translate(0.46, 0, 0);
+    const gullTipGeo = new THREE.BoxGeometry(0.32, 0.055, 0.24);
+    gullTipGeo.translate(0.96, 0, -0.04);
+    const gullBeakGeo = new THREE.ConeGeometry(0.06, 0.22, 4);
+    gullBeakGeo.rotateX(Math.PI / 2);
+    const gullWhiteMat = toon({ color: 0xfbfdff });
+    const gullTipMat = toon({ color: 0xaab7c4 });
+    const gullBeakMat = toon({ color: 0xf29f3d });
+    ctx.trackDisposable(gullBodyGeo, gullWingGeo, gullTipGeo, gullBeakGeo, gullWhiteMat, gullTipMat, gullBeakMat);
+
+    const gulls: {
+      root: THREE.Group;
+      leftWing: THREE.Group;
+      rightWing: THREE.Group;
+      cx: number;
+      cz: number;
+      rx: number;
+      rz: number;
+      y: number;
+      speed: number;
+      phase: number;
+      flapRate: number;
+    }[] = [];
+    const gullConfigs: [number, number, number, number, number, number, number][] = [
+      [-20, 8, 18, 14, 15.5, 0.34, 0.0],
+      [-28, -14, 22, 16, 18.0, 0.29, 1.4],
+      [-10, 28, 16, 12, 14.0, 0.38, 2.7],
+      [34, -22, 20, 17, 22.5, 0.27, 0.9],
+      [44, -8, 15, 19, 24.5, 0.31, 3.6],
+      [22, 24, 17, 13, 19.0, 0.35, 4.8],
+      [-14, -40, 20, 14, 17.0, 0.32, 5.5]
+    ];
+    for (let i = 0; i < gullConfigs.length; i++) {
+      const [cx, cz, rx, rz, y, speed, phase] = gullConfigs[i];
+      const root = new THREE.Group();
+      const body = new THREE.Mesh(gullBodyGeo, gullWhiteMat);
+      root.add(body);
+      const beak = new THREE.Mesh(gullBeakGeo, gullBeakMat);
+      beak.position.set(0, 0.02, 0.54);
+      root.add(beak);
+      const rightWing = new THREE.Group();
+      rightWing.position.set(0.1, 0.06, 0.05);
+      rightWing.add(new THREE.Mesh(gullWingGeo, gullWhiteMat));
+      rightWing.add(new THREE.Mesh(gullTipGeo, gullTipMat));
+      root.add(rightWing);
+      const leftWing = new THREE.Group();
+      leftWing.position.set(-0.1, 0.06, 0.05);
+      leftWing.rotation.y = Math.PI;
+      leftWing.add(new THREE.Mesh(gullWingGeo, gullWhiteMat));
+      leftWing.add(new THREE.Mesh(gullTipGeo, gullTipMat));
+      root.add(leftWing);
+      root.scale.setScalar(1.05 + (i % 3) * 0.14);
+      ctx.add(root);
+      gulls.push({ root, leftWing, rightWing, cx, cz, rx, rz, y, speed, phase, flapRate: 4.8 + (i % 3) * 0.65 });
+    }
+
     ctx.addAnim((t) => {
       sea.position.y = -0.55 + Math.sin(t * 1.4) * 0.08;
-      for (const f of foamStrips) {
-        const wave = Math.sin(t * 1.8 + f.phase);
-        if (f.axis === 'x') f.mesh.position.x = f.baseX + wave * f.amp;
-        else f.mesh.position.z = f.baseZ + wave * f.amp;
-        f.mesh.position.y = -0.48 + Math.sin(t * 1.4 + f.phase) * 0.04;
+      for (const r of foamRibbons) {
+        const wave = Math.sin(t * 1.55 + r.phase);
+        r.mesh.position.x = r.nx * wave * r.amp;
+        r.mesh.position.y = r.baseY + Math.sin(t * 1.4 + r.phase) * 0.04;
       }
+      const covePulse = 1 + Math.sin(t * 1.45) * 0.06;
+      coveFoam.scale.set(covePulse, 1, covePulse);
+      coveFoam.position.set(23.5 * (1 - covePulse), -0.47 + Math.sin(t * 1.4) * 0.04, 24.5 * (1 - covePulse));
+      const washPulse = 1 + Math.sin(t * 1.2 + 1.1) * 0.08;
+      coveWash.scale.set(washPulse, 1, washPulse);
+      coveWash.position.set(23.5 * (1 - washPulse), -0.49 + Math.sin(t * 1.4 + 0.9) * 0.04, 24.5 * (1 - washPulse));
       for (const b of bobbers) {
         b.obj.position.y = b.baseY + Math.sin(t * 2.1 + b.phase) * 0.14;
         b.obj.rotation.z = Math.sin(t * 1.7 + b.phase) * b.rollAmp;
         b.obj.rotation.x = Math.cos(t * 1.5 + b.phase) * b.rollAmp * 0.7;
+      }
+      for (const g of gulls) {
+        const a = t * g.speed + g.phase;
+        const x = g.cx + Math.cos(a) * g.rx;
+        const z = g.cz + Math.sin(a) * g.rz;
+        const dx = -Math.sin(a) * g.rx;
+        const dz = Math.cos(a) * g.rz;
+        g.root.position.set(x, g.y + Math.sin(t * 1.8 + g.phase) * 0.9, z);
+        g.root.rotation.y = Math.atan2(dx, dz);
+        g.root.rotation.z = -0.18;
+        const flap = Math.sin(t * g.flapRate + g.phase) * 0.52 + 0.1;
+        g.rightWing.rotation.z = flap;
+        g.leftWing.rotation.z = flap;
       }
     });
 
@@ -291,8 +463,8 @@ export const BEACH_STAGE: StageDef = {
     // Lifeguard tower, surf rack & beach hut overlooking the start straight & surf
     ctx.placeAlong('lifeguard', 0.07, -11.5, { ryOff: Math.PI * 0.5, scale: 1.25, minExtra: 2.2 });
     ctx.placeAlong('surfrack', 0.05, -10.8, { ryOff: Math.PI * 0.4, scale: 1.2, minExtra: 2.0 });
-    ctx.placeAlong('hut', 0.11, 13.0, { ryOff: -Math.PI * 0.5, scale: 1.2, minExtra: 3.5 });
-    ctx.placeAlong('grillboat', 0.13, 12.5, { ryOff: -Math.PI * 0.3, scale: 1.15, minExtra: 2.5 });
+    ctx.placeAlong('hut', 0.11, 14.8, { ryOff: -Math.PI * 0.5, scale: 1.2, minExtra: 3.5 });
+    ctx.placeAlong('grillboat', 0.13, 14.5, { ryOff: -Math.PI * 0.3, scale: 1.15, minExtra: 2.5 });
     ctx.placeAlong('churrovan', 0.03, 12.6, { ryOff: -Math.PI * 0.55, scale: 1.15, minExtra: 3.0 });
     ctx.placeAlong('icecart', 0.06, 11.4, { ryOff: -Math.PI * 0.5, scale: 1.2, minExtra: 2.4 });
 
@@ -308,7 +480,7 @@ export const BEACH_STAGE: StageDef = {
     ctx.placeAlong('sleigh', 0.965, 12.2, { ryOff: -Math.PI * 0.4, scale: 1.2, minExtra: 3.0 });
     ctx.placeOnTerrain('sandman', -4, 48, -0.6, 1.3, 2.8);
 
-    // Colorful beach umbrella & lounger clusters (using placeCentered so prop bottoms rest flush on sand!)
+    // Colorful beach umbrella & lounger clusters grounded into the sand so nothing floats
     const beachClusters: [number, number, number][] = [
       [-9, 32, 0.2],
       [-11, 14, -0.4],
@@ -319,25 +491,25 @@ export const BEACH_STAGE: StageDef = {
       [-6, 46, 0.9]
     ];
     for (const [bx, bz, rot] of beachClusters) {
-      placeCentered(ctx, 'parasol', bx, bz, rot, 1.15, 2.8);
-      placeCentered(ctx, 'deckchair', bx + 2.1, bz + 0.8, rot + 0.5, 1.1, 2.4);
-      placeCentered(ctx, 'lounger', bx - 2.0, bz - 1.1, rot - 0.3, 1.1, 2.4);
-      placeCentered(ctx, 'cooler', bx + 1.0, bz - 1.6, rot, 1.1, 2.2);
+      ctx.placeGrounded('parasol', bx, bz, { ry: rot, scale: 1.15, minExtra: 2.8, centerXZ: true, sink: 0.14 });
+      ctx.placeGrounded('deckchair', bx + 2.1, bz + 0.8, { ry: rot + 0.5, scale: 1.1, minExtra: 2.4, centerXZ: true, sink: 0.14 });
+      ctx.placeGrounded('lounger', bx - 2.0, bz - 1.1, { ry: rot - 0.3, scale: 1.1, minExtra: 2.4, centerXZ: true, sink: 0.14 });
+      ctx.placeGrounded('cooler', bx + 1.0, bz - 1.6, { ry: rot, scale: 1.1, minExtra: 2.2, centerXZ: true, sink: 0.14 });
     }
-    placeCentered(ctx, 'surfboard', -14, 28, 0.3, 1.2, 2.4);
-    placeCentered(ctx, 'surfboard', -16, -2, -0.4, 1.2, 2.4);
-    placeCentered(ctx, 'flamingo', -36, 30, 0.5, 1.3, 2.4);
-    placeCentered(ctx, 'flamingo', 10, 14, -0.6, 1.3, 2.6);
+    ctx.placeGrounded('surfboard', -14, 28, { ry: 0.3, scale: 1.2, minExtra: 2.4, centerXZ: true, sink: 0.14 });
+    ctx.placeGrounded('surfboard', -12, -4, { ry: -0.4, scale: 1.2, minExtra: 2.4, centerXZ: true, sink: 0.14 });
+    ctx.placeGrounded('flamingo', -36, 30, { ry: 0.5, scale: 1.3, minExtra: 2.4, centerXZ: true, sink: 0.14 });
+    ctx.placeGrounded('flamingo', 10, 14, { ry: -0.6, scale: 1.3, minExtra: 2.6, centerXZ: true, sink: 0.14 });
 
     // --- 4. HIGH EAST CLIFF WHITEWASHED NERJA OVERLOOK & BALCÓN PROPS ---
-    // Whitewashed coastal cafes, hostals & Andalusian houses perched on the dramatic east cliff
-    placeCentered(ctx, 'cafe', 68, -28, -Math.PI * 0.5, 1.15, 7.5, -1.2);
-    placeCentered(ctx, 'hostal', 69, -10, -Math.PI * 0.5, 1.15, 7.5, -1.2);
-    placeCentered(ctx, 'hu1', 64, -48, -Math.PI * 0.32, 1.1, 7.5, -1.2);
-    placeCentered(ctx, 'hu3', 44, -68, -Math.PI * 0.12, 1.1, 7.5, -1.2);
-    placeCentered(ctx, 'ca0', 62, 12, -Math.PI * 0.58, 1.1, 7.5, -1.2);
-    placeCentered(ctx, 'ca2', 52, 48, -Math.PI * 0.72, 1.1, 7.5, -1.2);
-    placeCentered(ctx, 'ermita', 22, -82, 0.15, 1.15, 7.5, -1.2);
+    // Whitewashed coastal cafes, hostals & Andalusian houses grounded with deep limestone plinths on slopes
+    ctx.placeGrounded('cafe', 68, -28, { ry: -Math.PI * 0.5, scale: 1.15, minExtra: 7.5, centerXZ: true, plinthColor: 0xc2b29b });
+    ctx.placeGrounded('hostal', 69, -10, { ry: -Math.PI * 0.5, scale: 1.15, minExtra: 7.5, centerXZ: true, plinthColor: 0xc2b29b });
+    ctx.placeGrounded('hu1', 64, -48, { ry: -Math.PI * 0.32, scale: 1.1, minExtra: 7.5, centerXZ: true, plinthColor: 0xc2b29b });
+    ctx.placeGrounded('hu3', 44, -68, { ry: -Math.PI * 0.12, scale: 1.1, minExtra: 7.5, centerXZ: true, plinthColor: 0xc2b29b });
+    ctx.placeGrounded('ca0', 62, 12, { ry: -Math.PI * 0.58, scale: 1.1, minExtra: 7.5, centerXZ: true, plinthColor: 0xc2b29b });
+    ctx.placeGrounded('ca2', 52, 48, { ry: -Math.PI * 0.72, scale: 1.1, minExtra: 7.5, centerXZ: true, plinthColor: 0xc2b29b });
+    ctx.placeGrounded('ermita', 22, -82, { ry: 0.15, scale: 1.15, minExtra: 7.5, centerXZ: true, plinthColor: 0xc2b29b });
 
     // Balcón de Europa promenade lamps, benches, cannon & planters (side -1 is cliff promenade; +1 is ocean balustrade)
     for (let u = 0.44; u <= 0.59; u += 0.03) {
@@ -372,7 +544,12 @@ export const BEACH_STAGE: StageDef = {
       ['palm_a', -34, 52, 1.2],
       ['palm_a', 58, -36, 1.15],
       ['palm_b', 60, -2, 1.1],
-      ['palm_small', 50, 28, 1.2]
+      ['palm_small', 50, 28, 1.2],
+      // Framing palms flanking both sea-cave tunnel portals & headland crest
+      ['palm_a', 31, 78, 1.2],
+      ['palm_small', 18, 60, 1.15],
+      ['palm_b', -18, 72, 1.2],
+      ['palm_small', -8, 76, 1.15]
     ];
     for (let i = 0; i < palms.length; i++) {
       const [id, px, pz, sc] = palms[i];
@@ -396,7 +573,16 @@ export const BEACH_STAGE: StageDef = {
       ['rock_a', -4, 66, 1.9],
       ['rock_c', -26, 72, 2.1],
       ['rock_b', -40, -18, 1.8],
-      ['rock_a', -38, 28, 1.6]
+      ['rock_a', -38, 28, 1.6],
+      // Extra headland boulders wrapping both sea-cave portals so the tunnel merges smoothly into rock
+      ['rock_c', 33, 73, 2.7],
+      ['rock_b', 20, 80, 2.6],
+      ['rock_c', 8, 84, 2.9],
+      ['rock_b', -6, 77, 2.4],
+      ['rock_c', -16, 74, 2.5],
+      ['rock_b', 12, 62, 2.1],
+      ['rock_c', 2, 61, 2.2],
+      ['rock_a', 29, 60, 1.9]
     ];
     for (let i = 0; i < boulders.length; i++) {
       const [id, rx, rz, sc] = boulders[i];
@@ -431,7 +617,7 @@ export const BEACH_STAGE: StageDef = {
       ['manolo', 0.04, 9.8, 'wave', true],
       ['leo', 0.08, -9.6, 'ola', true],
       ['vega', 0.11, -9.8, 'dance', true],
-      ['rafa', 0.16, 10.2, 'clap', true],
+      ['rafa', 0.18, 10.6, 'clap', true],
       ['lucia', 0.28, 10.0, 'cheer', true],
       ['klaus', 0.47, -9.8, 'wave', true],
       ['carmen', 0.51, -9.8, 'ola', true],

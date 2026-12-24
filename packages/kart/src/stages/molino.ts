@@ -108,25 +108,27 @@ function buildMolinoScene(ctx: StageCtx) {
     const mz = -24;
     const my = ctx.terrainY(mx, mz);
 
-    // Warm stone terrace pedestal so the windmill sits solidly on the rounded hilltop
-    const baseGeo = new THREE.CylinderGeometry(5.8, 7.6, 3.2, 14);
+    // Warm stone terrace pedestal seated deeply into the rounded hilltop so its base never shows
+    const baseGeo = new THREE.CylinderGeometry(5.8, 7.6, 6.5, 14);
     const baseMat = toon({ color: 0xc2ab8e });
     const trimGeo = new THREE.CylinderGeometry(6.1, 6.1, 0.55, 14);
     const trimMat = toon({ color: 0x9b8265 });
     ctx.trackDisposable(baseGeo, baseMat, trimGeo, trimMat);
 
+    // Top sits at my + 0.9, bottom buried at my - 5.6 deep inside the knoll
     const base = new THREE.Mesh(baseGeo, baseMat);
-    base.position.set(mx, my - 0.6, mz);
+    base.position.set(mx, my + 0.9 - 3.25, mz);
     base.castShadow = base.receiveShadow = true;
     ctx.add(base);
 
+    // Trim top is at my + 1.175
     const trim = new THREE.Mesh(trimGeo, trimMat);
     trim.position.set(mx, my + 0.9, mz);
     trim.castShadow = trim.receiveShadow = true;
     ctx.add(trim);
 
     const millGroup = new THREE.Group();
-    millGroup.position.set(mx, my + 1.05, mz);
+    millGroup.position.set(mx, my + 1.175, mz);
     millGroup.rotation.y = -0.38; // Face the sails toward the valley, start line & climb!
     millGroup.scale.setScalar(2.35);
 
@@ -141,14 +143,14 @@ function buildMolinoScene(ctx: StageCtx) {
     });
 
     // Windmill hilltop details: hay bales, cypresses, barrels, stone wall planters
-    ctx.placeOnTerrain('hay', mx - 7.4, mz + 3.2, 0.4, 1.35, 3.2);
-    ctx.placeOnTerrain('hay', mx - 6.0, mz + 4.4, 1.3, 1.35, 3.2);
-    ctx.placeOnTerrain('hay', mx - 6.7, mz + 3.8, 0.85, 1.25, 3.2, 0.9);
-    ctx.placeOnTerrain('barrel', mx + 6.8, mz + 2.4, 0.5, 1.4, 3.2);
-    ctx.placeOnTerrain('crate', mx + 7.6, mz + 1.2, 0.9, 1.4, 3.2);
-    ctx.placeOnTerrain('cypress', mx - 9.2, mz - 4.2, 0.3, 1.45, 3.4);
-    ctx.placeOnTerrain('cypress', mx + 9.4, mz - 3.6, 1.2, 1.5, 3.4);
-    ctx.placeOnTerrain('tree_olive', mx + 8.5, mz + 6.2, 0.7, 1.3, 3.4);
+    ctx.placeGrounded('hay', mx - 7.4, mz + 3.2, { ry: 0.4, scale: 1.35, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('hay', mx - 6.0, mz + 4.4, { ry: 1.3, scale: 1.35, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('hay', mx - 6.7, mz + 3.8, { ry: 0.85, scale: 1.25, minExtra: 3.2, sink: 0.24, maxSlope: 0.42, yOff: 0.9 });
+    ctx.placeGrounded('barrel', mx + 6.8, mz + 2.4, { ry: 0.5, scale: 1.4, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('crate', mx + 7.6, mz + 1.2, { ry: 0.9, scale: 1.4, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('cypress', mx - 9.2, mz - 4.2, { ry: 0.3, scale: 1.45, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('cypress', mx + 9.4, mz - 3.6, { ry: 1.2, scale: 1.5, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('tree_olive', mx + 8.5, mz + 6.2, { ry: 0.7, scale: 1.3, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
   }
 
   // 2. Sparkling mountain creek winding along the floor of the deep ravine beneath the viaduct
@@ -196,41 +198,106 @@ function buildMolinoScene(ctx: StageCtx) {
       foam.position.y = Math.sin(t * 2.4) * 0.03;
     });
 
-    // Ravine boulders & lush bank bushes framing the creek below the viaduct
+    // Gentle river-splash & mist particles drifting along the creek under the viaduct
+    for (const z of [46, 56, 66]) {
+      ctx.addEmitter(ravineX(z), -2.55, z, {
+        color: [0xe6fbff, 0xb6eef9, 0xffffff],
+        rate: 5,
+        spread: 1.8,
+        up: 1.9,
+        size: 0.24,
+        life: 1.15,
+        grav: 3.2
+      });
+    }
+
+    // Lush ravine boulders, bushes, olive trees & cypresses framing the creek banks
     const rocks = ['rock_a', 'rock_b', 'rock_c'] as const;
     for (let i = 0; i < 16; i++) {
       const z = 22 + i * 5.2;
       const rx = ravineX(z);
       const side = i % 2 === 0 ? -1 : 1;
-      const x = rx + side * (5.8 + rng() * 3.8);
-      ctx.put(rocks[i % rocks.length], x, ctx.terrainY(x, z) - 0.15, z, rng() * Math.PI * 2, 1.25 + rng() * 0.9);
+      const x = rx + side * (5.6 + rng() * 3.8);
+      ctx.placeGrounded(rocks[i % rocks.length], x, z, {
+        ry: rng() * Math.PI * 2,
+        scale: 1.25 + rng() * 0.9,
+        minExtra: -12,
+        sink: 0.32
+      });
       if (i % 2 === 0) {
-        const bx = rx - side * (6.2 + rng() * 3.5);
-        ctx.put('bush_green', bx, ctx.terrainY(bx, z), z, rng() * Math.PI * 2, 1.3 + rng() * 0.6);
+        const bx = rx - side * (6.2 + rng() * 3.2);
+        ctx.placeGrounded('bush_green', bx, z, {
+          ry: rng() * Math.PI * 2,
+          scale: 1.25 + rng() * 0.5,
+          minExtra: -12,
+          sink: 0.28
+        });
+      }
+    }
+    // Olive trees & cypresses flanking the creek north & south of the elevated viaduct deck
+    for (const z of [24, 34, 42, 68, 76, 86, 94]) {
+      const rx = ravineX(z);
+      for (const side of [-1, 1] as const) {
+        const tx = rx + side * (7.8 + rng() * 3.5);
+        const treeId = (z + (side > 0 ? 1 : 0)) % 2 === 0 ? 'tree_olive' : 'cypress';
+        ctx.placeGrounded(treeId, tx, z, {
+          ry: rng() * Math.PI * 2,
+          scale: treeId === 'cypress' ? 1.2 + rng() * 0.35 : 1.1 + rng() * 0.35,
+          minExtra: -12,
+          sink: 0.28
+        });
       }
     }
   }
 
-  // 3. Rustic Stone Farm Arch + Wooden Barn Tunnel along the SW farmstead return (u = 0.88..0.95)
-  ctx.addArch(0.880, {
-    style: 'stone',
-    color: 0xc2ab8e,
-    accent: 0x8a6544,
-    height: 6.8,
-    thickness: 1.15,
-    bannerColor: 0xd95f39
-  });
+  // 2b. Drifting warm golden blossom petals floating across the sunny orange grove
+  {
+    const petalCount = 110;
+    const arr = new Float32Array(petalCount * 3);
+    const cols = new Float32Array(petalCount * 3);
+    const palette = [new THREE.Color(0xffe066), new THREE.Color(0xffb74d), new THREE.Color(0xfff4cc)];
+    for (let i = 0; i < petalCount; i++) {
+      arr[i * 3] = -68 + rng() * 72;     // Valley orchard & sunny climb X span
+      arr[i * 3 + 1] = 1.5 + rng() * 14;
+      arr[i * 3 + 2] = -64 + rng() * 98; // Valley orchard & sunny climb Z span
+      const c = palette[i % palette.length];
+      cols[i * 3] = c.r;
+      cols[i * 3 + 1] = c.g;
+      cols[i * 3 + 2] = c.b;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const pMat = new THREE.PointsMaterial({
+      size: 0.42,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false
+    });
+    ctx.trackDisposable(pGeo, pMat);
+    const petals = new THREE.Points(pGeo, pMat);
+    ctx.add(petals);
+    ctx.addAnim((t, dt) => {
+      const a = pGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < petalCount; i++) {
+        let x = a.getX(i) + (0.6 + Math.sin(t * 0.9 + i) * 0.45) * dt;
+        let y = a.getY(i) - (0.55 + (i % 4) * 0.14) * dt;
+        let z = a.getZ(i) + Math.cos(t * 0.8 + i * 1.3) * 0.4 * dt;
+        if (y < 0.8) y = 15.5;
+        if (x > 4) x = -68;
+        a.setXYZ(i, x, y, z);
+      }
+      a.needsUpdate = true;
+    });
+  }
+
+  // 3. Solid Vaulted Wooden Barn Tunnel along the SW farmstead return (u = 0.886..0.946)
   ctx.addTunnel(0.886, 0.946, {
     color: 0x7c4a2b,
+    innerColor: 0x4f2e19,
     height: 6.4,
     lanterns: true
-  });
-  ctx.addArch(0.950, {
-    style: 'wood',
-    color: 0x6f4024,
-    accent: 0xd98a3c,
-    height: 6.6,
-    thickness: 0.95
   });
 
   // Festive country bunting garlands on the valley start, hilltop crest & fast sweep
@@ -250,43 +317,43 @@ function buildMolinoScene(ctx: StageCtx) {
   {
     const ex = -20;
     const ez = 16;
-    ctx.placeOnTerrain('ermita', ex, ez, 0.45, 1.65, 4.5);
-    ctx.placeOnTerrain('fountain', ex + 7.5, ez + 4.8, 0, 1.35, 3.8);
-    ctx.placeOnTerrain('cypress', ex - 7.2, ez - 5.4, 0.2, 1.55, 3.5);
-    ctx.placeOnTerrain('cypress', ex - 5.2, ez - 7.8, 1.1, 1.45, 3.5);
-    ctx.placeOnTerrain('cypress', ex + 6.8, ez - 6.2, 2.0, 1.5, 3.5);
-    ctx.placeOnTerrain('bench', ex + 4.5, ez + 7.6, -0.5, 1.3, 3.2);
-    ctx.placeOnTerrain('lavender', ex + 2.2, ez + 8.0, 0.4, 1.5, 3.0);
-    ctx.placeOnTerrain('lavender', ex - 4.2, ez + 6.8, 1.2, 1.5, 3.0);
-    ctx.placeOnTerrain('flowers', ex + 9.2, ez + 2.0, 0.6, 1.45, 3.0);
+    ctx.placeGrounded('ermita', ex, ez, { ry: 0.45, scale: 1.65, minExtra: 4.5, plinthColor: 0xbfa98b, centerXZ: true });
+    ctx.placeGrounded('fountain', ex + 7.5, ez + 4.8, { ry: 0, scale: 1.35, minExtra: 3.8, sink: 0.24 });
+    ctx.placeGrounded('cypress', ex - 7.2, ez - 5.4, { ry: 0.2, scale: 1.55, minExtra: 3.5, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('cypress', ex - 5.2, ez - 7.8, { ry: 1.1, scale: 1.45, minExtra: 3.5, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('cypress', ex + 6.8, ez - 6.2, { ry: 2.0, scale: 1.5, minExtra: 3.5, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('bench', ex + 4.5, ez + 7.6, { ry: -0.5, scale: 1.3, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('lavender', ex + 2.2, ez + 8.0, { ry: 0.4, scale: 1.5, minExtra: 3.0, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('lavender', ex - 4.2, ez + 6.8, { ry: 1.2, scale: 1.5, minExtra: 3.0, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('flowers', ex + 9.2, ez + 2.0, { ry: 0.6, scale: 1.45, minExtra: 3.0, sink: 0.24, maxSlope: 0.42 });
   }
 
   // 6. Farmstead & Hen Yard near the barn tunnel & start straight
   {
-    ctx.placeOnTerrain('cottage', -72, 22, 1.35, 1.55, 5.0);
-    ctx.placeOnTerrain('home', -72, -4, 1.5, 1.45, 5.0);
-    ctx.placeOnTerrain('gallinero', -68, 38, 0.85, 1.55, 4.0);
-    ctx.placeOnTerrain('scarecrow', -66, 10, 1.2, 1.4, 3.2);
-    ctx.placeOnTerrain('donkey_body', -69, 13, 0.9, 1.45, 3.2);
-    ctx.placeOnTerrain('valla', -65, 29, 1.55, 1.4, 3.2);
-    ctx.placeOnTerrain('valla', -65, 33, 1.55, 1.4, 3.2);
+    ctx.placeGrounded('cottage', -72, 22, { ry: 1.35, scale: 1.55, minExtra: 5.0, plinthColor: 0xbfa98b, centerXZ: true });
+    ctx.placeGrounded('home', -72, -4, { ry: 1.5, scale: 1.45, minExtra: 5.0, plinthColor: 0xbfa98b, centerXZ: true });
+    ctx.placeGrounded('gallinero', -68, 38, { ry: 0.85, scale: 1.55, minExtra: 4.0, plinthColor: 0xbfa98b, centerXZ: true });
+    ctx.placeGrounded('scarecrow', -66, 10, { ry: 1.2, scale: 1.4, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('donkey_body', -69, 13, { ry: 0.9, scale: 1.45, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('valla', -65, 29, { ry: 1.55, scale: 1.4, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('valla', -65, 33, { ry: 1.55, scale: 1.4, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
 
     // Stacked hay bales & barrels near farmstead
     for (const [hx, hz, ry] of [
       [-65.5, 36.5, 0.4], [-64.2, 37.8, 1.1], [-67.0, 17.5, 0.7],
       [-34.5, 34.5, 0.3], [-33.2, 35.8, 1.4]
     ]) {
-      ctx.placeOnTerrain('hay', hx, hz, ry, 1.3, 3.0);
+      ctx.placeGrounded('hay', hx, hz, { ry, scale: 1.3, minExtra: 3.0, sink: 0.24, maxSlope: 0.42 });
     }
-    ctx.placeOnTerrain('hay', -64.8, 37.1, 0.8, 1.2, 3.0, 0.88);
-    ctx.placeOnTerrain('scarecrow', -35.5, 32.0, -0.8, 1.4, 3.2);
+    ctx.placeGrounded('hay', -64.8, 37.1, { ry: 0.8, scale: 1.2, minExtra: 3.0, sink: 0.24, maxSlope: 0.42, yOff: 0.88 });
+    ctx.placeGrounded('scarecrow', -35.5, 32.0, { ry: -0.8, scale: 1.4, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
 
     // Animated pecking/bobbing hens around the coop!
     const hens: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
     for (const [hx, hz, ph] of [
       [-65.2, 41.2, 0.2], [-63.8, 39.8, 1.7], [-66.8, 42.5, 3.1], [-64.5, 43.2, 4.5]
     ]) {
-      const h = ctx.placeOnTerrain('hen', hx, hz, ph, 1.5, 3.0);
+      const h = ctx.placeGrounded('hen', hx, hz, { ry: ph, scale: 1.5, minExtra: 3.0, sink: 0.14, maxSlope: 0.42 });
       if (h) hens.push({ obj: h, baseY: h.position.y, phase: ph });
     }
     if (hens.length) {
@@ -300,17 +367,36 @@ function buildMolinoScene(ctx: StageCtx) {
   }
 
   // 7. Additional countryside cottages overlooking the eastern sweep & viaduct
-  ctx.placeOnTerrain('cottage', 74, -8, -1.7, 1.5, 5.5);
-  ctx.placeOnTerrain('cottage', 64, 52, -2.3, 1.5, 5.5);
-  ctx.placeOnTerrain('cottage', -34, -74, 0.2, 1.55, 5.5);
-  ctx.placeOnTerrain('arcoglobos', -40, 12, 1.57, 1.35, 3.8);
+  ctx.placeGrounded('cottage', 74, -8, { ry: -1.7, scale: 1.5, minExtra: 5.5, plinthColor: 0xbfa98b, centerXZ: true });
+  ctx.placeGrounded('cottage', 64, 52, { ry: -2.3, scale: 1.5, minExtra: 5.5, plinthColor: 0xbfa98b, centerXZ: true });
+  ctx.placeGrounded('cottage', -34, -74, { ry: 0.2, scale: 1.55, minExtra: 5.5, plinthColor: 0xbfa98b, centerXZ: true });
+  ctx.placeGrounded('arcoglobos', -40, 12, { ry: 1.57, scale: 1.35, minExtra: 3.8, sink: 0.24, maxSlope: 0.42 });
+
+  const inShortcutBay = (u: number, side: number) => side > 0 && u > 0.12 && u < 0.25;
 
   // 8. Tall Cypress Avenues lining the steep hillside climb & crest approach
   for (let i = 0; i < 11; i++) {
     const u = 0.08 + i * 0.021;
-    ctx.placeAlong('cypress', u, -10.8, { scale: 1.35 + (i % 3) * 0.15, minExtra: 2.8 });
+    const lp = ctx.atU(u, -10.8);
+    ctx.placeGrounded('cypress', lp.x, lp.z, {
+      ry: lp.yaw,
+      scale: 1.35 + (i % 3) * 0.15,
+      minExtra: 2.8,
+      sink: 0.24,
+      maxSlope: 0.42
+    });
     if (i % 2 === 0) {
-      ctx.placeAlong('cypress', u + 0.008, 11.4, { scale: 1.4, minExtra: 3.0 });
+      const ru = u + 0.008;
+      if (!inShortcutBay(ru, 1)) {
+        const rp = ctx.atU(ru, 11.4);
+        ctx.placeGrounded('cypress', rp.x, rp.z, {
+          ry: rp.yaw,
+          scale: 1.4,
+          minExtra: 3.0,
+          sink: 0.24,
+          maxSlope: 0.42
+        });
+      }
     }
   }
 
@@ -321,12 +407,16 @@ function buildMolinoScene(ctx: StageCtx) {
     // Skip trees directly along the viaduct bridge deck edges & barn tunnel walls
     if ((u > 0.69 && u < 0.84) || (u > 0.875 && u < 0.955)) continue;
     const side = i % 2 === 0 ? 1 : -1;
+    if (inShortcutBay(u, side)) continue;
     const lat = side * (11.2 + (i % 4) * 2.2);
     const id = groveTrees[i % groveTrees.length];
-    ctx.placeAlong(id, u, lat, {
-      ryOff: rng() * Math.PI * 2,
+    const pt = ctx.atU(u, lat);
+    ctx.placeGrounded(id, pt.x, pt.z, {
+      ry: pt.yaw + rng() * Math.PI * 2,
       scale: 1.15 + rng() * 0.45,
-      minExtra: 3.0
+      minExtra: 3.0,
+      sink: 0.24,
+      maxSlope: 0.42
     });
   }
 
@@ -335,11 +425,15 @@ function buildMolinoScene(ctx: StageCtx) {
     const u = (i * 0.049 + 0.02) % 1;
     if ((u > 0.69 && u < 0.84) || (u > 0.875 && u < 0.955)) continue;
     const side = i % 2 === 0 ? 1 : -1;
+    if (inShortcutBay(u, side)) continue;
     const prop = i % 5 === 0 ? 'lamp' : i % 5 === 1 ? 'flowers' : i % 5 === 2 ? 'bush_pink' : i % 5 === 3 ? 'lavender' : 'planter';
-    ctx.placeAlong(prop, u, side * 9.8, {
-      ryOff: side > 0 ? -Math.PI / 2 : Math.PI / 2,
+    const pt = ctx.atU(u, side * 9.8);
+    ctx.placeGrounded(prop, pt.x, pt.z, {
+      ry: pt.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2),
       scale: prop === 'lamp' ? 1.25 : 1.35,
-      minExtra: 2.4
+      minExtra: 2.4,
+      sink: 0.24,
+      maxSlope: 0.42
     });
   }
 
@@ -355,7 +449,7 @@ function buildMolinoScene(ctx: StageCtx) {
     const rad = 16 + Math.sqrt(rng()) * 112;
     const x = ctx.bounds.cx + Math.cos(ang) * rad;
     const z = ctx.bounds.cz + Math.sin(ang) * rad;
-    if (ctx.minClearance(x, z) < ctx.def.halfWidth + 5.2) continue;
+    if (ctx.minClearance(x, z) < ctx.def.halfWidth + 5.8) continue;
     // Keep windmill & ermita plazas tidy
     if (Math.hypot(x - 8, z + 24) < 12) continue;
     if (Math.hypot(x + 20, z - 16) < 12) continue;
@@ -372,7 +466,13 @@ function buildMolinoScene(ctx: StageCtx) {
       id = hillFlora[Math.floor(rng() * hillFlora.length)];
     }
     const sc = id.startsWith('rock_') ? 1.1 + rng() * 1.4 : 1.05 + rng() * 0.65;
-    ctx.put(id, x, ty, z, rng() * Math.PI * 2, sc);
+    ctx.placeGrounded(id, x, z, {
+      ry: rng() * Math.PI * 2,
+      scale: sc,
+      minExtra: 5.8,
+      sink: 0.24,
+      maxSlope: 0.42
+    });
   }
 
   // 11. Cheering Farmers & Villagers along the orchard start, hilltop crest & viaduct outlook
@@ -409,7 +509,7 @@ export const MOLINO_STAGE: StageDef = {
   },
   song: 'charanga',
   halfWidth: 6.6,
-  wallMargin: 2.3,
+  wallMargin: 0.4,
   grip: 0.96,
   offroadDrag: 0.72,
   roadStyle: 'dirt',
@@ -441,6 +541,7 @@ export const MOLINO_STAGE: StageDef = {
   ],
   itemRows: [0.16, 0.40, 0.67, 0.865],
   bridges: [[0.70, 0.83]],
+  shortcuts: [{ uStart: 0.14, uEnd: 0.23, side: 1, extraWidth: 4.0, color: 0xf0be59 }],
   color: '#e87a38',
   terrain: molinoTerrain,
   build: buildMolinoScene

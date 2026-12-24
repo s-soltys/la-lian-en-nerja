@@ -122,7 +122,7 @@ export const KARTS: KartDef[] = [
     name: { es: 'VW Eurovan Azul', pl: 'Niebieski VW Eurovan', en: 'Blue VW Eurovan' },
     model: 'car_van', scale: 0.66,
     customChassis: buildEurovanT4,
-    seat: [0, 0.92, 0.16], stats: { speed: 5, turn: 4, boost: 4 }
+    seat: [0, 0.78, 0.24], stats: { speed: 5, turn: 4, boost: 4 }
   }
 ];
 
@@ -177,9 +177,22 @@ function buildEurovanT4(chassis: THREE.Group) {
   // Windshield header bar & glass pane
   box(1.66, 0.1, 0.14, blue, 0, 1.8, 0.84);
   box(1.54, 0.66, 0.06, glass, 0, 1.42, 0.97, -0.26);
-  // Rear tailgate window & license plate
+  // Rear tailgate window & license plate + chrome trim
   box(1.36, 0.54, 0.05, glass, 0, 1.52, -1.65);
   box(0.54, 0.16, 0.05, chrome, 0, 0.7, -1.68);
+  // Dark solid underbody floor pan + wheel arch flares + twin roof crossbars
+  box(1.68, 0.14, 3.22, bumper, 0, 0.24, -0.02);
+  for (const s of [-1, 1]) {
+    box(0.14, 0.24, 0.78, bumper, s * 0.86, 0.42, 1.08);
+    box(0.14, 0.24, 0.78, bumper, s * 0.86, 0.42, -1.04);
+    box(0.05, 0.05, 1.5, chrome, s * 0.87, 1.2, -0.78);
+    // Lower front door sills so seated driver legs stay cleanly tucked inside the cabin
+    box(0.12, 0.56, 1.15, blue, s * 0.84, 0.94, 0.42);
+    // Front bumper fog lights
+    box(0.22, 0.1, 0.06, light, s * 0.56, 0.36, 1.88);
+  }
+  box(1.3, 0.06, 0.1, chrome, 0, 2.08, -0.22);
+  box(1.3, 0.06, 0.1, chrome, 0, 2.08, -1.32);
 
   // Iconic early-2000s T4 front grille, headlights, amber corner blinkers & round chrome VW emblem
   box(0.96, 0.28, 0.06, bumper, 0, 0.74, 1.84);
@@ -221,6 +234,39 @@ function bodyGeo(def: KartDef) {
   return g;
 }
 
+let sharedShadowTex: THREE.CanvasTexture | null = null;
+let sharedShadowGeo: THREE.PlaneGeometry | null = null;
+
+function getShadowOval(): THREE.Mesh {
+  if (!sharedShadowTex) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(18, 22, 34, 0.52)');
+    grad.addColorStop(0.58, 'rgba(18, 22, 34, 0.24)');
+    grad.addColorStop(1, 'rgba(18, 22, 34, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    sharedShadowTex = new THREE.CanvasTexture(c);
+  }
+  if (!sharedShadowGeo) {
+    sharedShadowGeo = new THREE.PlaneGeometry(1.9, 2.8);
+    sharedShadowGeo.rotateX(-Math.PI / 2);
+  }
+  const mat = new THREE.MeshBasicMaterial({
+    map: sharedShadowTex,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1
+  });
+  const m = new THREE.Mesh(sharedShadowGeo, mat);
+  m.renderOrder = 1;
+  return m;
+}
+
 export interface KartMesh {
   root: THREE.Group;
   tilt: THREE.Group;
@@ -230,6 +276,7 @@ export interface KartMesh {
   propeller: THREE.Object3D | null;
   flame: THREE.Mesh;
   shield: THREE.Mesh;
+  shadowBlob: THREE.Mesh;
   wr: number;
 }
 
@@ -244,6 +291,17 @@ export function buildKartMesh(driver: DriverDef, kart: KartDef): KartMesh {
   chassis.position.y = (kart.yOff ?? 0) * kart.scale;
   if (kart.ry) chassis.rotation.y = kart.ry;
   tilt.add(chassis);
+
+  // Dark solid underbody floor pan so jumps and angled views never reveal hollow undersides
+  if (!kart.customChassis && kart.id !== 'moped') {
+    const pan = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.1, 1.52),
+      toon({ color: 0x262933 })
+    );
+    pan.position.set(0, 0.14, -0.04);
+    pan.castShadow = true;
+    chassis.add(pan);
+  }
 
   const wheels: THREE.Object3D[] = [];
   const frontWheels: THREE.Object3D[] = [];
@@ -329,5 +387,8 @@ export function buildKartMesh(driver: DriverDef, kart: KartDef): KartMesh {
   shield.visible = false;
   tilt.add(shield);
 
-  return { root, tilt, rig, wheels, frontWheels, propeller, flame, shield, wr };
+  // Soft ground-projected contact shadow oval (added separately to world root so it stays glued during jumps!)
+  const shadowBlob = getShadowOval();
+
+  return { root, tilt, rig, wheels, frontWheels, propeller, flame, shield, shadowBlob, wr };
 }

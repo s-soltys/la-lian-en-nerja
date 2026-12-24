@@ -5,15 +5,6 @@ import type { StageDef, StageCtx, TrackPoint } from '../stage-types';
 
 const PI = Math.PI;
 
-function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
-}
-
-function smoothstep(a: number, b: number, x: number): number {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
 /**
  * Toy Room Speedway — Mario Kart Ribbon Road style!
  * Shrunk to toy size inside a giant colorful bedroom: starts on the city-rug speedway,
@@ -57,7 +48,7 @@ export const TOYS_STAGE: StageDef = {
   },
   song: 'chip',
   halfWidth: 6.8,
-  wallMargin: 2.2,
+  wallMargin: 0.4,
   grip: 0.94,
   offroadDrag: 0.78,
   roadStyle: 'toyroad',
@@ -92,63 +83,45 @@ export const TOYS_STAGE: StageDef = {
     [0.85, -1.2, 9.6],
   ],
   itemRows: [0.14, 0.45, 0.78, 0.94],
+  shortcuts: [{ uStart: 0.12, uEnd: 0.20, side: -1, extraWidth: 4.2, color: 0xffd23f }],
 
   terrain(x, z) {
-    // 1. Volcanic rocky play-mound rising up inside the west infield!
+    // 1. Flat green dino playmat rug with a darker circular rocky ring beneath the volcano!
     const vDist = Math.hypot(x - VOLCANO_X, z - VOLCANO_Z);
-    if (vDist < 24) {
-      const t = 1 - smoothstep(4.5, 24, vDist);
-      const y = t * t * 7.8;
-      const color = vDist < 12 ? 0x6b5c62 : vDist < 18 ? 0x8a7260 : 0x7fb356;
-      return { y, color, slopeColor: 0x4c4048 };
+    if (vDist < 22) {
+      const color = vDist < 15.2 ? 0x574c52 : vDist < 17.5 ? 0x6f9e4c : 0x7fb356;
+      return { y: 0.0, color, slopeColor: 0x5e8c40 };
     }
 
-    // 2. Blue plastic bath-tub water corner on the South-West!
+    // 2. Flat sky-blue splash mat beneath the bath-tub corner on the South-West
     const tubDist = Math.hypot(x - TUB_X, z - TUB_Z);
-    if (tubDist < 15.5) {
-      const k = 1 - smoothstep(10.5, 15.5, tubDist);
+    if (tubDist < 16.5) {
       return {
-        y: -1.4 * k,
-        color: tubDist < 13.5 ? 0x76c4eb : 0xa5ddf5,
+        y: 0.0,
+        color: tubDist < 14.0 ? 0x76c4eb : 0xa5ddf5,
         slopeColor: 0x52a6d6,
       };
     }
 
-    // 3. Raised colorful toy-block perimeter shelves near the bedroom walls
-    const edgeX = Math.max(0, Math.abs(x) - 76);
-    const edgeZ = Math.max(0, Math.abs(z) - 58);
-    const edge = Math.max(edgeX, edgeZ);
-    if (edge > 0) {
-      const step1 = smoothstep(0, 6, edge) * 3.8;
-      const step2 = smoothstep(10, 18, edge) * 4.4;
-      const band = ((Math.floor(x / 12) + Math.floor(z / 12)) % 4 + 4) % 4;
-      const shelfColors = [0xf2c66d, 0x8cc785, 0x7cb6e6, 0xf29688];
-      return {
-        y: step1 + step2,
-        color: edge > 8 ? shelfColors[band] : 0xdcb88a,
-        slopeColor: 0xc2925e,
-      };
-    }
-
-    // 4. Colorful inlaid green grass play-rug zone in the center-east infield
+    // 3. Colorful inlaid green grass play-rug zone in the center-east infield
     const inRug = x > -6 && x < 48 && z > -24 && z < 26;
     if (inRug) {
       const border = Math.min(x + 6, 48 - x, z + 24, 26 - z);
-      if (border < 1.6) return { y: 0.04, color: 0xd8483f };
-      if (border < 2.6) return { y: 0.04, color: 0xf4ead2 };
+      if (border < 1.6) return { y: 0.0, color: 0xd8483f };
+      if (border < 2.6) return { y: 0.0, color: 0xf4ead2 };
       const plaid = ((Math.floor(x / 4) + Math.floor(z / 4)) % 2 === 0) ? 0x86be62 : 0x7cb359;
-      return { y: 0.03, color: plaid };
+      return { y: 0.0, color: plaid };
     }
 
-    // 5. Pastel circular music play-mat on the South-East
+    // 4. Pastel circular music play-mat on the South-East
     const mDist = Math.hypot(x - 74, z - 36);
     if (mDist < 17) {
       const ring = Math.floor(mDist / 3.5) % 4;
       const cols = [0xf6c9d6, 0xfdeecb, 0xbfe3da, 0xcdd6f2];
-      return { y: 0.02, color: cols[ring] };
+      return { y: 0.0, color: cols[ring] };
     }
 
-    // 6. Warm oak wooden floor planks everywhere else
+    // 5. Warm oak wooden floor planks kept 100% flat all the way to the bedroom walls!
     const plank = Math.floor(z / 3.2) % 2 === 0 ? 0xdcb88a : 0xd3aa78;
     return { y: 0.0, color: plank, slopeColor: 0xb68a58 };
   },
@@ -222,7 +195,8 @@ export const TOYS_STAGE: StageDef = {
 };
 
 function buildBedroomEnclosure(ctx: StageCtx) {
-  const wallH = 44;
+  const wallH = 44.5; // Extends from y = -0.5 to y = 44.0 so no floor seams show
+  const wallMidY = wallH * 0.5 - 0.5;
   const wallW = 228;
   const wallD = 184;
   const northZ = -88;
@@ -244,15 +218,15 @@ function buildBedroomEnclosure(ctx: StageCtx) {
   for (let x = westX + stripeW * 0.5; x < eastX; x += stripeW) {
     if (x > -18 && x < 30) continue; // Window bay
     const m = new THREE.Mesh(stripeGeo, Math.round(x / stripeW) % 2 === 0 ? wallA : wallB);
-    m.position.set(x, wallH * 0.5, northZ);
+    m.position.set(x, wallMidY, northZ);
     ctx.add(m);
   }
   // Wall below & above window bay + sunny glowing window sky pane
-  const underWinGeo = new THREE.BoxGeometry(48, 12, 1.4);
+  const underWinGeo = new THREE.BoxGeometry(48, 12.5, 1.4);
   const winGlowGeo = new THREE.PlaneGeometry(44, 34);
   ctx.trackDisposable(underWinGeo, winGlowGeo);
   const underWin = new THREE.Mesh(underWinGeo, wallA);
-  underWin.position.set(6, 6, northZ);
+  underWin.position.set(6, 5.75, northZ);
   ctx.add(underWin);
   const winGlow = new THREE.Mesh(winGlowGeo, skyGlowMat);
   winGlow.position.set(6, 28, northZ - 1.2);
@@ -261,33 +235,33 @@ function buildBedroomEnclosure(ctx: StageCtx) {
   // Giant Bedroom Window (`okno_olb`) framed cleanly on the North wall!
   ctx.put('okno_olb', 6, 13.5, northZ + 1.0, 0, 1.65);
 
-  // South, West & East towering 44m walls
+  // South, West & East towering 44.5m walls reaching cleanly down to y = -0.5
   const southGeo = new THREE.BoxGeometry(wallW, wallH, 1.4);
   const sideGeo = new THREE.BoxGeometry(1.4, wallH, wallD);
   ctx.trackDisposable(southGeo, sideGeo);
 
   const southWall = new THREE.Mesh(southGeo, wallB);
-  southWall.position.set(0, wallH * 0.5, southZ);
+  southWall.position.set(0, wallMidY, southZ);
   ctx.add(southWall);
 
   const westWall = new THREE.Mesh(sideGeo, wallA);
-  westWall.position.set(westX, wallH * 0.5, 2);
+  westWall.position.set(westX, wallMidY, 2);
   ctx.add(westWall);
 
   const eastWall = new THREE.Mesh(sideGeo, wallB);
-  eastWall.position.set(eastX, wallH * 0.5, 2);
+  eastWall.position.set(eastX, wallMidY, 2);
   ctx.add(eastWall);
 
-  // Crisp cream wainscoting baseboards & molding rails wrapping all 4 walls!
-  const baseNSGeo = new THREE.BoxGeometry(wallW, 6.4, 1.8);
+  // Crisp cream wainscoting baseboards (reaching down to y = -0.5) & molding rails wrapping all 4 walls!
+  const baseNSGeo = new THREE.BoxGeometry(wallW, 6.9, 1.8);
   const trimNSGeo = new THREE.BoxGeometry(wallW, 0.75, 2.3);
-  const baseEWGeo = new THREE.BoxGeometry(1.8, 6.4, wallD);
+  const baseEWGeo = new THREE.BoxGeometry(1.8, 6.9, wallD);
   const trimEWGeo = new THREE.BoxGeometry(2.3, 0.75, wallD);
   ctx.trackDisposable(baseNSGeo, trimNSGeo, baseEWGeo, trimEWGeo);
 
   for (const z of [northZ + 0.9, southZ - 0.9]) {
     const b = new THREE.Mesh(baseNSGeo, skirtMat);
-    b.position.set(0, 3.2, z);
+    b.position.set(0, 2.95, z);
     const tr = new THREE.Mesh(trimNSGeo, railMat);
     tr.position.set(0, 6.6, z);
     ctx.add(b);
@@ -295,22 +269,65 @@ function buildBedroomEnclosure(ctx: StageCtx) {
   }
   for (const x of [westX + 0.9, eastX - 0.9]) {
     const b = new THREE.Mesh(baseEWGeo, skirtMat);
-    b.position.set(x, 3.2, 2);
+    b.position.set(x, 2.95, 2);
     const tr = new THREE.Mesh(trimEWGeo, railMat);
     tr.position.set(x, 6.6, 2);
     ctx.add(b);
     ctx.add(tr);
   }
+
+  // Gentle floating sunlit dust-mote sparkles drifting down from the giant North bedroom window!
+  const moteCount = 120;
+  const motePos = new Float32Array(moteCount * 3);
+  const motePhase = new Float32Array(moteCount);
+  for (let i = 0; i < moteCount; i++) {
+    motePos[i * 3] = -18 + Math.random() * 48;
+    motePos[i * 3 + 1] = 2 + Math.random() * 34;
+    motePos[i * 3 + 2] = northZ + 2 + Math.random() * 64;
+    motePhase[i] = Math.random() * PI * 2;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const dustMat = new THREE.PointsMaterial({
+    color: 0xfff6cf,
+    size: 0.65,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  });
+  ctx.trackDisposable(dustGeo, dustMat);
+  const dust = new THREE.Points(dustGeo, dustMat);
+  ctx.add(dust);
+  ctx.addAnim((t, dt) => {
+    const attr = dustGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < moteCount; i++) {
+      let y = attr.getY(i) - dt * (0.65 + (i % 4) * 0.2);
+      if (y < 1.2) y = 34 + (i % 5) * 0.5;
+      attr.setY(i, y);
+      attr.setX(i, attr.getX(i) + Math.sin(t * 0.9 + motePhase[i]) * dt * 0.35);
+      attr.setZ(i, attr.getZ(i) + Math.cos(t * 0.7 + motePhase[i]) * dt * 0.2);
+    }
+    attr.needsUpdate = true;
+    dustMat.opacity = 0.58 + Math.sin(t * 1.4) * 0.14;
+  });
 }
 
 function buildVolcanoZone(ctx: StageCtx) {
-  const vy = ctx.terrainY(VOLCANO_X, VOLCANO_Z);
-  const vScale = 2.45;
-  // Giant erupting toy volcano perched proudly atop the sculpted rocky mound!
-  ctx.put('wulkan', VOLCANO_X, vy - 0.8, VOLCANO_Z, 0.35, vScale);
+  const vScale = 2.65;
+  // Giant erupting toy volcano seated flush on the flat y = 0 green dino playmat!
+  ctx.put('wulkan', VOLCANO_X, -0.06, VOLCANO_Z, 0.35, vScale);
 
-  // Glowing molten lava crater disc pulsing at the summit!
-  const craterY = vy - 0.8 + 3.45 * vScale;
+  // Snug dark-rock circular skirt collar blending the volcano base seamlessly into the dino mat
+  const skirtGeo = new THREE.CylinderGeometry(13.2, 14.5, 0.7, 24);
+  const skirtMat = toon({ color: 0x4b4046 });
+  ctx.trackDisposable(skirtGeo, skirtMat);
+  const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+  skirt.position.set(VOLCANO_X, 0.2, VOLCANO_Z);
+  skirt.receiveShadow = skirt.castShadow = true;
+  ctx.add(skirt);
+
+  // Glowing molten lava crater disc pulsing flush inside the volcano summit!
+  const craterY = -0.06 + 3.55 * vScale;
   const lavaGeo = new THREE.CircleGeometry(3.2, 24);
   lavaGeo.rotateX(-PI / 2);
   const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff6b24 });
@@ -329,7 +346,7 @@ function buildVolcanoZone(ctx: StageCtx) {
   ctx.add(glowRing);
 
   // Erupting red/orange/gold lava sparks shooting skyward!
-  ctx.addEmitter(VOLCANO_X, craterY + 0.3, VOLCANO_Z, {
+  ctx.addEmitter(VOLCANO_X, craterY + 0.2, VOLCANO_Z, {
     color: [0xff3b24, 0xff8424, 0xffd84a],
     rate: 14,
     spread: 5.2,
@@ -338,7 +355,7 @@ function buildVolcanoZone(ctx: StageCtx) {
     life: 1.55,
     grav: 11.0,
   });
-  ctx.addEmitter(VOLCANO_X, craterY + 0.6, VOLCANO_Z, {
+  ctx.addEmitter(VOLCANO_X, craterY + 0.45, VOLCANO_Z, {
     color: [0xff551f, 0xffb338],
     rate: 9,
     spread: 3.0,
@@ -354,30 +371,30 @@ function buildVolcanoZone(ctx: StageCtx) {
     glowRing.scale.setScalar(1 + 0.05 * Math.cos(t * 4.1));
   });
 
-  // Giant toy dinosaurs (`dinek` / `dinek_f`), eggs (`jajo`) & plastic palms (`palma_plast`)!
+  // Giant toy dinosaurs (`dinek` / `dinek_f`), eggs (`jajo`) & plastic palms (`palma_plast`) on flat y = 0 dino mat!
   const dinoSpots: [string, number, number, number, number][] = [
-    ['dinek', VOLCANO_X - 14, VOLCANO_Z + 10, 0.9, 3.6],
+    ['dinek', VOLCANO_X - 11, VOLCANO_Z + 12, 0.9, 3.6],
     ['dinek_f', VOLCANO_X + 14, VOLCANO_Z + 12, -0.7, 3.4],
     ['dinek', VOLCANO_X - 11, VOLCANO_Z - 14, 2.2, 3.2],
     ['dinek_f', VOLCANO_X + 13, VOLCANO_Z - 12, -2.1, 3.5],
   ];
   for (const [id, x, z, ry, sc] of dinoSpots) {
     if (ctx.minClearance(x, z) < ctx.def.halfWidth + 2.2) continue;
-    addToyFigure(ctx, id, x, ctx.terrainY(x, z), z, ry, sc);
+    addToyFigure(ctx, id, x, 0, z, ry, sc);
   }
 
   const eggSpots: [number, number, number][] = [
-    [VOLCANO_X - 7, VOLCANO_Z + 15, 2.4],
-    [VOLCANO_X - 5.2, VOLCANO_Z + 16.2, 2.0],
+    [VOLCANO_X - 7, VOLCANO_Z + 16, 2.4],
+    [VOLCANO_X - 5.2, VOLCANO_Z + 17.2, 2.0],
     [VOLCANO_X + 9, VOLCANO_Z + 16, 2.3],
-    [VOLCANO_X + 10.6, VOLCANO_Z + 14.8, 1.9],
+    [VOLCANO_X + 10.6, VOLCANO_Z + 15.2, 1.9],
   ];
   for (const [x, z, sc] of eggSpots) {
-    ctx.placeOnTerrain('jajo', x, z, x * 0.7, sc, 2.2, 0.28 * sc);
+    ctx.placeGrounded('jajo', x, z, { ry: x * 0.7, scale: sc, minExtra: 2.2, sink: 0.02 });
   }
 
   const palmSpots: [number, number, number][] = [
-    [VOLCANO_X - 17, VOLCANO_Z - 4, 2.1],
+    [VOLCANO_X - 16.5, VOLCANO_Z - 4, 2.1],
     [VOLCANO_X - 15, VOLCANO_Z + 16, 1.9],
     [VOLCANO_X + 16, VOLCANO_Z + 4, 2.0],
     [VOLCANO_X + 15, VOLCANO_Z - 16, 1.85],
@@ -385,7 +402,7 @@ function buildVolcanoZone(ctx: StageCtx) {
     [VOLCANO_X + 3, VOLCANO_Z + 18, 1.95],
   ];
   for (const [x, z, sc] of palmSpots) {
-    ctx.placeOnTerrain('palma_plast', x, z, x * 1.1, sc, 2.6, 0.22 * sc);
+    ctx.placeGrounded('palma_plast', x, z, { ry: x * 1.1, scale: sc, minExtra: 2.6, sink: 0.02 });
   }
 }
 
@@ -464,12 +481,12 @@ function buildAnimatedToyTrain(ctx: StageCtx) {
   }
 
   // Cute toy train station platform & tiny city houses inside the train oval!
-  ctx.put('chatka_a', tcx - 7, ctx.terrainY(tcx - 7, tcz - 3), tcz - 3, 0.2, 1.35);
-  ctx.put('chatka_b', tcx + 5, ctx.terrainY(tcx + 5, tcz - 4), tcz - 4, -0.35, 1.35);
-  ctx.put('chatka_c', tcx - 1, ctx.terrainY(tcx - 1, tcz + 5), tcz + 5, PI + 0.15, 1.35);
-  ctx.put('drzewko_plast', tcx - 11, ctx.terrainY(tcx - 11, tcz + 3), tcz + 3, 0.5, 1.5);
-  ctx.put('drzewko_plast', tcx + 11, ctx.terrainY(tcx + 11, tcz + 2), tcz + 2, 1.4, 1.45);
-  ctx.put('swiatla', tcx - 2, ctx.terrainY(tcx - 2, tcz - 9), tcz - 9, 0.0, 1.4);
+  ctx.placeGrounded('chatka_a', tcx - 7, tcz - 3, { ry: 0.2, scale: 1.35, minExtra: 0, sink: 0.02 });
+  ctx.placeGrounded('chatka_b', tcx + 5, tcz - 4, { ry: -0.35, scale: 1.35, minExtra: 0, sink: 0.02 });
+  ctx.placeGrounded('chatka_c', tcx - 1, tcz + 5, { ry: PI + 0.15, scale: 1.35, minExtra: 0, sink: 0.02 });
+  ctx.placeGrounded('drzewko_plast', tcx - 11, tcz + 3, { ry: 0.5, scale: 1.5, minExtra: 0, sink: 0.02 });
+  ctx.placeGrounded('drzewko_plast', tcx + 11, tcz + 2, { ry: 1.4, scale: 1.45, minExtra: 0, sink: 0.02 });
+  ctx.placeGrounded('swiatla', tcx - 2, tcz - 9, { ry: 0.0, scale: 1.4, minExtra: 0, sink: 0.02 });
 
   // Puffing white steam clouds over the locomotive chimney!
   const puffGeo = new THREE.SphereGeometry(0.45, 8, 8);
@@ -546,22 +563,21 @@ function buildBedroomFurniture(ctx: StageCtx) {
       ctx.put(bookIds[(stack * 2 + layer) % 5], bx, by, bz, (layer - 1) * 0.06, bookScale);
     }
   }
-  // Extra giant books resting flat around the room perimeter
-  ctx.placeOnTerrain('ksiazka_b', -44, -74, 0.35, 2.8, 4.0);
-  ctx.placeOnTerrain('ksiazka_d', 86, -42, -0.5, 2.6, 4.0);
+  // Extra giant books resting flat on y = 0 around the room perimeter
+  ctx.placeGrounded('ksiazka_b', -44, -74, { ry: 0.35, scale: 2.8, minExtra: 4.0, sink: 0.02 });
+  ctx.placeGrounded('ksiazka_d', 86, -42, { ry: -0.5, scale: 2.6, minExtra: 4.0, sink: 0.02 });
 
-  // 3. Giant Dollhouse (`domek_dol` + `domek_gora` + `domek_dach`) along the East wall facing the climb!
+  // 3. Giant Dollhouse (`domek_dol` + `domek_gora` + `domek_dach`) seated solidly at y = 0.0!
   const houseX = 92;
   const houseZ = 0;
-  const houseY = ctx.terrainY(houseX, houseZ);
   const houseScale = 1.55;
-  ctx.put('domek_dol', houseX, houseY, houseZ, -PI / 2, houseScale);
-  ctx.put('domek_gora', houseX, houseY, houseZ, -PI / 2, houseScale);
-  ctx.put('domek_dach', houseX, houseY, houseZ, -PI / 2, houseScale);
+  ctx.put('domek_dol', houseX, 0, houseZ, -PI / 2, houseScale);
+  ctx.put('domek_gora', houseX, 0, houseZ, -PI / 2, houseScale);
+  ctx.put('domek_dach', houseX, 0, houseZ, -PI / 2, houseScale);
 
   // 4. Giant Toy Chest (`skrzynia`) & Giant Teddy (`mis_olb`) watching over the South straight!
-  ctx.placeOnTerrain('skrzynia', 18, 70, PI - 0.15, 2.35, 4.5);
-  ctx.placeOnTerrain('mis_olb', -14, 70, PI + 0.25, 1.85, 4.5);
+  ctx.placeGrounded('skrzynia', 18, 70, { ry: PI - 0.15, scale: 2.35, minExtra: 4.5, sink: 0.02 });
+  ctx.placeGrounded('mis_olb', -14, 70, { ry: PI + 0.25, scale: 1.85, minExtra: 4.5, sink: 0.02 });
 }
 
 function buildToyZonesAndProps(ctx: StageCtx) {
@@ -583,9 +599,8 @@ function buildToyZonesAndProps(ctx: StageCtx) {
   };
   for (const [tx, tz, c, sc] of castleTowers) {
     if (ctx.minClearance(tx, tz) < ctx.def.halfWidth + 3.0) continue;
-    const ty = ctx.terrainY(tx, tz);
-    ctx.put(`walec_${c}`, tx, ty, tz, 0, sc);
-    ctx.put(`stozek_${nextCol[c]}`, tx, ty + 4.0 * sc, tz, 0, sc * 0.92);
+    ctx.put(`walec_${c}`, tx, 0, tz, 0, sc);
+    ctx.put(`stozek_${nextCol[c]}`, tx, 3.88 * sc, tz, 0, sc * 0.92);
   }
 
   // Giant wooden-block decorative gate arches beside the start straight & SE turn
@@ -595,10 +610,10 @@ function buildToyZonesAndProps(ctx: StageCtx) {
     ['luk_y', -36, 58, 0.2, 2.0],
   ];
   for (const [id, x, z, ry, sc] of blockArches) {
-    ctx.placeOnTerrain(id, x, z, ry, sc, 3.2);
+    ctx.placeGrounded(id, x, z, { ry, scale: sc, minExtra: 3.2, sink: 0.02 });
   }
 
-  // Scattered giant alphabet blocks, planks & roofs along the bedroom floor
+  // Scattered giant alphabet blocks, planks & roofs along the flat bedroom floor
   const blockIds = ['blok_a', 'blok_b', 'blok_c', 'blok_d', 'blok_e', 'blok_f'] as const;
   const blockSpots: [number, number, number, number][] = [
     [-8, 56, 0.3, 2.0],
@@ -611,44 +626,47 @@ function buildToyZonesAndProps(ctx: StageCtx) {
     [10, -64, -0.3, 2.0],
   ];
   blockSpots.forEach(([x, z, ry, sc], i) => {
-    const obj = ctx.placeOnTerrain(blockIds[i % blockIds.length], x, z, ry, sc, 3.0);
+    const obj = ctx.placeGrounded(blockIds[i % blockIds.length], x, z, { ry, scale: sc, minExtra: 3.0, sink: 0.02 });
     if (obj && i % 2 === 0) {
-      const topY = ctx.terrainY(x, z) + 2.02 * sc;
       const roofCols = ['dach_r', 'dach_b', 'dach_y', 'dach_g'] as const;
-      ctx.put(roofCols[i % 4], x, topY, z, ry, sc * 0.85);
+      ctx.put(roofCols[i % 4], x, 1.98 * sc, z, ry, sc * 0.85);
     }
   });
-  ctx.placeOnTerrain('deska_r', 66, 48, 0.5, 2.1, 3.2);
-  ctx.placeOnTerrain('deska_b', -28, 62, -0.3, 2.1, 3.2);
-  ctx.placeOnTerrain('deska_y', 82, -18, 1.2, 2.1, 3.2);
-  ctx.placeOnTerrain('deska_g', -76, -18, 0.9, 2.1, 3.2);
+  ctx.placeGrounded('deska_r', 66, 48, { ry: 0.5, scale: 2.1, minExtra: 3.2, sink: 0.02 });
+  ctx.placeGrounded('deska_b', -28, 62, { ry: -0.3, scale: 2.1, minExtra: 3.2, sink: 0.02 });
+  ctx.placeGrounded('deska_y', 82, -18, { ry: 1.2, scale: 2.1, minExtra: 3.2, sink: 0.02 });
+  ctx.placeGrounded('deska_g', -76, -18, { ry: 0.9, scale: 2.1, minExtra: 3.2, sink: 0.02 });
 
-  // 2. City-Rug Street Props along the South Speedway (`garaz`, `dystrybutor`, `chatka_*`, `swiatla`, `znak_*`)
-  ctx.placeOnTerrain('garaz', -4, 30, 0, 1.4, 3.6);
-  ctx.placeOnTerrain('dystrybutor', 5, 31, -0.3, 1.55, 2.6);
-  ctx.placeOnTerrain('chatka_a', -24, 30, 0.1, 1.5, 3.2);
-  ctx.placeOnTerrain('chatka_c', 36, 30, -0.2, 1.5, 3.2);
+  // 2. City-Rug Street Props along the South Speedway (kept clear of the [0.12, 0.20] side -1 shortcut bay!)
+  ctx.placeGrounded('garaz', -4, 30, { ry: 0, scale: 1.4, minExtra: 3.6, sink: 0.02 });
+  ctx.placeGrounded('dystrybutor', 5, 31, { ry: -0.3, scale: 1.55, minExtra: 2.6, sink: 0.02 });
+  ctx.placeGrounded('chatka_a', -24, 30, { ry: 0.1, scale: 1.5, minExtra: 3.2, sink: 0.02 });
+  ctx.placeGrounded('chatka_c', 31, 22, { ry: -0.2, scale: 1.5, minExtra: 3.2, sink: 0.02 });
   ctx.placeAlong('swiatla', 0.02, -9.0, { scale: 1.45, minExtra: 1.6 });
   ctx.placeAlong('znak_stop', 0.12, 9.0, { scale: 1.45, ryOff: PI, minExtra: 1.6 });
   ctx.placeAlong('znak_p', 0.95, 9.0, { scale: 1.45, minExtra: 1.6 });
-  for (const [x, z] of [[12, 31], [-14, 31], [44, 24], [-34, 28]] as [number, number][]) {
-    ctx.placeOnTerrain('drzewko_plast', x, z, x * 0.6, 1.45, 2.6);
+  for (const [x, z] of [[12, 31], [-14, 31], [26, 22], [-34, 28]] as [number, number][]) {
+    ctx.placeGrounded('drzewko_plast', x, z, { ry: x * 0.6, scale: 1.45, minExtra: 2.6, sink: 0.02 });
   }
 
   // 3. Music & Spinning Top Corner on the South-East (`beben_olb`, `bak_olb`, `pozytywka`, `pajac`)
-  ctx.placeOnTerrain('beben_olb', 72, 34, 0.2, 2.25, 4.0);
-  ctx.placeOnTerrain('pozytywka', 80, 48, -0.4, 1.75, 4.0);
-  ctx.placeOnTerrain('pajac_pudlo', 58, 54, -0.5, 2.2, 3.2);
-  ctx.placeOnTerrain('pajac', 58, 54, -0.5, 2.2, 3.2, 1.8);
+  ctx.placeGrounded('beben_olb', 72, 34, { ry: 0.2, scale: 2.25, minExtra: 4.0, sink: 0.02 });
+  ctx.placeGrounded('pozytywka', 80, 48, { ry: -0.4, scale: 1.75, minExtra: 4.0, sink: 0.02 });
+  const jackBox = ctx.placeGrounded('pajac_pudlo', 58, 54, { ry: -0.5, scale: 2.2, minExtra: 3.2, sink: 0.02 });
+  if (jackBox) {
+    ctx.put('pajac', 58, 0.75 * 2.2, 54, -0.5, 2.2);
+  }
 
-  // Giant Spinning Top (`bak_olb`) spinning continuously right beside the SE bend!
+  // Giant Spinning Top (`bak_olb`) seated on y = 0 and spinning continuously right beside the SE bend!
   const topX = 64;
   const topZ = 48;
-  const topY = ctx.terrainY(topX, topZ);
   const topPivot = new THREE.Group();
-  topPivot.position.set(topX, topY, topZ);
+  topPivot.position.set(topX, 0, topZ);
   const topMesh = kPart('bak_olb');
+  if (!topMesh.geometry.boundingBox) topMesh.geometry.computeBoundingBox();
+  const topMinY = topMesh.geometry.boundingBox!.min.y;
   topMesh.scale.setScalar(2.35);
+  topMesh.position.y = -topMinY * 2.35;
   topPivot.add(topMesh);
   ctx.add(topPivot);
   ctx.addAnim((t, dt) => {
@@ -667,33 +685,58 @@ function buildToyZonesAndProps(ctx: StageCtx) {
     ['kredka_olb_o', -22, 64, 0.08, 2.1],
   ];
   for (const [id, x, z, ry, sc] of crayons) {
-    ctx.placeOnTerrain(id, x, z, ry, sc, 3.0, 0.05);
+    ctx.placeGrounded(id, x, z, { ry, scale: sc, minExtra: 3.0, sink: 0.02 });
   }
-  ctx.placeOnTerrain('olowek_olb', -44, 72, 0.12, 1.85, 4.0, 0.15);
-  ctx.placeOnTerrain('szpulka', -68, 22, 0.2, 2.3, 3.0);
-  ctx.placeOnTerrain('szpulka', -72, 16, 0.7, 1.9, 3.0);
-  ctx.placeOnTerrain('szpulka', 52, 64, 0.1, 2.1, 3.0);
+  ctx.placeGrounded('olowek_olb', -44, 72, { ry: 0.12, scale: 1.85, minExtra: 4.0, sink: 0.02 });
+  ctx.placeGrounded('szpulka', -68, 22, { ry: 0.2, scale: 2.3, minExtra: 3.0, sink: 0.02 });
+  ctx.placeGrounded('szpulka', -72, 16, { ry: 0.7, scale: 1.9, minExtra: 3.0, sink: 0.02 });
+  ctx.placeGrounded('szpulka', 52, 64, { ry: 0.1, scale: 2.1, minExtra: 3.0, sink: 0.02 });
 
-  // 5. Blue Bath-Tub Water Corner (`miska` + translucent water disc + giant rubber ducks & octopus!)
-  const tubY = ctx.terrainY(TUB_X, TUB_Z);
-  ctx.put('miska', TUB_X, tubY + 1.1, TUB_Z, 0, 12.5);
-  const waterGeo = new THREE.CircleGeometry(13.2, 36);
+  // 5. Blue Bath-Tub Water Corner (chunky rounded plastic tub wall ring on y = 0 + water disc at y = 0.55!)
+  const tubWallGeo = new THREE.CylinderGeometry(14.0, 14.4, 1.35, 36, 1, true);
+  const tubRimGeo = new THREE.TorusGeometry(14.0, 0.72, 12, 36);
+  tubRimGeo.rotateX(PI / 2);
+  const tubMat = toon({ color: 0xf4f9ff, side: THREE.DoubleSide });
+  const tubRimMat = toon({ color: 0x7ec8ed });
+  ctx.trackDisposable(tubWallGeo, tubRimGeo, tubMat, tubRimMat);
+  const tubWall = new THREE.Mesh(tubWallGeo, tubMat);
+  tubWall.position.set(TUB_X, 0.675, TUB_Z);
+  tubWall.castShadow = tubWall.receiveShadow = true;
+  ctx.add(tubWall);
+  const tubRim = new THREE.Mesh(tubRimGeo, tubRimMat);
+  tubRim.position.set(TUB_X, 1.32, TUB_Z);
+  tubRim.castShadow = tubRim.receiveShadow = true;
+  ctx.add(tubRim);
+
+  const waterY = 0.55;
+  const waterGeo = new THREE.CircleGeometry(13.85, 36);
   waterGeo.rotateX(-PI / 2);
-  const waterMat = toon({ color: 0x7fd4f0, transparent: true, opacity: 0.68 });
+  const waterMat = toon({ color: 0x7fd4f0, transparent: true, opacity: 0.72 });
   ctx.trackDisposable(waterGeo, waterMat);
   const water = new THREE.Mesh(waterGeo, waterMat);
-  water.position.set(TUB_X, tubY + 0.95, TUB_Z);
+  water.position.set(TUB_X, waterY, TUB_Z);
   ctx.add(water);
 
-  // Giant rubber ducks & octopus bobbing happily in the bath-tub!
-  const duckA = ctx.put('kaczka', TUB_X - 3.5, tubY + 2.2, TUB_Z - 2, 0.7, 4.2);
-  const duckB = ctx.put('kaczka_b', TUB_X + 4.2, tubY + 2.0, TUB_Z + 3.2, -1.1, 3.4);
-  const octo = ctx.put('osmiornica', TUB_X + 1.2, tubY + 2.3, TUB_Z - 5.2, 0.2, 3.6);
+  // Giant rubber ducks & octopus bobbing happily RIGHT on the y = 0.55 water surface!
+  const placeFloater = (id: string, x: number, z: number, ry: number, sc: number) => {
+    const m = kPart(id);
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const minY = m.geometry.boundingBox!.min.y;
+    const baseY = waterY - minY * sc * 0.72;
+    m.position.set(x, baseY, z);
+    m.rotation.y = ry;
+    m.scale.setScalar(sc);
+    ctx.add(m);
+    return { mesh: m, baseY };
+  };
+  const duckA = placeFloater('kaczka', TUB_X - 3.5, TUB_Z - 2, 0.7, 4.2);
+  const duckB = placeFloater('kaczka_b', TUB_X + 4.2, TUB_Z + 3.2, -1.1, 3.4);
+  const octo = placeFloater('osmiornica', TUB_X + 1.2, TUB_Z - 5.2, 0.2, 3.6);
   ctx.addAnim((t) => {
-    duckA.position.y = tubY + 2.2 + Math.sin(t * 2.4) * 0.28;
-    duckB.position.y = tubY + 2.0 + Math.cos(t * 2.8 + 1) * 0.24;
-    octo.position.y = tubY + 2.3 + Math.sin(t * 2.0 + 2) * 0.22;
-    octo.rotation.y = 0.2 + Math.sin(t * 1.1) * 0.35;
+    duckA.mesh.position.y = duckA.baseY + Math.sin(t * 2.4) * 0.14;
+    duckB.mesh.position.y = duckB.baseY + Math.cos(t * 2.8 + 1) * 0.12;
+    octo.mesh.position.y = octo.baseY + Math.sin(t * 2.0 + 2) * 0.11;
+    octo.mesh.rotation.y = 0.2 + Math.sin(t * 1.1) * 0.35;
   });
 }
 
@@ -706,7 +749,7 @@ function buildToySpectators(ctx: StageCtx) {
     ['misio', 0.04, 9.2, 2.2],
     ['kaczka', 0.10, 9.2, 2.1],
     ['osmiornica', 0.16, 9.4, 2.0],
-    ['robocik', 0.22, -9.2, 2.3],
+    ['robocik', 0.24, -9.2, 2.3],
     ['misio', 0.26, 9.4, 2.2],
     ['dinek', 0.72, -9.4, 2.4],
     ['dinek_f', 0.76, -9.4, 2.3],

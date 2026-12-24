@@ -5,6 +5,7 @@ import { loadKartAssets } from './assets';
 import { kartLang, kt } from './i18n';
 import { RaceWorld } from './race';
 import { DRIVERS } from './roster';
+import { KartSound } from './sound';
 import { STAGES } from './tracks';
 import { KartUI } from './ui';
 import { KartView } from './view';
@@ -12,13 +13,13 @@ import { KartView } from './view';
 const STEP = 1 / 60;
 
 /**
- * Lazy-loaded entry point for Super Kart mode (`?game=kart`).
+ * Lazy-loaded entry point for Super Kart mode (`/kart/`).
  * Shares core input/audio/look and baked .pakz assets without touching the main adventure game.
  */
 export async function bootKart() {
   document.documentElement.lang = kartLang;
   audio.rec.configure(kartLang === 'pl' ? 'voz-pl' : 'voz');
-  const loadEl = document.querySelector('#loading')!;
+  const loadEl = document.querySelector<HTMLElement>('#loading')!;
   if (loadEl.firstChild) loadEl.firstChild.textContent = '🏎️';
   const bar = document.querySelector<HTMLElement>('#loading i')!;
   document.querySelector('#loading span')!.textContent = kt('loading');
@@ -31,7 +32,9 @@ export async function bootKart() {
   ]);
   audio.warm();
 
+  const kartSound = new KartSound();
   const world = new RaceWorld(0);
+  world.sound = kartSound;
   const view = new KartView(document.querySelector('canvas')!, world);
   const ui = new KartUI(world);
 
@@ -41,11 +44,19 @@ export async function bootKart() {
 
   input.onJoin = slot => {
     wake();
+    if (slot === 1) ui.enableTwoPlayers();
     const drv = DRIVERS[ui.picks[slot as 0 | 1]?.driverIdx ?? slot];
     if (drv) audio.rec.say(drv.id, '', 'ola', 0.9, 0);
   };
 
+  const syncViewMeta = () => {
+    view.lobbyStep = ui.step;
+    view.showroomPlayers = ui.showTwoPlayers ? 2 : 1;
+    world.smartSteer = ui.smartSteer;
+  };
+
   const refreshPreview = () => {
+    syncViewMeta();
     if (world.phase !== 'lobby') return;
     world.loadStage(ui.stageIdx, ui.buildPreviewConfigs(), false);
     view.snap();
@@ -53,6 +64,8 @@ export async function bootKart() {
 
   const startRace = (stageIdx: number) => {
     wake();
+    world.smartSteer = ui.smartSteer;
+    ui.resetHudTimers();
     world.loadStage(stageIdx, ui.buildConfigs(), true);
     view.snap();
     ui.setPaused(false);
@@ -60,6 +73,7 @@ export async function bootKart() {
   };
 
   ui.onPreviewChange = refreshPreview;
+  ui.onStepChange = () => syncViewMeta();
 
   ui.onStartRace = () => {
     world.cupMode = ui.cupMode;
@@ -102,9 +116,22 @@ export async function bootKart() {
 
   world.onFinalLap = slot => {
     ui.flashFinalLap(slot);
+    ui.showCallout(slot, 'finalLap');
   };
 
-  // Initial 3D lobby grid preview
+  world.onCallout = (slot, key) => {
+    ui.showCallout(slot, key);
+  };
+
+  world.onBoostPunch = (slot, strength) => {
+    view.punch(slot, strength);
+  };
+
+  world.onOvertake = slot => {
+    ui.popRank(slot);
+  };
+
+  // Initial 3D lobby hero showroom
   refreshPreview();
   ui.setPhase('lobby');
 
@@ -132,8 +159,8 @@ export async function bootKart() {
     const wasPaused = ui.paused;
     const wasPhase = world.phase;
     ui.update(dt);
+    syncViewMeta();
 
-    // Consume menu presses so they never leak into driving on the same frame
     if (ui.paused || wasPaused || world.phase !== wasPhase || world.phase === 'lobby' || world.phase === 'finish' || world.phase === 'podium') {
       for (const c of input.state) {
         for (const k in c.hit) c.hit[k as keyof typeof c.hit] = false;
@@ -156,13 +183,17 @@ export async function bootKart() {
       if (first) {
         for (const i of [0, 1] as const) held[i] = { ...held[i], ...pickHits(i) };
       }
+      world.interpolate(acc / STEP);
       world.frame(dt);
     }
 
+    kartSound.update(dt, world, ui.paused);
     view.render(ui.paused ? 0 : dt);
   };
 
   requestAnimationFrame(loop);
-  Object.assign(window, { kart: { world, view, ui, input, audio, STAGES, DRIVERS } });
+  Object.assign(window, { kart: { world, view, ui, input, audio, kartSound, STAGES, DRIVERS } });
   document.body.classList.add('ready');
+  // Fully remove loading curtain after fade so it never ghosts over the 3D showroom
+  setTimeout(() => { loadEl.style.display = 'none'; }, 420);
 }

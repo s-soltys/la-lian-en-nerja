@@ -1,10 +1,11 @@
 import { audio } from '@kids/core/audio';
 import { input } from '@kids/core/input';
-import { goHub } from '@kids/core/paths';
+import { ASSET_BASE, goHub } from '@kids/core/paths';
 import { KART_LANGS, kartLang, kt, setKartLang, type KartKey } from './i18n';
 import { ITEM_ICON, LAPS, type RaceWorld, type RacerConfig } from './race';
-import { DRIVERS, KARTS, kartName } from './roster';
-import { STAGES, stageName, stageSub } from './tracks';
+import { DRIVERS, KARTS, kartName, type DriverId } from './roster';
+import { STAGES, stageName } from './tracks';
+import type { LobbyStep } from './view';
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const MEDALS = ['🥇', '🥈', '🥉', '4️⃣'];
@@ -27,6 +28,55 @@ export function goMainGame() {
   goHub();
 }
 
+/** Expressive custom cartoon SVG portraits so 5-year-olds immediately recognize each family character! */
+function driverSvg(id: DriverId): string {
+  switch (id) {
+    case 'gaia':
+      return `<svg viewBox="0 0 80 80" aria-hidden="true">
+        <circle cx="40" cy="40" r="38" fill="#ffd6ea"/>
+        <circle cx="22" cy="34" r="12" fill="#e6a64d"/><circle cx="58" cy="34" r="12" fill="#e6a64d"/>
+        <circle cx="21" cy="24" r="5" fill="#ec5ea6"/><circle cx="59" cy="24" r="5" fill="#ec5ea6"/>
+        <circle cx="40" cy="44" r="22" fill="#ffdfc4"/>
+        <path d="M18 40 Q40 16 62 40 Q56 26 40 26 Q24 26 18 40Z" fill="#f0b65a"/>
+        <circle cx="32" cy="44" r="3.4" fill="#2d2b35"/><circle cx="48" cy="44" r="3.4" fill="#2d2b35"/>
+        <circle cx="33.1" cy="42.7" r="1.2" fill="#fff"/><circle cx="49.1" cy="42.7" r="1.2" fill="#fff"/>
+        <circle cx="26" cy="51" r="4" fill="#ff9ac4" opacity=".6"/><circle cx="54" cy="51" r="4" fill="#ff9ac4" opacity=".6"/>
+        <path d="M32 54 Q40 62 48 54" stroke="#b8446c" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      </svg>`;
+    case 'elian':
+      return `<svg viewBox="0 0 80 80" aria-hidden="true">
+        <circle cx="40" cy="40" r="38" fill="#ccf4ef"/>
+        <circle cx="40" cy="44" r="22" fill="#ffe1c4"/>
+        <path d="M17 42 Q20 15 41 16 Q60 15 63 42 L58 31 L48 26 L38 32 L28 26 L20 33Z" fill="#e8c36c"/>
+        <circle cx="32" cy="45" r="3.4" fill="#2d2b35"/><circle cx="48" cy="45" r="3.4" fill="#2d2b35"/>
+        <circle cx="33.1" cy="43.7" r="1.2" fill="#fff"/><circle cx="49.1" cy="43.7" r="1.2" fill="#fff"/>
+        <circle cx="26" cy="52" r="3.8" fill="#ff9e9e" opacity=".45"/><circle cx="54" cy="52" r="3.8" fill="#ff9e9e" opacity=".45"/>
+        <path d="M31 54 Q40 63 49 54" stroke="#237a72" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      </svg>`;
+    case 'marta':
+      return `<svg viewBox="0 0 80 80" aria-hidden="true">
+        <circle cx="40" cy="40" r="38" fill="#ffe6c7"/>
+        <path d="M15 58 Q14 18 40 16 Q66 18 65 58 L58 58 L58 38 Q40 24 22 38 L22 58Z" fill="#7a4e32"/>
+        <circle cx="40" cy="44" r="21" fill="#f7d2b4"/>
+        <circle cx="32" cy="44" r="3.3" fill="#2d2b35"/><circle cx="48" cy="44" r="3.3" fill="#2d2b35"/>
+        <circle cx="33" cy="42.8" r="1.1" fill="#fff"/><circle cx="49" cy="42.8" r="1.1" fill="#fff"/>
+        <circle cx="26" cy="51" r="4" fill="#f08f35" opacity=".45"/><circle cx="54" cy="51" r="4" fill="#f08f35" opacity=".45"/>
+        <path d="M32 54 Q40 61 48 54" stroke="#a64f2b" stroke-width="3.1" fill="none" stroke-linecap="round"/>
+      </svg>`;
+    case 'hektor':
+      return `<svg viewBox="0 0 80 80" aria-hidden="true">
+        <circle cx="40" cy="40" r="38" fill="#d9e5ff"/>
+        <circle cx="40" cy="44" r="22" fill="#f4cda9"/>
+        <path d="M18 39 Q22 18 40 17 Q58 18 62 39 Q54 27 40 27 Q26 27 18 39Z" fill="#4f3d33"/>
+        <rect x="24" y="39" width="14" height="10" rx="4" fill="none" stroke="#2f3e66" stroke-width="2.5"/>
+        <rect x="42" y="39" width="14" height="10" rx="4" fill="none" stroke="#2f3e66" stroke-width="2.5"/>
+        <line x1="38" y1="43" x2="42" y2="43" stroke="#2f3e66" stroke-width="2.5"/>
+        <circle cx="31" cy="44" r="2.8" fill="#2d2b35"/><circle cx="49" cy="44" r="2.8" fill="#2d2b35"/>
+        <path d="M33 55 Q40 61 47 55" stroke="#42589c" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>`;
+  }
+}
+
 export interface PlayerPick {
   driverIdx: number;
   kartIdx: number;
@@ -35,8 +85,12 @@ export interface PlayerPick {
 
 export class KartUI {
   paused = false;
+  settingsOpen = false;
   cupMode = false;
   stageIdx = 0;
+  smartSteer = true;
+  step: LobbyStep = 'driver';
+  showTwoPlayers = false;
   picks: [PlayerPick, PlayerPick] = [
     { driverIdx: 0, kartIdx: DRIVERS[0].defaultKart, autoGas: true },
     { driverIdx: 1, kartIdx: DRIVERS[1].defaultKart, autoGas: true }
@@ -50,8 +104,12 @@ export class KartUI {
   private miniCanvas!: HTMLCanvasElement;
   private miniCtx!: CanvasRenderingContext2D;
   private finalBanner: [number, number] = [0, 0];
+  private calloutTimer: [number, number] = [0, 0];
+  private calloutKey: [KartKey, KartKey] = ['turbo', 'turbo'];
+  private rankPopTimer: [number, number] = [0, 0];
 
   onPreviewChange: () => void = () => {};
+  onStepChange: () => void = () => {};
   onStartRace: () => void = () => {};
   onNextCupStage: () => void = () => {};
   onRestartRace: () => void = () => {};
@@ -60,38 +118,36 @@ export class KartUI {
   constructor(private world: RaceWorld) {
     document.body.classList.add('kart-mode');
     $('#ui').innerHTML = `
-      <div class="k-root" data-phase="lobby">
+      <div class="k-root" data-phase="lobby" data-step="driver">
         <section id="k-lobby">
           <div class="k-top">
-            <nav class="games">
-              <button data-g="main"></button>
-              <button class="on" data-g="kart"></button>
-            </nav>
-            <nav class="langs" id="k-langs"></nav>
+            <button id="k-home" class="k-pill"></button>
+            <div class="k-steps" id="k-steps">
+              <button data-st="driver">1</button>
+              <button data-st="kart">2</button>
+              <button data-st="stage">3</button>
+            </div>
+            <div class="k-top-r">
+              <button id="k-p2-btn" class="k-pill"></button>
+              <button id="k-gear" class="k-pill k-icon-btn" aria-label="Settings">⚙️</button>
+            </div>
           </div>
-          <header class="k-head">
-            <h1><span></span><em></em></h1>
-            <p class="k-sub"></p>
-          </header>
-          <div class="k-cards">
-            <article id="kp0" class="k-card"></article>
-            <article id="kp1" class="k-card"></article>
-          </div>
-          <div class="k-setup">
-            <div class="k-modes" id="k-modes"></div>
-            <div class="k-stages" id="k-stages"></div>
-          </div>
-          <div class="k-go-wrap">
-            <button id="k-go" class="k-go"></button>
-            <p class="k-tip" id="k-tip"></p>
-          </div>
+
+          <div id="k-settings" class="k-popover" hidden></div>
+
+          <div class="k-step-title" id="k-step-title"></div>
+
+          <div id="k-dock"></div>
         </section>
 
         <section id="k-hud">
           <div class="k-split-line"></div>
           <div id="kh0" class="k-pane"></div>
           <div id="kh1" class="k-pane"></div>
-          <div id="k-count"></div>
+          <div id="k-count-wrap">
+            <div class="k-lights" id="k-lights"><i></i><i></i><i></i></div>
+            <div id="k-count"></div>
+          </div>
           <canvas id="k-mini" width="160" height="160"></canvas>
         </section>
 
@@ -110,25 +166,52 @@ export class KartUI {
             <div id="k-pause-list" class="k-menu"></div>
           </div>
         </section>
-
-        <button id="k-fs" type="button" hidden>⛶</button>
       </div>
     `;
 
     this.miniCanvas = $('#k-mini') as HTMLCanvasElement;
     this.miniCtx = this.miniCanvas.getContext('2d')!;
 
-    $('[data-g="main"]').onclick = () => goMainGame();
-    $('#k-go').onclick = () => {
-      if (!input.count) input.slots[0] = { type: 'keys', index: 0, half: 'all', id: 'keys' };
-      this.onStartRace();
+    $('#k-home').onclick = () => goMainGame();
+    $('#k-p2-btn').onclick = () => {
+      this.showTwoPlayers = !this.showTwoPlayers;
+      if (this.showTwoPlayers && !input.slots[1]) {
+        // Assign second keyboard layout immediately if no second Joy-Con is attached
+        input.slots[1] = { type: 'keys', index: 1, half: 'all', id: 'keys2' };
+      } else if (!this.showTwoPlayers && input.slots[1]?.type === 'keys') {
+        input.slots[1] = null;
+      }
+      audio.grab();
+      this.onStepChange();
+      this.renderLobby(true);
     };
-    if (canFull()) {
-      const fs = $('#k-fs');
-      fs.hidden = false;
-      fs.onclick = () => { toggleFull(); fs.blur(); };
-    }
+    $('#k-gear').onclick = () => {
+      this.settingsOpen = !this.settingsOpen;
+      this.renderSettings();
+    };
+    document.querySelectorAll<HTMLElement>('#k-steps button').forEach(b => {
+      b.onclick = () => this.setStep(b.dataset.st as LobbyStep);
+    });
 
+    this.renderLobby(true);
+  }
+
+  enableTwoPlayers() {
+    if (!this.showTwoPlayers) {
+      this.showTwoPlayers = true;
+      this.onStepChange();
+      if (this.world.phase === 'lobby') this.renderLobby(true);
+    }
+  }
+
+  setStep(s: LobbyStep) {
+    this.step = s;
+    this.settingsOpen = false;
+    $('#k-settings').hidden = true;
+    const root = $('.k-root');
+    root.dataset.step = s;
+    audio.tock(0.75);
+    this.onStepChange();
     this.renderLobby(true);
   }
 
@@ -154,7 +237,6 @@ export class KartUI {
       configs.push({ driverIdx: dIdx, kartIdx: pick.kartIdx, humanSlot: slot, autoGas: pick.autoGas });
     }
 
-    // Fill remaining family members as AI racers with distinct karts
     for (let dIdx = 0; dIdx < DRIVERS.length; dIdx++) {
       if (usedDrivers.has(dIdx)) continue;
       let kIdx = DRIVERS[dIdx].defaultKart;
@@ -184,22 +266,35 @@ export class KartUI {
     return configs;
   }
 
+  setDriver(slot: 0 | 1, dIdx: number) {
+    const other = this.picks[slot ? 0 : 1].driverIdx;
+    if (dIdx === other && this.showTwoPlayers) {
+      // Swap drivers happily so two kids never fight over a locked button!
+      this.picks[slot ? 0 : 1].driverIdx = this.picks[slot].driverIdx;
+    }
+    this.picks[slot].driverIdx = dIdx;
+    audio.grab();
+    audio.rec.say(DRIVERS[dIdx].id, '', 'ola', 0.9, 0);
+    this.renderLobby(true);
+    this.onPreviewChange();
+  }
+
   cycleDriver(slot: 0 | 1, delta: number) {
     const other = this.picks[slot ? 0 : 1].driverIdx;
     let next = (this.picks[slot].driverIdx + delta + DRIVERS.length) % DRIVERS.length;
     if (next === other) next = (next + delta + DRIVERS.length) % DRIVERS.length;
-    this.picks[slot].driverIdx = next;
-    audio.grab();
-    audio.rec.say(DRIVERS[next].id, '', 'ola', 0.85, 0);
+    this.setDriver(slot, next);
+  }
+
+  setKart(slot: 0 | 1, kIdx: number) {
+    this.picks[slot].kartIdx = ((kIdx % KARTS.length) + KARTS.length) % KARTS.length;
+    audio.tock(0.75);
     this.renderLobby(true);
     this.onPreviewChange();
   }
 
   cycleKart(slot: 0 | 1, delta: number) {
-    this.picks[slot].kartIdx = (this.picks[slot].kartIdx + delta + KARTS.length) % KARTS.length;
-    audio.tock(0.7);
-    this.renderLobby(true);
-    this.onPreviewChange();
+    this.setKart(slot, this.picks[slot].kartIdx + delta);
   }
 
   toggleAutoGas(slot: 0 | 1) {
@@ -207,27 +302,49 @@ export class KartUI {
     const racer = this.world.racers.find(r => r.humanSlot === slot);
     if (racer) racer.autoGas = this.picks[slot].autoGas;
     audio.grab();
-    this.renderLobby(true);
+    this.renderSettings();
     if (this.paused) this.renderPause();
   }
 
   selectStage(idx: number) {
     this.stageIdx = ((idx % STAGES.length) + STAGES.length) % STAGES.length;
-    audio.tock(0.7);
+    audio.tock(0.75);
     this.renderLobby(true);
     this.onPreviewChange();
   }
 
   flashFinalLap(slot: 0 | 1) {
-    this.finalBanner[slot] = 2.6;
+    this.finalBanner[slot] = 2.4;
+  }
+
+  showCallout(slot: 0 | 1, key: KartKey) {
+    this.calloutKey[slot] = key;
+    this.calloutTimer[slot] = 1.45;
+  }
+
+  popRank(slot: 0 | 1) {
+    this.rankPopTimer[slot] = 0.5;
+  }
+
+  resetHudTimers() {
+    this.calloutTimer = [0, 0];
+    this.finalBanner = [0, 0];
+    this.rankPopTimer = [0, 0];
   }
 
   setPhase(phase: RaceWorld['phase']) {
     const root = $('.k-root');
     root.dataset.phase = this.paused ? 'pause' : phase;
-    if (phase === 'lobby') this.renderLobby(true);
-    else if (phase === 'finish' || phase === 'podium') this.renderEnd();
-    else if (phase === 'countdown' || phase === 'race') this.setupHudPanes();
+    root.dataset.step = this.step;
+    if (phase === 'lobby') {
+      this.settingsOpen = false;
+      $('#k-settings').hidden = true;
+      this.renderLobby(true);
+    } else if (phase === 'finish' || phase === 'podium') {
+      this.renderEnd();
+    } else if (phase === 'countdown' || phase === 'race') {
+      this.setupHudPanes();
+    }
   }
 
   setPaused(on: boolean) {
@@ -239,117 +356,161 @@ export class KartUI {
     }
   }
 
+  private renderSettings() {
+    const el = $('#k-settings');
+    el.hidden = !this.settingsOpen;
+    if (!this.settingsOpen) return;
+    el.innerHTML = `
+      <div class="k-set-langs">
+        ${KART_LANGS.map(l => `<button data-l="${l}" class="${l === kartLang ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}
+      </div>
+      <button data-set="auto0" class="k-set-row">${kt('p1')} ${kt('auto')}: <b>${this.picks[0].autoGas ? kt('on') : kt('off')}</b></button>
+      ${this.showTwoPlayers ? `<button data-set="auto1" class="k-set-row">${kt('p2')} ${kt('auto')}: <b>${this.picks[1].autoGas ? kt('on') : kt('off')}</b></button>` : ''}
+      <button data-set="smart" class="k-set-row">${kt('smartSteer')}: <b>${this.smartSteer ? kt('on') : kt('off')}</b></button>
+      <button data-set="mute" class="k-set-row">${kt('sound')}: <b>${audio.muted ? '🔇' : '🔊'}</b></button>
+      ${canFull() ? `<button data-set="full" class="k-set-row">${kt('full')} ${isFull() ? '✓' : '⛶'}</button>` : ''}
+    `;
+    el.querySelectorAll<HTMLElement>('[data-l]').forEach(b => {
+      b.onclick = () => { setKartLang(b.dataset.l as typeof kartLang); this.renderLobby(true); this.renderSettings(); };
+    });
+    el.querySelectorAll<HTMLElement>('[data-set]').forEach(b => {
+      b.onclick = () => {
+        const s = b.dataset.set;
+        if (s === 'auto0') this.toggleAutoGas(0);
+        else if (s === 'auto1') this.toggleAutoGas(1);
+        else if (s === 'smart') { this.smartSteer = !this.smartSteer; this.world.smartSteer = this.smartSteer; audio.grab(); this.renderSettings(); }
+        else if (s === 'mute') { audio.toggleMute(); this.renderSettings(); }
+        else if (s === 'full') { toggleFull(); this.renderSettings(); }
+      };
+    });
+  }
+
   private renderLobby(force = false) {
     const sig = [
-      input.label(0), input.label(1), kartLang, this.cupMode, this.stageIdx,
-      this.picks[0].driverIdx, this.picks[0].kartIdx, this.picks[0].autoGas,
-      this.picks[1].driverIdx, this.picks[1].kartIdx, this.picks[1].autoGas
+      this.step, this.showTwoPlayers, input.label(0), input.label(1), kartLang, this.cupMode, this.stageIdx,
+      this.picks[0].driverIdx, this.picks[0].kartIdx,
+      this.picks[1].driverIdx, this.picks[1].kartIdx
     ].join('|');
     if (!force && sig === this.lobbySig) return;
     this.lobbySig = sig;
 
-    $('[data-g="main"]').textContent = kt('gameMain');
-    $('[data-g="kart"]').textContent = kt('gameKart');
-    $('#k-lobby h1 span').textContent = kt('title1');
-    $('#k-lobby h1 em').textContent = kt('title2');
     document.title = `${kt('title1')} — ${kt('title2')}`;
-    $('.k-sub').textContent = kt('sub');
-    $('#k-go').textContent = kt('ready');
-    $('#k-tip').textContent = input.count === 1 ? `${kt('aiNote')} · ${kt('side')}` : kt('side');
+    $('#k-home').textContent = kt('gameMain');
+    $('#k-p2-btn').textContent = this.showTwoPlayers ? `👥 ${kt('twoPlayers')}` : kt('addP2');
+    $('#k-p2-btn').classList.toggle('on', this.showTwoPlayers);
+    $('.k-root').dataset.step = this.step;
 
-    $('#k-langs').innerHTML = KART_LANGS.map(l =>
-      `<button data-l="${l}" class="${l === kartLang ? 'on' : ''}">${{ es: 'Español', pl: 'Polski', en: 'English' }[l]}</button>`
-    ).join('');
-    document.querySelectorAll<HTMLElement>('#k-langs button').forEach(b => {
-      b.onclick = () => {
-        setKartLang(b.dataset.l as typeof kartLang);
-        this.renderLobby(true);
-      };
+    const stepOrder: LobbyStep[] = ['driver', 'kart', 'stage'];
+    document.querySelectorAll<HTMLElement>('#k-steps button').forEach((b, i) => {
+      const s = stepOrder[i];
+      b.classList.toggle('on', s === this.step);
+      b.classList.toggle('done', stepOrder.indexOf(s) < stepOrder.indexOf(this.step));
+      b.textContent = ['🙂', '🏎️', '🏁'][i];
     });
 
-    // Player cards
-    for (const slot of [0, 1] as const) {
-      const card = $('#kp' + slot);
-      const label = input.label(slot);
-      const joined = !!label;
-      const pick = this.picks[slot];
-      const drv = DRIVERS[pick.driverIdx];
-      const krt = KARTS[pick.kartIdx];
-      const devName = label ? { keys1: 'WASD', keys2: '← ↑ ↓ →', joyL: 'Joy-Con L', joyR: 'Joy-Con R', joy: 'Joy-Con', pad: 'Gamepad' }[label] : '';
-      const bar = (n: number) => `<i class="k-bar"><b style="width:${n * 20}%"></b></i>`;
+    const titleEl = $('#k-step-title');
+    const dock = $('#k-dock');
 
-      card.className = `k-card ${joined ? 'in' : ''}`;
-      card.style.setProperty('--accent', drv.color);
-      card.innerHTML = `
-        <div class="k-card-top">
-          <strong>${slot === 0 ? kt('p1') : kt('p2')}</strong>
-          <small>${joined ? devName : kt('join')}</small>
+    if (this.step === 'driver') {
+      titleEl.textContent = kt('pickDriver');
+      const activeSlots: (0 | 1)[] = this.showTwoPlayers ? [0, 1] : [0];
+      dock.innerHTML = `
+        <div class="k-driver-row ${this.showTwoPlayers ? 'two' : ''}">
+          ${activeSlots.map(slot => `
+            <div class="k-driver-dock">
+              ${this.showTwoPlayers ? `<span class="k-pbadge" style="--accent:${DRIVERS[this.picks[slot].driverIdx].color}">${slot === 0 ? kt('p1') : kt('p2')}</span>` : ''}
+              <div class="k-avatars">
+                ${DRIVERS.map((d, di) => `
+                  <button class="k-avatar ${this.picks[slot].driverIdx === di ? 'on' : ''}" data-drv="${di}" data-s="${slot}" style="--accent:${d.color}">
+                    ${driverSvg(d.id)}
+                    <span>${d.name}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
         </div>
-        <div class="k-row">
-          <button class="k-arrow" data-act="d-prev" data-s="${slot}">◀</button>
-          <div class="k-choice">
-            <span class="k-lbl">${kt('driver')}</span>
-            <b class="k-val" style="color:${drv.color}">${drv.name}</b>
-          </div>
-          <button class="k-arrow" data-act="d-next" data-s="${slot}">▶</button>
+        <div class="k-nav-row">
+          <button class="k-big-next" id="k-next">${kt('nextStep')} ▶</button>
         </div>
-        <div class="k-row">
-          <button class="k-arrow" data-act="k-prev" data-s="${slot}">◀</button>
-          <div class="k-choice">
-            <span class="k-lbl">${kt('kart')} (${pick.kartIdx + 1}/${KARTS.length})</span>
-            <b class="k-val">${krt.icon} ${kartName(krt)}</b>
-          </div>
-          <button class="k-arrow" data-act="k-next" data-s="${slot}">▶</button>
-        </div>
-        <div class="k-stats">
-          <span>${kt('spd')} ${bar(krt.stats.speed)}</span>
-          <span>${kt('trn')} ${bar(krt.stats.turn)}</span>
-          <span>${kt('bst')} ${bar(krt.stats.boost)}</span>
-        </div>
-        <button class="k-auto ${pick.autoGas ? 'on' : ''}" data-act="auto" data-s="${slot}">
-          ${kt('auto')}: <b>${pick.autoGas ? kt('on') : kt('off')}</b>
-        </button>
       `;
+      dock.querySelectorAll<HTMLElement>('[data-drv]').forEach(b => {
+        b.onclick = () => this.setDriver(Number(b.dataset.s) as 0 | 1, Number(b.dataset.drv));
+      });
+      $('#k-next').onclick = () => this.setStep('kart');
+    } else if (this.step === 'kart') {
+      titleEl.textContent = kt('pickKart');
+      const activeSlots: (0 | 1)[] = this.showTwoPlayers ? [0, 1] : [0];
+      dock.innerHTML = `
+        <div class="k-kart-row ${this.showTwoPlayers ? 'two' : ''}">
+          ${activeSlots.map(slot => {
+            const p = this.picks[slot];
+            const k = KARTS[p.kartIdx];
+            const d = DRIVERS[p.driverIdx];
+            return `
+              <div class="k-kart-dock" style="--accent:${d.color}">
+                ${this.showTwoPlayers ? `<span class="k-pbadge">${slot === 0 ? kt('p1') : kt('p2')} · ${d.name}</span>` : ''}
+                <div class="k-kart-pick">
+                  <button class="k-chunky-arrow" data-kp="-1" data-s="${slot}">◀</button>
+                  <div class="k-kart-name"><b>${k.icon}</b><span>${kartName(k)}</span></div>
+                  <button class="k-chunky-arrow" data-kp="1" data-s="${slot}">▶</button>
+                </div>
+                <div class="k-kart-strip">
+                  ${KARTS.map((item, ki) => `
+                    <button class="k-kicon ${p.kartIdx === ki ? 'on' : ''}" data-ki="${ki}" data-s="${slot}" title="${kartName(item)}">${item.icon}</button>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div class="k-nav-row">
+          <button class="k-big-back" id="k-back">◀</button>
+          <button class="k-big-next" id="k-next">${kt('nextStep')} ▶</button>
+        </div>
+      `;
+      dock.querySelectorAll<HTMLElement>('[data-kp]').forEach(b => {
+        b.onclick = () => this.cycleKart(Number(b.dataset.s) as 0 | 1, Number(b.dataset.kp));
+      });
+      dock.querySelectorAll<HTMLElement>('[data-ki]').forEach(b => {
+        b.onclick = () => this.setKart(Number(b.dataset.s) as 0 | 1, Number(b.dataset.ki));
+      });
+      $('#k-back').onclick = () => this.setStep('driver');
+      $('#k-next').onclick = () => this.setStep('stage');
+    } else {
+      titleEl.textContent = kt('pickStage');
+      dock.innerHTML = `
+        <div class="k-photo-grid">
+          ${STAGES.map((st, i) => `
+            <button class="k-photo ${!this.cupMode && i === this.stageIdx ? 'on' : ''}" data-st="${i}" style="--st:${st.color}">
+              <img src="${ASSET_BASE}previews/kart-stage-${i}.jpg" alt="${stageName(st)}" loading="eager" onerror="this.style.opacity='0'">
+              <div class="k-photo-lbl"><b>${st.icon}</b><span>${stageName(st)}</span></div>
+            </button>
+          `).join('')}
+        </div>
+        <div class="k-nav-row">
+          <button class="k-big-back" id="k-back">◀</button>
+          <button class="k-big-cup ${this.cupMode ? 'on' : ''}" id="k-cup">🏆 ${kt('cup')}</button>
+          <button class="k-big-go" id="k-go">🏁 ${kt('ready')}</button>
+        </div>
+      `;
+      dock.querySelectorAll<HTMLElement>('[data-st]').forEach(b => {
+        b.onclick = () => {
+          this.cupMode = false;
+          this.selectStage(Number(b.dataset.st));
+        };
+      });
+      $('#k-back').onclick = () => this.setStep('kart');
+      $('#k-cup').onclick = () => {
+        this.cupMode = true;
+        audio.grab();
+        this.onStartRace();
+      };
+      $('#k-go').onclick = () => {
+        if (!input.slots[0]) input.slots[0] = { type: 'keys', index: 0, half: 'all', id: 'keys' };
+        this.onStartRace();
+      };
     }
-
-    document.querySelectorAll<HTMLElement>('#k-lobby [data-act]').forEach(b => {
-      b.onclick = () => {
-        const s = Number(b.dataset.s) as 0 | 1;
-        const a = b.dataset.act;
-        if (a === 'd-prev') this.cycleDriver(s, -1);
-        else if (a === 'd-next') this.cycleDriver(s, 1);
-        else if (a === 'k-prev') this.cycleKart(s, -1);
-        else if (a === 'k-next') this.cycleKart(s, 1);
-        else if (a === 'auto') this.toggleAutoGas(s);
-      };
-    });
-
-    // Mode switcher (Single Race vs Grand Prix 6 stages)
-    $('#k-modes').innerHTML = `
-      <button class="${!this.cupMode ? 'on' : ''}" data-m="single">🏁 ${kt('single')}</button>
-      <button class="${this.cupMode ? 'on' : ''}" data-m="cup">🏆 ${kt('cup')}</button>
-    `;
-    document.querySelectorAll<HTMLElement>('#k-modes button').forEach(b => {
-      b.onclick = () => {
-        this.cupMode = b.dataset.m === 'cup';
-        audio.tock(0.7);
-        this.renderLobby(true);
-      };
-    });
-
-    // 6 Stage selector pills
-    $('#k-stages').innerHTML = STAGES.map((st, i) => `
-      <button class="k-stage ${i === this.stageIdx ? 'on' : ''}" data-st="${i}" style="--st:${st.color}">
-        <span>${st.icon} ${stageName(st)}</span>
-        <small>${stageSub(st)}</small>
-      </button>
-    `).join('');
-    document.querySelectorAll<HTMLElement>('#k-stages button').forEach(b => {
-      b.onclick = () => {
-        this.cupMode = false;
-        this.selectStage(Number(b.dataset.st));
-      };
-    });
   }
 
   private setupHudPanes() {
@@ -364,28 +525,28 @@ export class KartUI {
       pane.hidden = false;
       const lbl = input.label(r.humanSlot);
       const isKeys = lbl === 'keys1' || lbl === 'keys2';
-      const kItem = lbl === 'keys1' ? 'H / T' : lbl === 'keys2' ? 'L / I' : '▲ / SL';
-      const kHop = lbl === 'keys1' ? (r.autoGas ? 'G / Space' : 'T') : lbl === 'keys2' ? (r.autoGas ? 'K' : 'I') : (r.autoGas ? '▼' : '▶');
-      const kGas = lbl === 'keys1' ? 'G / Space' : lbl === 'keys2' ? 'K' : '▼';
-      const helpStr = r.autoGas
-        ? `${isKeys ? (lbl === 'keys1' ? 'A/D' : '←/→') : '🕹️'} ${kt('steer')} · <b>${kItem}</b> ${kt('item')} · <b>${kHop}</b> ${kt('hop')}`
-        : `<b>${kGas}</b> ${kt('gas')} · <b>${kItem}</b> ${kt('item')} · <b>${kHop}</b> ${kt('hop')}`;
+      const chips = isKeys
+        ? `${lbl === 'keys1' ? 'A/D' : '←/→'} · ${lbl === 'keys1' ? 'H' : 'L'} ⚡ · ${lbl === 'keys1' ? 'G' : 'K'} 🦘`
+        : '🕹️ · ▲ ⚡ · ▼ 🦘';
 
       pane.innerHTML = `
+        <div class="k-speedlines" data-f="lines"></div>
         <div class="k-hud-top">
           <div class="k-pos" data-f="pos">1º</div>
-          <div class="k-item-slot" data-f="item"><span></span><small></small></div>
+          <div class="k-item-slot" data-f="item"><span>?</span><small></small></div>
           <div class="k-lap-box" style="--accent:${r.driver.color}">
             <strong>${r.driver.name}</strong>
             <span data-f="lap">${kt('lap')} 1/${LAPS}</span>
           </div>
         </div>
+        <div class="k-turn-warn" data-f="turn"></div>
+        <div class="k-callout" data-f="callout"></div>
         <div class="k-center-msg" data-f="msg"></div>
         <div class="k-cream" data-f="cream"></div>
         <div class="k-hud-bot">
           <div class="k-speed"><span data-f="spd">0</span><small>km/h</small></div>
           <div class="k-drift-bar"><b data-f="drift"></b></div>
-          <div class="k-ctrl-tip" data-f="tip">${helpStr}</div>
+          <div class="k-ctrl-tip" data-f="tip">${chips}</div>
         </div>
       `;
     }
@@ -400,6 +561,11 @@ export class KartUI {
         `${r.driver.name} — ${kt('auto')}: ${r.autoGas ? kt('on') : kt('off')}`,
         () => this.toggleAutoGas(r.humanSlot as 0 | 1)
       ] as [string, () => void]),
+      [`${kt('smartSteer')}: ${this.smartSteer ? kt('on') : kt('off')}`, () => {
+        this.smartSteer = !this.smartSteer;
+        this.world.smartSteer = this.smartSteer;
+        this.renderPause();
+      }],
       [`${kt('sound')} ${audio.muted ? '🔇' : '🔊'}`, () => { audio.toggleMute(); this.renderPause(); }],
       ...(canFull() ? [[`${kt('full')} ${isFull() ? '✓' : '⛶'}`, () => { toggleFull(); this.renderPause(); }] as [string, () => void]] : []),
       [{ es: 'Español', pl: 'Polski', en: 'English' }[kartLang], () => {
@@ -422,6 +588,7 @@ export class KartUI {
 
   private renderEnd() {
     const podium = this.world.phase === 'podium';
+    $('#k-end').classList.toggle('podium-mode', podium);
     $('#k-end-title').textContent = podium ? `🏆 ${kt('podium')}` : `🏁 ${kt('results')}`;
     $('#k-end-sub').textContent = this.world.cupMode
       ? `${kt('stageOf')} ${this.world.cupStage + 1}/${STAGES.length} — ${stageName(this.world.stage)}`
@@ -491,13 +658,21 @@ export class KartUI {
       for (const slot of [0, 1] as const) {
         if (!input.slots[slot]) continue;
         const x = c[slot];
-        if (x.hit.up) this.cycleDriver(slot, -1);
-        else if (x.hit.down) this.cycleDriver(slot, 1);
-        if (x.hit.left) this.cycleKart(slot, -1);
-        else if (x.hit.right) this.cycleKart(slot, 1);
-        if (x.hit.ola) this.toggleAutoGas(slot);
-        if (x.hit.throw) this.selectStage(this.stageIdx + 1);
-        if (x.hit.grab) { this.onStartRace(); return; }
+        if (this.step === 'driver') {
+          if (x.hit.left || x.hit.up) this.cycleDriver(slot, -1);
+          else if (x.hit.right || x.hit.down) this.cycleDriver(slot, 1);
+          if (x.hit.grab) { this.setStep('kart'); return; }
+        } else if (this.step === 'kart') {
+          if (x.hit.left) this.cycleKart(slot, -1);
+          else if (x.hit.right) this.cycleKart(slot, 1);
+          if (x.hit.throw) { this.setStep('driver'); return; }
+          if (x.hit.grab) { this.setStep('stage'); return; }
+        } else {
+          if (x.hit.left || x.hit.up) { this.cupMode = false; this.selectStage(this.stageIdx - 1); }
+          else if (x.hit.right || x.hit.down) { this.cupMode = false; this.selectStage(this.stageIdx + 1); }
+          if (x.hit.throw) { this.setStep('kart'); return; }
+          if (x.hit.grab) { this.onStartRace(); return; }
+        }
       }
       return;
     }
@@ -510,7 +685,6 @@ export class KartUI {
       return;
     }
 
-    // Active race / countdown: pause on menu press
     if (c.some(x => x.hit.menu)) {
       this.setPaused(true);
       return;
@@ -520,17 +694,23 @@ export class KartUI {
   }
 
   private updateRaceHud(dt: number) {
-    // Countdown text
+    const cntWrap = $('#k-count-wrap');
     const cnt = $('#k-count');
+    const lights = document.querySelectorAll<HTMLElement>('#k-lights i');
+
     if (this.world.phase === 'countdown') {
-      const n = Math.ceil(this.world.countdown);
+      const n = Math.min(3, Math.max(0, Math.ceil(this.world.countdown)));
       cnt.textContent = n > 0 ? String(n) : kt('go');
-      cnt.classList.add('show');
+      cntWrap.classList.add('show');
+      lights.forEach((el, idx) => {
+        el.className = n === 0 ? 'go' : idx < (4 - n) ? 'lit' : '';
+      });
     } else if (this.world.raceTime < 0.9) {
       cnt.textContent = kt('go');
-      cnt.classList.add('show');
+      cntWrap.classList.add('show');
+      lights.forEach(el => { el.className = 'go'; });
     } else {
-      cnt.classList.remove('show');
+      cntWrap.classList.remove('show');
     }
 
     const humans = this.world.racers.filter(r => r.humanSlot >= 0).sort((a, b) => a.humanSlot - b.humanSlot);
@@ -542,12 +722,17 @@ export class KartUI {
       const spdEl = pane.querySelector<HTMLElement>('[data-f="spd"]');
       const driftEl = pane.querySelector<HTMLElement>('[data-f="drift"]');
       const msgEl = pane.querySelector<HTMLElement>('[data-f="msg"]');
+      const callEl = pane.querySelector<HTMLElement>('[data-f="callout"]');
+      const turnEl = pane.querySelector<HTMLElement>('[data-f="turn"]');
+      const linesEl = pane.querySelector<HTMLElement>('[data-f="lines"]');
       const creamEl = pane.querySelector<HTMLElement>('[data-f="cream"]');
       const tipEl = pane.querySelector<HTMLElement>('[data-f="tip"]');
 
+      if (this.rankPopTimer[idx] > 0) this.rankPopTimer[idx] = Math.max(0, this.rankPopTimer[idx] - dt);
       if (posEl) {
         posEl.textContent = ORDINAL(r.place);
         posEl.dataset.p = String(r.place);
+        posEl.classList.toggle('pop', this.rankPopTimer[idx] > 0);
       }
       if (lapEl) lapEl.textContent = `${kt('lap')} ${Math.min(LAPS, r.lap)}/${LAPS}`;
       if (itemEl) {
@@ -557,14 +742,16 @@ export class KartUI {
           iconSpan.textContent = r.rouletteIcon;
           nameSmall.textContent = '...';
           itemEl.classList.add('active', 'spin');
+          itemEl.classList.remove('idle');
         } else if (r.item) {
           iconSpan.textContent = ITEM_ICON[r.item];
           nameSmall.textContent = kt(`item_${r.item}` as KartKey);
           itemEl.classList.add('active');
-          itemEl.classList.remove('spin');
+          itemEl.classList.remove('spin', 'idle');
         } else {
-          iconSpan.textContent = '';
+          iconSpan.textContent = '?';
           nameSmall.textContent = '';
+          itemEl.classList.add('idle');
           itemEl.classList.remove('active', 'spin');
         }
       }
@@ -572,15 +759,38 @@ export class KartUI {
       if (driftEl) {
         const pct = Math.min(100, Math.round((r.driftCharge / 1.25) * 100));
         driftEl.style.width = `${pct}%`;
-        driftEl.style.background = r.driftCharge > 1.15 ? '#ff922b' : r.driftCharge > 0.55 ? '#3bc9db' : '#fffaf0';
+        const col = r.driftCharge > 1.15 ? '#ff922b' : r.driftCharge > 0.55 ? '#3bc9db' : '#fffaf0';
+        driftEl.style.background = col;
+        driftEl.style.boxShadow = r.driftCharge > 0.55 ? `0 0 10px ${col}` : 'none';
+      }
+      if (linesEl) {
+        const boostGlow = r.boostTime > 0 || r.starTime > 0 ? 0.95 : Math.max(0, (r.speed - 24) / 14) * 0.45;
+        linesEl.style.opacity = boostGlow.toFixed(2);
+      }
+      if (turnEl) {
+        if (!r.finished && r.sharpTurnDir !== 0) {
+          turnEl.textContent = r.sharpTurnDir < 0 ? '↪' : '↩';
+          turnEl.classList.add('show');
+        } else {
+          turnEl.classList.remove('show');
+        }
+      }
+      if (this.calloutTimer[idx] > 0) this.calloutTimer[idx] = Math.max(0, this.calloutTimer[idx] - dt);
+      if (callEl) {
+        if (this.calloutTimer[idx] > 0) {
+          callEl.textContent = kt(this.calloutKey[idx]);
+          callEl.classList.add('show');
+        } else {
+          callEl.classList.remove('show');
+        }
       }
       if (creamEl) creamEl.style.opacity = r.creamTime > 0 ? String(Math.min(1, r.creamTime * 0.65)) : '0';
-      if (tipEl) tipEl.style.opacity = this.world.raceTime < 12 ? '1' : '0.35';
+      if (tipEl) tipEl.style.opacity = this.world.raceTime < 6 ? '0.92' : '0';
 
       if (this.finalBanner[idx] > 0) this.finalBanner[idx] = Math.max(0, this.finalBanner[idx] - dt);
       if (msgEl) {
         if (r.finished) { msgEl.textContent = `${MEDALS[r.place - 1]} ${kt('finish')}`; msgEl.classList.add('show'); }
-        else if (r.wrongWay) { msgEl.textContent = `↺ ${kt('wrong')}`; msgEl.classList.add('show'); }
+        else if (r.wrongWay) { msgEl.textContent = '↺'; msgEl.classList.add('show'); }
         else if (this.finalBanner[idx] > 0) { msgEl.textContent = kt('finalLap'); msgEl.classList.add('show'); }
         else msgEl.classList.remove('show');
       }
@@ -601,13 +811,11 @@ export class KartUI {
     const ox = (W - spanX * scale) * 0.5 - b.minX * scale;
     const oz = (H - spanZ * scale) * 0.5 - b.minZ * scale;
 
-    // Background disc
-    ctx.fillStyle = 'rgba(28, 32, 46, 0.56)';
+    ctx.fillStyle = 'rgba(28, 32, 46, 0.54)';
     ctx.beginPath();
     ctx.roundRect(4, 4, W - 8, H - 8, 22);
     ctx.fill();
 
-    // Track loop outline
     const samples = this.world.track.samples;
     ctx.beginPath();
     for (let i = 0; i < samples.length; i += 3) {
@@ -624,12 +832,10 @@ export class KartUI {
     ctx.lineWidth = 3.5;
     ctx.stroke();
 
-    // Start line dot
     const s0 = samples[0].p;
     ctx.fillStyle = '#fffaf0';
     ctx.fillRect(s0.x * scale + ox - 4, s0.z * scale + oz - 4, 8, 8);
 
-    // Racer dots (humans larger with white border)
     for (const r of this.world.racers) {
       const mx = r.x * scale + ox, my = r.z * scale + oz;
       ctx.beginPath();

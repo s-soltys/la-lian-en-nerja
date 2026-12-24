@@ -1,4 +1,4 @@
-/** End-to-end test for Game Hub + Super Kart: monorepo isolation, Joy-Con 2P split screen, 6 sculpted stages, 12 vehicles, items, pause & podium. */
+/** End-to-end test for Game Hub + Super Kart: monorepo isolation, 3-step kid selector, Joy-Con 2P split screen, countdown=3, never-out-of-bounds on 6 stages, KartSound, grounding check, items, pause & 3D podium. */
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
@@ -37,22 +37,24 @@ await page.addInitScript(() => {
 const base = `http://localhost:${server.address().port}/la-lian-en-nerja/`;
 
 try {
-  // 1. Open root Game Hub and confirm it loads instantly with NO Adventure or Kart chunks.
+  // 1. Open root Game Hub and confirm strict bundle isolation.
   await page.goto(base);
   await page.waitForFunction(() => window.hub, null, { timeout: 15000 });
   assert.equal(await page.evaluate(() => window.hub.GAMES.length), 2, 'Hub lists Adventure & Super Kart');
   assert.equal(fetched.some(u => u.includes('/adventure/') || u.includes('/kart/')), false, 'Hub does not download game bundles');
   await page.screenshot({ path: '.shots/hub.png' });
 
-  // 2. Click Super Kart card in Hub -> enters /kart/ without ever touching /adventure/!
+  // 2. Click Super Kart card in Hub -> enters /kart/ without ever touching /adventure/.
   fetched.length = 0;
   await page.locator('.hub-card').nth(1).click();
   await page.waitForFunction(() => window.kart, null, { timeout: 30000 });
   assert.equal(fetched.some(u => u.includes('/adventure/')), false, 'Kart never downloads Adventure bundle');
   assert.equal(await page.evaluate(() => window.kart.STAGES.length), 6, 'All 6 stages exist');
   assert.equal(await page.evaluate(() => window.kart.DRIVERS.map(d => d.id).join(',')), 'gaia,elian,marta,hektor', 'All 4 family drivers present');
+  assert.ok(await page.evaluate(() => !!window.kart.kartSound), 'KartSound engine present');
 
-  // 3. Join 2 players via a combined Joy-Con (L+R) pair!
+  // 3. Verify 3-step kid-friendly selector (driver -> kart -> stage) + Joy-Con 2P join!
+  assert.equal(await page.evaluate(() => document.querySelector('.k-root')?.dataset.step), 'driver', 'Lobby opens on Step 1: driver');
   await page.evaluate(() => window.addPair());
   const tap = async idx => {
     await page.evaluate(i => { window.pads[0].buttons[i] = { pressed: true, value: 1 }; }, idx);
@@ -64,34 +66,44 @@ try {
   await tap(1);  // Right Joy-Con -> P2 joins
   assert.deepEqual(await page.evaluate(() => [kart.input.label(0), kart.input.label(1)]), ['joyL', 'joyR'], 'Joy-Con L+R pair assigns P1 & P2');
 
-  // Cycle drivers & select the new Blue VW Eurovan (index 12) + Safari Jeep (index 5)!
   await page.evaluate(() => {
-    kart.ui.cycleDriver(0, 2); // Gaia -> Marta
-    kart.ui.cycleDriver(1, 2); // Elian -> Hektor
-    kart.ui.picks[0].kartIdx = 12; // Blue VW Eurovan (T4)
-    kart.ui.picks[1].kartIdx = 5;  // Safari Jeep
-    kart.ui.onPreviewChange();
-    kart.ui.setPhase('lobby');
+    kart.ui.setDriver(0, 2); // Marta
+    kart.ui.setDriver(1, 3); // Hektor
+    kart.ui.setKart(0, 12);  // Blue VW Eurovan (T4)
+    kart.ui.setKart(1, 5);   // Safari Jeep
   });
-  await page.waitForTimeout(200);
-  await page.screenshot({ path: '.shots/kart-lobby.png' });
+  await page.waitForTimeout(480); // let loading curtain fully hide
+  await page.screenshot({ path: '.shots/kart-step-driver.png' });
 
-  // 4. Start a 2P split-screen Grand Prix race!
+  await page.evaluate(() => kart.ui.setStep('kart'));
+  await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(() => document.querySelector('.k-root')?.dataset.step), 'kart', 'Step 2: kart active');
+  await page.screenshot({ path: '.shots/kart-step-kart.png' });
+
+  await page.evaluate(() => kart.ui.setStep('stage'));
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.querySelector('.k-root')?.dataset.step), 'stage', 'Step 3: stage active');
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.k-photo').length), 6, '2x3 stage photo grid renders 6 cards');
+  await page.screenshot({ path: '.shots/kart-step-stage.png' });
+
+  // 4. Start a 2P split-screen Grand Prix race and verify countdown starts at 3 (NEVER 4!)
   await page.evaluate(() => { kart.ui.cupMode = true; kart.ui.onStartRace(); });
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(120);
+  const firstCount = await page.evaluate(() => document.querySelector('#k-count')?.textContent);
+  assert.equal(firstCount, '3', `Countdown must start at 3, got "${firstCount}"`);
   assert.equal(await page.evaluate(() => document.querySelector('#k-hud')?.classList.contains('split')), true, '2P split screen HUD active');
   assert.equal(await page.evaluate(() => kart.world.racers.length), 4, 'All 4 family characters on track');
 
-  // Wait for countdown & test auto-gas cruising first
-  await page.waitForTimeout(3900);
+  // Wait for countdown & check auto-gas cruising + KartSound active
+  await page.waitForTimeout(3600);
   assert.equal(await page.evaluate(() => kart.world.phase), 'race', 'Race started after countdown');
   const cruise = await page.evaluate(() => kart.world.racers.map(r => r.speed));
   assert.ok(cruise[0] > 10 && cruise[1] > 10, `Both auto-gas karts cruising smoothly (${cruise.map(v => v.toFixed(1))})`);
+  const audioOk = await page.evaluate(() => !kart.audio.awake || kart.kartSound.active);
+  assert.ok(audioOk, 'KartSound active when audio is awake');
 
   // Test items: P1 fires MEGA HOLA shockwave & P2 fires boost
   await page.evaluate(() => {
-    window.pads[0].axes[1] = 0.25;
-    window.pads[0].axes[3] = -0.25;
     const [p1, p2] = kart.world.racers;
     p1.item = 'hola';
     p2.item = 'boost';
@@ -102,26 +114,55 @@ try {
   const afterItem = await page.evaluate(() => ({ s0: kart.world.racers[0].speed, spun: kart.world.racers.slice(1).some(r => r.spinTime > 0) }));
   assert.ok(afterItem.s0 > 20 && afterItem.spun, `MEGA HOLA boosted P1 (${afterItem.s0.toFixed(1)}) and hit nearby rivals`);
 
-  // 5. Capture all 6 sculpted 3D stages after terrain carving polish!
+  // 5. Never-out-of-bounds autonomous steering stress test across ALL 6 stages + stage screenshots
   for (let s = 0; s < 6; s++) {
-    await page.evaluate(idx => {
+    const check = await page.evaluate(idx => {
       kart.world.loadStage(idx, kart.ui.buildConfigs(), false);
       kart.world.phase = 'race';
-      kart.world.raceTime = 5;
+      kart.world.raceTime = 3;
+      const tr = kart.world.track;
+      const hw = tr.def.halfWidth;
+      const fakeC = () => ({ x: 0, y: 0, jump: false, grab: false, ola: false, throw: false, menu: false, hit: { up: false, down: false, left: false, right: false, jump: false, grab: false, ola: false, throw: false, menu: false } });
+      let maxExcess = 0;
+      let stuck = false;
+      // Steer hard left then hard right over 600 fixed steps (10 seconds of driving!)
+      for (let t = 0; t < 600; t++) {
+        const c0 = fakeC(), c1 = fakeC();
+        c0.x = t < 300 ? -1 : 1;
+        c1.x = t < 300 ? 1 : -1;
+        kart.world.fixed([c0, c1]);
+        for (const r of kart.world.racers) {
+          const u = r.trackS / tr.length;
+          const leftLim = hw + Math.min(0.45, tr.def.wallMargin) + tr.shortcutExtraAt(u, -1);
+          const rightLim = hw + Math.min(0.45, tr.def.wallMargin) + tr.shortcutExtraAt(u, 1);
+          const excess = Math.max(-r.trackLat - leftLim, r.trackLat - rightLim);
+          if (excess > maxExcess) maxExcess = excess;
+        }
+      }
+      // Also check no kart is stuck at end
+      stuck = kart.world.racers.some(r => r.humanSlot >= 0 && r.speed < 5);
+
+      // Position nicely for clean stage screenshot
       const [p1, p2] = kart.world.racers;
       const u = idx === 2 ? 0.28 : idx === 4 ? 0.36 : 0.14;
-      const ref1 = kart.world.track.sampleAt(u * kart.world.track.length);
-      const ref2 = kart.world.track.sampleAt(((u + 0.35) % 1) * kart.world.track.length);
-      p1.x = ref1.p.x; p1.y = ref1.p.y; p1.z = ref1.p.z; p1.yaw = ref1.yaw; p1.speed = 16;
-      p2.x = ref2.p.x; p2.y = ref2.p.y; p2.z = ref2.p.z; p2.yaw = ref2.yaw; p2.speed = 16;
+      const ref1 = tr.sampleAt(u * tr.length);
+      const ref2 = tr.sampleAt(((u + 0.35) % 1) * tr.length);
+      p1.x = p1.prevX = p1.visX = ref1.p.x; p1.y = p1.prevY = p1.visY = p1.groundY = ref1.p.y; p1.z = p1.prevZ = p1.visZ = ref1.p.z; p1.yaw = p1.prevYaw = p1.visYaw = ref1.yaw; p1.speed = 18;
+      p2.x = p2.prevX = p2.visX = ref2.p.x; p2.y = p2.prevY = p2.visY = p2.groundY = ref2.p.y; p2.z = p2.prevZ = p2.visZ = ref2.p.z; p2.yaw = p2.prevYaw = p2.visYaw = ref2.yaw; p2.speed = 18;
+      kart.world.interpolate(1);
       kart.view.snap();
+      kart.ui.resetHudTimers();
       kart.ui.setPhase('race');
+      return { id: tr.def.id, wallMargin: tr.def.wallMargin, maxExcess: +maxExcess.toFixed(3), stuck };
     }, s);
-    await page.waitForTimeout(300);
+    assert.ok(check.wallMargin <= 0.5, `${check.id}: wallMargin (${check.wallMargin}) must be tight <= 0.5`);
+    assert.ok(check.maxExcess <= 0.2, `${check.id}: kart went out of bounds by ${check.maxExcess}m`);
+    assert.equal(check.stuck, false, `${check.id}: human kart got stuck during hard steering stress test`);
+    await page.waitForTimeout(260);
     await page.screenshot({ path: `.shots/kart-stage-${s}.png` });
   }
 
-  // 6. Pause, Auto-Gas toggle, and Podium
+  // 6. Pause, Auto-Gas toggle, and Physical 3D Podium
   await tap(8);
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(() => kart.ui.paused), true, 'Joy-Con menu pauses race');
@@ -142,7 +183,7 @@ try {
   await page.screenshot({ path: '.shots/kart-podium.png' });
 
   assert.deepEqual(errors, [], `Zero errors/warnings: ${errors.join('; ')}`);
-  console.log('hub + kart ok — monorepo isolated, 6 sculpted 3D stages, 12 karts, Joy-Con 2P split screen, items, pause & podium verified');
+  console.log('hub + kart ok — 3-step selector, countdown=3, never-out-of-bounds on 6 stages, KartSound, Joy-Con 2P split screen, items, pause & 3D podium verified');
 } finally {
   await browser.close();
   server.close();

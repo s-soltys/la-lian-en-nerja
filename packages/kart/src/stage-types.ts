@@ -25,6 +25,37 @@ export interface TerrainSample {
   slopeColor?: number;
 }
 
+export interface ShortcutDef {
+  /** Normalized loop progress start & end (supports wrap-around when uStart > uEnd). */
+  uStart: number;
+  uEnd: number;
+  /** -1 for left side of track, +1 for right side. */
+  side: -1 | 1;
+  /** Extra safe drivable width beyond halfWidth along the shortcut corridor. */
+  extraWidth: number;
+  /** Inviting distinct path color so kids can spot the legitimate shortcut easily. */
+  color?: number;
+}
+
+export interface GroundedOpts {
+  ry?: number;
+  scale?: number;
+  /** Minimum extra clearance outside def.halfWidth before placing (default 2.6). */
+  minExtra?: number;
+  /** Sink depth into lowest corner of terrain when no plinth is used (default 0.18). */
+  sink?: number;
+  /** Optional maximum terrain slope (rise/run); skips placement if exceeded. */
+  maxSlope?: number;
+  /** If set, seats model level and extrudes a solid foundation plinth deep into terrain so bottoms never show. */
+  plinthColor?: number;
+  /** Center mesh XZ bounding box around local origin before placing (useful for town buildings & offset props). */
+  centerXZ?: boolean;
+  /** Additional local Y offset applied after grounding. */
+  yOff?: number;
+  /** Explicit override base Y (still adds plinth down into terrain when plinthColor is set). */
+  baseY?: number;
+}
+
 export interface StageDef {
   id: string;
   icon: string;
@@ -55,6 +86,8 @@ export interface StageDef {
   itemRows: number[];
   /** Normalized [uStart, uEnd] sections that are elevated bridges/viaducts (terrain dips underneath instead of rising to meet the road). */
   bridges?: [number, number][];
+  /** Clearly marked kid-safe legitimate shortcut bays widening one side of the track. */
+  shortcuts?: ShortcutDef[];
   /** Minimap accent color. */
   color: string;
   /** Procedural sculpted 3D terrain height & color function outside the road corridor. */
@@ -120,6 +153,10 @@ export interface StageCtx {
   put(id: string, x: number, y: number, z: number, ry?: number, scale?: number): THREE.Object3D;
   /** Place a baked model safely off-road, seated on the sculpted terrain. Returns null if too close to the road. */
   placeOnTerrain(id: string, x: number, z: number, ry?: number, scale?: number, minExtra?: number, yOff?: number): THREE.Object3D | null;
+  /** Ground any baked model cleanly using its true bounding box, optional slope check, and optional deep foundation plinth. */
+  placeGrounded(id: string, x: number, z: number, opts?: GroundedOpts): THREE.Object3D | null;
+  /** Add a solid box foundation plinth extending straight down into the hillside so undersides never show. */
+  addPlinth(x: number, z: number, w: number, d: number, topY: number, color: number, ry?: number, bottomY?: number): THREE.Mesh;
   /** Place a baked model relative to track progress u and lateral offset lat, seated on terrain or road height. */
   placeAlong(id: string, u: number, lat: number, opts?: { ryOff?: number; scale?: number; yOff?: number; onTerrain?: boolean; minExtra?: number }): THREE.Object3D | null;
 

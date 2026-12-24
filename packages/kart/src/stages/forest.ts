@@ -170,50 +170,52 @@ function buildForestScene(ctx: StageCtx) {
     ctx.add(lake);
     ctx.add(glint);
 
-    // Snowman skating duo & snowdrifts along the frozen lake shore
-    ctx.placeOnTerrain('balwan', -12, 27.5, 0.5, 1.35, 3.2);
-    ctx.placeOnTerrain('balwan_lysy', -4, 28.5, -0.4, 1.25, 3.2);
-    ctx.placeOnTerrain('zaspa', -26, 25.5, 0.4, 1.6, 3.5);
-    ctx.placeOnTerrain('zaspa', 12, 24.5, -0.6, 1.6, 3.5);
-    ctx.placeOnTerrain('kopiec', 16, 12.0, 0.3, 1.7, 3.5);
-  }
+    // Snowman skating duo & organic snowdrifts/frosted boulders softening the frozen lake shore
+    ctx.placeGrounded('balwan', -12, 27.5, { ry: 0.5, scale: 1.35, minExtra: 3.2, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('balwan_lysy', -4, 28.5, { ry: -0.4, scale: 1.25, minExtra: 3.2, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('zaspa', -26, 25.5, { ry: 0.4, scale: 1.6, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('zaspa', 12, 24.5, { ry: -0.6, scale: 1.6, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('kopiec', 16, 12.0, { ry: 0.3, scale: 1.7, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
 
-  // 2. Snowy Timber Log Tunnel on the western mountain descent (u = 0.655..0.735)
-  ctx.addArch(0.650, {
-    style: 'wood',
-    color: 0x6b472e,
-    accent: 0xe6eff8,
-    height: 6.5,
-    thickness: 1.05,
-    bannerColor: 0xc94242
-  });
-  ctx.addTunnel(0.655, 0.735, {
-    color: 0x6b472e,
-    height: 6.2,
-    lanterns: true
-  });
-  ctx.addArch(0.738, {
-    style: 'wood',
-    color: 0x6b472e,
-    accent: 0xe6eff8,
-    height: 6.5,
-    thickness: 1.05
-  });
+    // Organic frozen lake shoreline ring of drifts & frosted boulders
+    const shoreProps = ['zaspa', 'kopiec', 'rock_a', 'rock_b'] as const;
+    for (let i = 0; i < 20; i++) {
+      const ang = (i / 20) * Math.PI * 2;
+      const sx = -8 + Math.cos(ang) * (23.2 + (i % 3) * 1.4);
+      const sz = 15 + Math.sin(ang) * (14.0 + (i % 2) * 1.3);
+      const id = shoreProps[i % shoreProps.length];
+      ctx.placeGrounded(id, sx, sz, {
+        ry: ang + rng() * 0.8,
+        scale: id.startsWith('rock_') ? 1.15 + rng() * 0.85 : 1.55 + rng() * 0.75,
+        minExtra: 2.2,
+        sink: 0.34,
+        maxSlope: 0.32
+      });
+    }
 
-  // Crisp snow-blanket roof ridge resting cleanly over the top of the timber log tunnel
-  {
-    const snowMat = toon({ color: 0xf4f8fc });
-    const capGeo = new THREE.BoxGeometry(10.8, 0.55, 4.6);
-    ctx.trackDisposable(snowMat, capGeo);
-    for (let u = 0.659; u <= 0.732; u += 0.011) {
-      const ref = ctx.atU(u, 0, 6.0);
-      const cap = new THREE.Mesh(capGeo, snowMat);
-      cap.position.set(ref.x, ref.y, ref.z);
-      cap.rotation.y = ref.yaw;
-      cap.receiveShadow = true;
-      ctx.add(cap);
+    // Soften both straight ice riverbanks beneath & beside the wooden bridge
+    for (let x = -98; x <= -24; x += 6.5) {
+      const rz = riverZ(x);
+      for (const side of [-1, 1] as const) {
+        const z = rz + side * (9.6 + rng() * 1.8);
+        const id = shoreProps[Math.floor(rng() * shoreProps.length)];
+        ctx.placeGrounded(id, x + (rng() - 0.5) * 2.2, z, {
+          ry: rng() * Math.PI * 2,
+          scale: id.startsWith('rock_') ? 1.1 + rng() * 0.8 : 1.65 + rng() * 0.75,
+          minExtra: -12,
+          sink: 0.36
+        });
+      }
     }
   }
+
+  // 2. Cozy Dark-Timber Vaulted Tunnel on the western mountain descent (u = 0.655..0.735)
+  ctx.addTunnel(0.655, 0.735, {
+    color: 0x6f4a2e,
+    innerColor: 0x472e1c,
+    height: 6.4,
+    lanterns: true
+  });
 
   // Festive winter village garlands
   ctx.addArch(0.055, { style: 'garland', color: 0x6b472e, height: 6.4 });
@@ -229,36 +231,36 @@ function buildForestScene(ctx: StageCtx) {
 
   // 4. Cozy Polish Village Clearing around the Start/Finish straight
   {
-    ctx.placeOnTerrain('dom_a', -14, 68, Math.PI, 1.5, 5.5);
-    ctx.placeOnTerrain('dom_b', 6, 68, Math.PI + 0.12, 1.5, 5.5);
-    ctx.placeOnTerrain('dom_c', 26, 66, Math.PI - 0.18, 1.48, 5.5);
-    ctx.placeOnTerrain('sklep', -28, 34, 0.12, 1.45, 5.5);
-    ctx.placeOnTerrain('dom_b', 18, 33, -0.15, 1.45, 5.5);
-    ctx.placeOnTerrain('szopa', 40, 62, -2.5, 1.45, 5.0);
-    ctx.placeOnTerrain('golebnik', 34, 34, -0.4, 1.45, 4.0);
-    ctx.placeOnTerrain('kurnik', -34, 65, 2.7, 1.4, 4.0);
-    ctx.placeOnTerrain('traktor', 34, 60, -2.2, 1.4, 4.0);
-    ctx.placeOnTerrain('kulig', -20, 36, 0.35, 1.35, 3.8);
+    ctx.placeGrounded('dom_a', -14, 68, { ry: Math.PI, scale: 1.5, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('dom_b', 6, 68, { ry: Math.PI + 0.12, scale: 1.5, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('dom_c', 26, 66, { ry: Math.PI - 0.18, scale: 1.48, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('sklep', -28, 34, { ry: 0.12, scale: 1.45, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('dom_b', 18, 33, { ry: -0.15, scale: 1.45, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('szopa', 40, 62, { ry: -2.5, scale: 1.45, minExtra: 5.0, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('golebnik', 28, 28, { ry: -0.4, scale: 1.45, minExtra: 4.5, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('kurnik', -34, 65, { ry: 2.7, scale: 1.4, minExtra: 4.0, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('traktor', 34, 60, { ry: -2.2, scale: 1.4, minExtra: 4.0, sink: 0.2, maxSlope: 0.24 });
+    ctx.placeGrounded('kulig', -20, 36, { ry: 0.35, scale: 1.35, minExtra: 3.8, sink: 0.2, maxSlope: 0.24 });
 
     // Decorated Christmas trees (`choinka`) flanking the village square
-    ctx.placeOnTerrain('choinka', -2, 62.5, 0.3, 1.55, 3.5);
-    ctx.placeOnTerrain('choinka', 16, 62.0, 1.1, 1.5, 3.5);
-    ctx.placeOnTerrain('choinka', -16, 36.5, 0.8, 1.5, 3.5);
-    ctx.placeOnTerrain('choinka', 8, 36.8, 2.0, 1.45, 3.5);
+    ctx.placeGrounded('choinka', -2, 62.5, { ry: 0.3, scale: 1.55, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('choinka', 16, 62.0, { ry: 1.1, scale: 1.5, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('choinka', -16, 36.5, { ry: 0.8, scale: 1.5, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('choinka', 8, 36.8, { ry: 2.0, scale: 1.45, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
 
     // Wooden village fence & snowmen along the clearing
     for (const fx of [-24, -18, -12, 12, 18, 24]) {
-      ctx.placeOnTerrain('plot', fx, 61.8, 0, 1.35, 3.0);
+      ctx.placeGrounded('plot', fx, 61.8, { ry: 0, scale: 1.35, minExtra: 3.0, sink: 0.34, maxSlope: 0.24 });
     }
-    ctx.placeOnTerrain('balwan', -9, 61.0, 3.0, 1.35, 3.0);
-    ctx.placeOnTerrain('balwan', 12, 37.8, 0.2, 1.35, 3.0);
+    ctx.placeGrounded('balwan', -9, 61.0, { ry: 3.0, scale: 1.35, minExtra: 3.0, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('balwan', 12, 37.8, { ry: 0.2, scale: 1.35, minExtra: 3.0, sink: 0.34, maxSlope: 0.24 });
   }
 
   // 5. Crackling Campfire Clearing (`ognisko` + rising orange ember sparks!) & Igloo Village
   {
     const cfPt = ctx.atU(0.905, -12.4);
     const cfy = ctx.terrainY(cfPt.x, cfPt.z);
-    ctx.put('ognisko', cfPt.x, cfy, cfPt.z, 0.4, 1.75);
+    ctx.placeGrounded('ognisko', cfPt.x, cfPt.z, { ry: 0.4, scale: 1.75, minExtra: 2.6, sink: 0.22 });
 
     // Warm animated fire glow core + rising orange ember sparks via ctx.addEmitter!
     const flameGeo = new THREE.ConeGeometry(0.62, 1.35, 7);
@@ -288,41 +290,42 @@ function buildForestScene(ctx: StageCtx) {
 
     // Cozy Igloo Village, snow walls & snowmen right beside the campfire turn
     const ig1 = ctx.atU(0.888, 13.5);
-    ctx.placeOnTerrain('igloo', ig1.x, ig1.z, ig1.yaw - Math.PI / 2, 1.5, 4.0);
+    ctx.placeGrounded('igloo', ig1.x, ig1.z, { ry: ig1.yaw - Math.PI / 2, scale: 1.5, minExtra: 4.0, sink: 0.25, centerXZ: true });
     const ig2 = ctx.atU(0.922, 14.5);
-    ctx.placeOnTerrain('igloo', ig2.x, ig2.z, ig2.yaw - 1.2, 1.4, 4.0);
+    ctx.placeGrounded('igloo', ig2.x, ig2.z, { ry: ig2.yaw - 1.2, scale: 1.4, minExtra: 4.0, sink: 0.25, centerXZ: true });
     const mw1 = ctx.atU(0.905, 11.4);
-    ctx.placeOnTerrain('mur_sniezny', mw1.x, mw1.z, mw1.yaw, 1.4, 3.0);
+    ctx.placeGrounded('mur_sniezny', mw1.x, mw1.z, { ry: mw1.yaw, scale: 1.4, minExtra: 3.0, sink: 0.34, maxSlope: 0.24 });
     const bw1 = ctx.atU(0.892, -10.4);
-    ctx.placeOnTerrain('balwan', bw1.x, bw1.z, faceTrackYaw(bw1, -10.4), 1.4, 2.8);
+    ctx.placeGrounded('balwan', bw1.x, bw1.z, { ry: faceTrackYaw(bw1, -10.4), scale: 1.4, minExtra: 2.8, sink: 0.34, maxSlope: 0.24 });
     const bw2 = ctx.atU(0.930, 10.6);
-    ctx.placeOnTerrain('balwan_lysy', bw2.x, bw2.z, faceTrackYaw(bw2, 10.6), 1.35, 2.8);
+    ctx.placeGrounded('balwan_lysy', bw2.x, bw2.z, { ry: faceTrackYaw(bw2, 10.6), scale: 1.35, minExtra: 2.8, sink: 0.34, maxSlope: 0.24 });
 
     // Forest wildlife feeder (`pasnik` + `karmnik` + deer) near the clearing
-    ctx.placeOnTerrain('pasnik', cfPt.x + 6.5, cfPt.z - 5.5, 0.7, 1.45, 3.5);
-    ctx.placeOnTerrain('deer_body', cfPt.x + 8.8, cfPt.z - 3.6, -1.2, 1.4, 3.5);
-    ctx.placeOnTerrain('karmnik', cfPt.x - 5.2, cfPt.z - 4.2, 0.2, 1.45, 3.2);
+    ctx.placeGrounded('pasnik', cfPt.x + 6.5, cfPt.z - 5.5, { ry: 0.7, scale: 1.45, minExtra: 3.5, plinthColor: 0x9fb2c4, centerXZ: true });
+    ctx.placeGrounded('deer_body', cfPt.x + 8.8, cfPt.z - 3.6, { ry: -1.2, scale: 1.4, minExtra: 3.5, sink: 0.22, maxSlope: 0.24 });
+    ctx.placeGrounded('karmnik', cfPt.x - 5.2, cfPt.z - 4.2, { ry: 0.2, scale: 1.45, minExtra: 3.2, sink: 0.34, maxSlope: 0.24 });
   }
 
   // 6. Santa's Sleigh & Reindeer perched on the snowy ridge overlook (24, -10)!
   {
     const sx = 24;
     const sz = -10;
-    const sy = ctx.terrainY(sx, sz);
-    ctx.put('sleigh', sx, sy, sz, -0.55, 1.75);
-    ctx.put('deer_body', sx - 3.2, ctx.terrainY(sx - 3.2, sz - 2.4), sz - 2.4, -0.55, 1.55);
-    ctx.put('deer_body', sx - 1.6, ctx.terrainY(sx - 1.6, sz - 3.8), sz - 3.8, -0.55, 1.55);
-    ctx.placeOnTerrain('choinka', sx + 4.8, sz + 3.2, 0.4, 1.65, 3.5);
-    ctx.placeOnTerrain('latarnia', sx - 4.6, sz + 2.8, 0.2, 1.4, 3.2);
-    ctx.placeOnTerrain('balwan', sx + 3.8, sz - 3.4, -0.8, 1.4, 3.2);
+    ctx.placeGrounded('sleigh', sx, sz, { ry: -0.55, scale: 1.75, minExtra: 2.6, sink: 0.26 });
+    ctx.placeGrounded('deer_body', sx - 3.2, sz - 2.4, { ry: -0.55, scale: 1.55, minExtra: 2.6, sink: 0.22 });
+    ctx.placeGrounded('deer_body', sx - 1.6, sz - 3.8, { ry: -0.55, scale: 1.55, minExtra: 2.6, sink: 0.22 });
+    ctx.placeGrounded('choinka', sx + 4.8, sz + 3.2, { ry: 0.4, scale: 1.65, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('latarnia', sx - 4.6, sz + 2.8, { ry: 0.2, scale: 1.4, minExtra: 3.2, sink: 0.28, maxSlope: 0.32 });
+    ctx.placeGrounded('balwan', sx + 3.8, sz - 3.4, { ry: -0.8, scale: 1.4, minExtra: 3.2, sink: 0.34, maxSlope: 0.24 });
   }
 
   // 7. Cozy mountain cabins tucked into the alpine pass & forest clearings
-  ctx.placeOnTerrain('dom_a', 72, 14, -1.7, 1.45, 5.5);
-  ctx.placeOnTerrain('dom_c', 52, -56, -2.5, 1.5, 5.5);
-  ctx.placeOnTerrain('szopa', -26, -70, 0.3, 1.5, 5.5);
-  ctx.placeOnTerrain('pasnik', 18, -42, 0.5, 1.45, 3.8);
-  ctx.placeOnTerrain('deer_body', 21, -40, 2.2, 1.4, 3.8);
+  ctx.placeGrounded('dom_a', 72, 14, { ry: -1.7, scale: 1.45, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+  ctx.placeGrounded('dom_c', 52, -56, { ry: -2.5, scale: 1.5, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+  ctx.placeGrounded('szopa', -26, -70, { ry: 0.3, scale: 1.5, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+  ctx.placeGrounded('pasnik', 18, -42, { ry: 0.5, scale: 1.45, minExtra: 3.8, plinthColor: 0x9fb2c4, centerXZ: true });
+  ctx.placeGrounded('deer_body', 21, -40, { ry: 2.2, scale: 1.4, minExtra: 3.8, sink: 0.22, maxSlope: 0.24 });
+
+  const inShortcutBay = (u: number, side: number) => side < 0 && u > 0.06 && u < 0.18;
 
   // 8. Glowing `latarnia` lampposts & winter roadside snowdrifts framing the entire circuit
   for (let i = 0; i < 22; i++) {
@@ -330,18 +333,29 @@ function buildForestScene(ctx: StageCtx) {
     // Skip tunnel & bridge interiors
     if ((u > 0.645 && u < 0.745) || (u > 0.752 && u < 0.872)) continue;
     const side = i % 2 === 0 ? 1 : -1;
-    ctx.placeAlong('latarnia', u, side * 9.8, {
-      ryOff: side > 0 ? -Math.PI / 2 : Math.PI / 2,
-      scale: 1.3,
-      minExtra: 2.3
-    });
-    if (i % 3 === 0) {
-      const drift = i % 6 === 0 ? 'zaspa' : 'kopiec';
-      ctx.placeAlong(drift, u + 0.018, -side * 10.6, {
-        ryOff: rng() * Math.PI,
-        scale: 1.35 + rng() * 0.4,
-        minExtra: 2.8
+    if (!inShortcutBay(u, side)) {
+      const lp = ctx.atU(u, side * 9.8);
+      ctx.placeGrounded('latarnia', lp.x, lp.z, {
+        ry: lp.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2),
+        scale: 1.3,
+        minExtra: 2.3,
+        sink: 0.26,
+        maxSlope: 0.34
       });
+    }
+    if (i % 3 === 0) {
+      const du = (u + 0.018) % 1;
+      if (!inShortcutBay(du, -side)) {
+        const drift = i % 6 === 0 ? 'zaspa' : 'kopiec';
+        const dp = ctx.atU(du, -side * 10.6);
+        ctx.placeGrounded(drift, dp.x, dp.z, {
+          ry: dp.yaw + rng() * Math.PI,
+          scale: 1.35 + rng() * 0.4,
+          minExtra: 2.8,
+          sink: 0.34,
+          maxSlope: 0.24
+        });
+      }
     }
   }
 
@@ -351,20 +365,24 @@ function buildForestScene(ctx: StageCtx) {
     const u = (i / 50 + 0.008) % 1;
     if ((u > 0.645 && u < 0.745) || (u > 0.752 && u < 0.872)) continue;
     const side = i % 2 === 0 ? 1 : -1;
+    if (inShortcutBay(u, side)) continue;
     const lat = side * (11.2 + (i % 4) * 2.1);
     const id = forestTrees[i % forestTrees.length];
-    ctx.placeAlong(id, u, lat, {
-      ryOff: rng() * Math.PI * 2,
+    const tp = ctx.atU(u, lat);
+    ctx.placeGrounded(id, tp.x, tp.z, {
+      ry: tp.yaw + rng() * Math.PI * 2,
       scale: 1.2 + rng() * 0.55,
-      minExtra: 3.1
+      minExtra: 3.1,
+      sink: 0.34,
+      maxSlope: 0.24
     });
   }
 
   // 10. Thick Alpine Forest Scatter across snowy peaks, ridges & riverbanks
+  // Uses snow-laden spruces, birches, snowdrifts & frosted rocks (no boxy hedges on steep slopes!)
   const winterScatter = [
     'swierk_a', 'swierk_a', 'swierk_b', 'swierk_c', 'swierk_c',
-    'brzoza', 'drzewo_zima', 'krzak_zima', 'zywoplot_zima',
-    'zaspa', 'kopiec', 'rock_a', 'rock_b'
+    'brzoza', 'drzewo_zima', 'zaspa', 'zaspa', 'kopiec', 'rock_a', 'rock_b'
   ] as const;
 
   for (let i = 0; i < 185; i++) {
@@ -372,16 +390,24 @@ function buildForestScene(ctx: StageCtx) {
     const rad = 16 + Math.sqrt(rng()) * 114;
     const x = ctx.bounds.cx + Math.cos(ang) * rad;
     const z = ctx.bounds.cz + Math.sin(ang) * rad;
-    if (ctx.minClearance(x, z) < ctx.def.halfWidth + 5.2) continue;
+    if (ctx.minClearance(x, z) < ctx.def.halfWidth + 5.8) continue;
     // Keep Santa's sleigh knoll & village square tidy
     if (Math.hypot(x - 24, z + 10) < 11) continue;
     // Never place trees inside the frozen blue river or alpine lake ice!
     const ty = ctx.terrainY(x, z);
     if (ty < -1.1) continue;
 
-    const id = winterScatter[Math.floor(rng() * winterScatter.length)];
+    const id = ty < 5.5 && rng() < 0.08
+      ? 'krzak_zima'
+      : winterScatter[Math.floor(rng() * winterScatter.length)];
     const sc = id.startsWith('swierk_') ? 1.2 + rng() * 0.85 : 1.05 + rng() * 0.6;
-    ctx.put(id, x, ty, z, rng() * Math.PI * 2, sc);
+    ctx.placeGrounded(id, x, z, {
+      ry: rng() * Math.PI * 2,
+      scale: sc,
+      minExtra: 5.8,
+      sink: 0.34,
+      maxSlope: 0.24
+    });
   }
 
   // 11. Cheering Winter Spectators (`santa`, `klaus`, `leo`, `vega`, `paco`, `vecino`, `vecina`)
@@ -418,7 +444,7 @@ export const FOREST_STAGE: StageDef = {
   },
   song: 'ska',
   halfWidth: 6.6,
-  wallMargin: 2.3,
+  wallMargin: 0.4,
   grip: 0.86,
   offroadDrag: 0.68,
   roadStyle: 'snow',
@@ -447,10 +473,11 @@ export const FOREST_STAGE: StageDef = {
   ramps: [
     [0.385, 0, 11.4],    // Alpine pass summit jump!
     [0.58, -1.2, 10.6],  // Swoop jump into the snowy timber log tunnel approach
-    [0.955, 1.4, 10.2]   // Cozy village sprint jump before the finish!
+    [0.90, 1.4, 10.2]    // Cozy village campfire sprint jump before the finish!
   ],
   itemRows: [0.16, 0.42, 0.635, 0.90],
   bridges: [[0.76, 0.865]],
+  shortcuts: [{ uStart: 0.08, uEnd: 0.16, side: -1, extraWidth: 4.0, color: 0x7fd8ff }],
   color: '#4f9fd8',
   terrain: forestTerrain,
   build: buildForestScene
