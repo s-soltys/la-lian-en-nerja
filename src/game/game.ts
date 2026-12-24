@@ -12,7 +12,7 @@ import { Rig } from '../actors/person';
 import { Player } from '../actors/player';
 import { PAK, has } from '../world/assets';
 import { BAR, CART, COOP, GOAL, LAIR, PICNIC, ROPE, SLEIGH, SPRINKLER, TREE, VALVE, Village } from '../world/map';
-import { buildNav, walkable } from '../world/nav';
+import { buildNav } from '../world/nav';
 import type { News } from '../actors/mind';
 import type { Prop, PropId } from '../world/props';
 import { Board } from '../actors/rides';
@@ -29,7 +29,7 @@ const V = new THREE.Vector3();
 export class Game {
   time = 0; chased = -99; playing = false; party = false; private partyLeft = 0; private partied = false; readonly focus = new THREE.Vector3(-26, 0, 11); readonly mishYaw = (PAK.town.extra.mish as { ry: number }).ry;
   readonly village: Village; readonly players: [Player, Player]; readonly npcs: Npc[] = []; readonly dog: Dog; readonly dogs: Dog[]; readonly birds: Bird[] = []; readonly dolphins: Dolphins; readonly baby = new Rig('dafne'); private babyFor = 0; readonly toys: Toys; readonly cats: Cat[]; readonly donkeys: Donkey[]; private deer: Reindeer; readonly tasks = new Tasks(); readonly mischief = new Mischief(this); readonly radios = new Radios(this);
-  private water: (t: number) => void; private sprinkle = 0; private wheel = 0; private bellSwing = 0; private bellHit = 0; private fixedUses: Use[]; private respawn: { p: Prop; at: number }[] = []; private pins = new Set<Prop>(); private sleighGifts: Prop[]; private delivered = new Set<Prop>(); private cans: Prop[]; private tidyAt = 0; private goalAt = -9; private iceAt = -9; private apart = 0;
+  private water: (t: number) => void; private sprinkle = 0; private wheel = 0; private bellSwing = 0; private bellHit = 0; private fixedUses: Use[]; private respawn: { p: Prop; at: number }[] = []; private pins = new Set<Prop>(); private sleighGifts: Prop[]; private delivered = new Set<Prop>(); private cans: Prop[]; private tidyAt = 0; private goalAt = -9; private iceAt = -9;
   onParty: () => void = () => {};
   constructor(readonly scene: THREE.Scene) {
     fx.init(scene); buildTerrain(scene); this.water = buildWater(scene);
@@ -109,9 +109,9 @@ export class Game {
   /** The big one needs both children, and a good rest afterwards. */
   private readonly rest = 20; private megaAt = -99; private countAt = -9;
   get megaReady() { return clamp((this.time - this.megaAt) / this.rest); }
-  /** Both children shouting at the same moment. True if it was the mega shout, or if it is still too early for the next one. */
-  together(p: Player, solo = false): boolean {
-    const o = solo ? p : this.players[p.slot ? 0 : 1]; if (solo && this.megaReady < 1) return false; if (!o.active || Math.abs(this.time - o.askAt) > 0.45 || o.dist(p.pos.x, p.pos.z) > 14) return false;
+  /** Both children shouting together, or three fast presses by either child. True if it fired or is cooling down. */
+  together(p: Player, fast = false): boolean {
+    const o = fast ? p : this.players[p.slot ? 0 : 1]; if (!o.active || (!fast && (Math.abs(this.time - o.askAt) > 0.75 || o.dist(p.pos.x, p.pos.z) > 14))) return false;
     if (this.megaReady < 1) { if (this.time - this.countAt > 1.2) { this.countAt = this.time; fx.say(p.rig.head, 0.6, `🌊 ${Math.ceil(this.rest - (this.time - this.megaAt))}`, { life: 1 }); } return true; }
     const c = p.pos.clone().add(o.pos).multiplyScalar(0.5); this.megaAt = this.time; for (const q of new Set([p, o])) { audio.ola(q.slot, true); q.spent(4); q.rig.talk = 1.6; fx.say(q.rig.head, 0.75, '¡¡HOLAAAA!!', { life: 1.7, size: 1.6, bg: '#eebf45' }); } audio.boom(); for (const k of [5, 9, 14]) fx.ring(c.x, c.y + 0.05, c.z, k, 0xeebf45);
     for (const q of this.village.props) { const dx = q.pos.x - c.x, dz = q.pos.z - c.z, d = Math.hypot(dx, dz); if (q.holder || q.pinned || d > 6.5 || d < 0.1) continue; const m = q.body.mass(), k = (1 - d / 7) * clamp(7 - m * 0.55, 1, 7) * m; q.body.applyImpulse({ x: (dx / d) * k, y: k * 0.8, z: (dz / d) * k }, true); q.touchedBy = p.slot; q.idle = 0; }
@@ -162,18 +162,7 @@ export class Game {
     world.step();
     for (const p of this.players) if (p.active) { p.settle(t); p.rescue(t); } for (const n of this.npcs) n.settle(t);
     for (const p of [...this.village.props]) if (p.after(t)) this.smash(p);
-    this.rules(); this.gather();
-  }
-  /** Neither child gets left behind: whoever is stuck, asleep or far away pops up beside the other. */
-  private gather() {
-    const [a, b] = this.players; if (!a.active || !b.active || a.ride || b.ride) { this.apart = 0; return; }
-    const d = Math.hypot((a.pos.x - b.pos.x) / 1.3, a.pos.z - b.pos.z), pull = Math.max(a.pull, b.pull), lazy = (p: Player) => this.time - p.busyAt > 5;
-    if (d > 13 || (pull > 1.5 && (lazy(a) || lazy(b)))) this.apart += STEP; else this.apart = Math.max(0, this.apart - STEP * 2); if (this.apart < 0.7) return; this.apart = 0;
-    const lead = d > 13 ? (a.busyAt >= b.busyAt ? a : b) : a.pull > b.pull ? a : b; this.fetchTo(lead === a ? b : a, lead);
-  }
-  fetchTo(p: Player, lead: Player) {
-    fx.dust(p.pos.x, p.pos.y + 0.4, p.pos.z, 14); p.drop(); let x = lead.pos.x, z = lead.pos.z; for (let i = 0; i < 10; i++) { const q = lead.yaw + Math.PI + (i % 2 ? 1 : -1) * i * 0.4, u = lead.pos.x + Math.sin(q) * 1.1, w = lead.pos.z + Math.cos(q) * 1.1; if (walkable(u, w)) { x = u; z = w; break; } }
-    p.teleport(x, Math.max(lead.pos.y, heightAt(x, z)) + 0.3, z); audio.pop(); fx.confetti(x, lead.pos.y + 0.7, z, 14);
+    this.rules();
   }
   private smash(p: Prop) {
     const { x, y, z } = p.pos; if (p.def.messy) this.mischief.burst(p); else if (p.id === 'balloon') audio.pop(); else audio.smash(!!p.def.wet); if (!p.def.messy) fx.shards(x, y, z, p.def.shards ?? 0xffffff, p.def.wet); const kid = this.players[p.touchedBy as 0 | 1]; if (kid?.active && !p.def.messy && !p.def.splash) kid.cry(Math.random() < 0.6 ? 'uy' : 'risa', 9);

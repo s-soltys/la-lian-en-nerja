@@ -4,7 +4,7 @@
 
 It is Christmas in Nerja. Gaia and Elian have a whole seaside village to themselves, a list of 40 bits of mischief, and one very loud "¡HOLA!".
 
-A co-op sandbox for two children on one screen. One camera follows both of them, and they cannot walk out of each other's picture. If one stops playing, the other can carry on and the sleeper pops up beside them.
+A co-op sandbox for two children on one screen. One camera follows both of them, and neither can walk out of the picture unless the other moves with them.
 
 ## Controls
 
@@ -19,7 +19,7 @@ Hold each Joy-Con sideways. A pair connected as one device works as two controll
 | Jump, get off | Bottom button | A | G | K |
 | List and pause | + or − | Start | Esc | Backspace |
 
-Two HOLAs at the same moment make a MEGA HOLA. Alone, shout three times in a row. The little wave in the corner shows when the next one is ready: shouting takes breath, so nobody can do it all the time.
+Two HOLAs at the same moment — or three fast presses — make a MEGA HOLA. The little wave in the corner shows when the next one is ready: shouting takes breath, so nobody can do it all the time.
 
 Grab next to a bike, scooter, skateboard or space hopper gets on, and grab again gets off. Jump next to a cart or a flamingo climbs in. HOLA while holding something uses it: radios change the song, ketchup squirts, fizzy bottles go off after three shakes.
 

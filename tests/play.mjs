@@ -4,7 +4,7 @@ import { open, press, tap } from './fixture.mjs';
 const { page, errors, close } = await open();
 const L = { ola: 15, grab: 12, throw: 13, jump: 14, menu: 8 }, R = { ola: 2, grab: 0, throw: 3, jump: 1, menu: 9 };
 const wait = ms => page.waitForTimeout(ms), ev = (f, a) => page.evaluate(f, a);
-const put = (i, x, z, yaw = Math.PI, up = 0.15) => ev(([i, x, z, yaw, up]) => { const g = ola.game, p = g.players[i], q = g.players[1 - i]; p.hop(); p.drop(); p.busyAt = g.time; const y = ola.floorAt(x, z) + up; p.teleport(x, y, z); p.yaw = yaw; if (q.active && q.dist(x, z) > 8) { q.hop(); q.drop(); q.teleport(x + 2.2, ola.floorAt(x + 2.2, z + 1.6) + 0.15, z + 1.6); } }, [i, x, z, yaw, up]);
+const put = (i, x, z, yaw = Math.PI, up = 0.15) => ev(([i, x, z, yaw, up]) => { const g = ola.game, p = g.players[i], q = g.players[1 - i]; p.hop(); p.drop(); const y = ola.floorAt(x, z) + up; p.teleport(x, y, z); p.yaw = yaw; if (q.active && q.dist(x, z) > 8) { q.hop(); q.drop(); q.teleport(x + 2.2, ola.floorAt(x + 2.2, z + 1.6) + 0.15, z + 1.6); } }, [i, x, z, yaw, up]);
 const got = id => ev(id => ola.game.tasks.got.has(id), id);
 const sim = s => ev(s => { for (let i = 0; i < s * 60; i++) ola.game.fixed(); }, s);
 const until = async (id, ms = 6000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await got(id)) return true; await wait(80); } return false; };
@@ -27,9 +27,14 @@ try {
     assert.ok((b.x - a.x) * x + (b.z - a.z) * y > 1, `${half} stick ${x},${y}`); assert.ok(Math.abs((b.x - a.x) * y + (b.z - a.z) * x) < 0.5, `${half} drifts`);
   }
   console.log('ok   sideways sticks');
-  // The children cannot lose each other: pulling apart stops, and somebody left far behind pops back.
-  await put(0, 62, -12); await put(1, 64, -12); await stick('L', -1, 0); await stick('R', 1, 0); await wait(3500); await stick('L', 0, 0); await stick('R', 0, 0); let gap = await ev(() => ola.game.players[0].dist(ola.game.players[1].pos.x, ola.game.players[1].pos.z)); assert.ok(gap < 14.5, `stay together (${gap})`);
-  await ev(() => ola.game.players[1].teleport(20, 3, -29)); await wait(1200); gap = await ev(() => ola.game.players[0].dist(ola.game.players[1].pos.x, ola.game.players[1].pos.z)); assert.ok(gap < 4, `comes back (${gap})`); console.log('ok   stay together');
+  // The children cannot lose each other: pulling apart blocks further movement, and neither teleports.
+  await put(0, 62, -12); await put(1, 64, -12); await stick('L', -1, 0); await stick('R', 1, 0); await wait(3500); await stick('L', 0, 0); await stick('R', 0, 0); await wait(300); let gap = await ev(() => ola.game.players[0].dist(ola.game.players[1].pos.x, ola.game.players[1].pos.z)); assert.ok(gap > 9 && gap < 14.5, `stay together (${gap})`);
+  const stayAt = await ev(() => ({ ...ola.game.players[1].pos })); await ev(() => { ola.game.time += 6; }); await stick('L', -1, 0); await wait(2000); await stick('L', 0, 0);
+  const nowB = await ev(() => ({ ...ola.game.players[1].pos })); gap = await ev(() => ola.game.players[0].dist(ola.game.players[1].pos.x, ola.game.players[1].pos.z));
+  assert.ok(Math.hypot(nowB.x - stayAt.x, nowB.z - stayAt.z) < 1.5, 'idle child does not teleport'); assert.ok(gap > 9 && gap < 14.5, `blocked when other stands still (${gap})`);
+  // Moving together lets them go further.
+  const leadStart = await ev(() => ola.game.players[0].pos.x); await stick('L', -1, 0); await stick('R', -1, 0); await wait(1200); await stick('L', 0, 0); await stick('R', 0, 0);
+  assert.ok((await ev(() => ola.game.players[0].pos.x)) < leadStart - 2, 'moving together advances past the edge'); console.log('ok   stay together');
   // Grab, carry and throw with buttons only.
   await put(0, 36.3, -45.1); await wait(200); await tap(page, L.grab); assert.equal(await ev(() => ola.game.players[0].held?.id), 'poinsettia', 'grabs what is in front');
   await stick('L', 1, 0); await wait(300); await press(page, L.throw); await wait(500); await press(page, L.throw, false); await stick('L', 0, 0); await wait(100);
@@ -87,14 +92,33 @@ try {
   await npc('refunfuno', '(n.held || (() => { const p = g.village.props.find(q => q.def.gift && !q.holder); p.take(n); n.held = p; })(), n.teleport(-30, 0.1, 18), 1)'); await put(1, -28, 18); await wait(120); await shout(R.ola); await check('grump');
   // Everywhere.
   await put(0, 60, -10); await put(1, 61.4, -10); await wait(300); await fresh(); await Promise.all([press(page, L.ola), press(page, R.ola)]); await wait(120); await press(page, L.ola, false); await press(page, R.ola, false); await check('mega');
+  // Cooldown blocks immediate re-trigger, and after cooldown 3 fast presses trigger Mega Hola even in 2-player mode.
+  const at1 = await ev(() => ola.game.megaAt); await tap(page, L.ola); await tap(page, L.ola); await tap(page, L.ola);
+  assert.equal(await ev(() => ola.game.megaAt), at1, 'mega hola respects cooldown');
+  await fresh(); for (let i = 0; i < 3; i++) await tap(page, L.ola);
+  assert.ok((await ev(() => ola.game.megaAt)) > at1, '3 fast presses trigger mega hola'); console.log('ok   mega fast taps');
   await npc('tendero', '(n.stand(), n.teleport(1.4, 1.6, -20.4), 1)'); await ev(() => { const g = ola.game; g.village.add('bananaPeel', 1.4, -18.8, { y: 1.5, temp: true }); const n = g.npcs.find(n => n.id === 'tendero'); n.errand = { x: 1.4, z: -16.6, until: g.time + 9, run: 2.4, there() {} }; }); await put(0, -1.6, -19.6); await check('slip', 9000);
-  for (const [k, id] of ['tendera', 'paco', 'jardinero', 'juguetera', 'agente', 'pepa'].entries()) { if (await got('kind')) break; const p = await npc(id, '(n.beats = [], n.quest = null, n.stand(), { x: n.pos.x, z: n.pos.z })'); await put(0, p.x, p.z + 0.95); await give(0, ['bread', 'orange', 'apple', 'cake', 'churros', 'turron'][k]); await wait(60); await tap(page, L.grab); await wait(500); } await check('kind');
+  for (const [k, id] of ['tendera', 'paco', 'jardinero', 'juguetera', 'agente', 'pepa', 'curro', 'paqui'].entries()) { if (await got('kind')) break; const p = await npc(id, '(n.beats = [], n.quest = null, n.errand = null, n.stand(), { x: n.pos.x, z: n.pos.z })'); await put(0, p.x, p.z + 0.75); await give(0, ['bread', 'orange', 'apple', 'cake', 'churros', 'turron', 'lemon', 'tomato'][k]); await wait(60); await tap(page, L.grab); await wait(500); } await check('kind');
   for (const id of await ev(() => ola.game.npcs.map(n => n.id))) { if (await got('all')) break; const p = await npc(id, '({x: n.pos.x, z: n.pos.z})'); await put(0, p.x + 1.4, p.z, -Math.PI / 2); await wait(120); await shout(L.ola); await wait(260); } await check('all');
   for (const [k, id] of ['paco', 'tendera', 'pepa', 'agente', 'juguetera', 'jardinero'].entries()) { if (await got('mess')) break; const p = await npc(id, '(n.beats = [], n.quest = null, n.stand(), { x: n.pos.x, z: n.pos.z })'); await put(0, p.x, p.z + 1.4); await give(0, k % 2 ? 'mustard' : 'ketchup'); await wait(120); await shout(L.ola); await wait(500); } await check('mess');
   await wait(600); console.log('open', await ev(() => ola.ui.tasks.constructor && [...document.querySelectorAll('#tab')].map(e => e.textContent))); assert.equal(await ev(() => ola.game.party), true, 'finishing everything starts the fiesta'); await sim(12); await put(0, -36, 18); await put(1, -34, 18); await wait(900); await page.screenshot({ path: '.shots/party.png' });
   await tap(page, L.menu); await wait(200); assert.equal(await ev(() => ola.ui.state), 'pause'); await page.screenshot({ path: '.shots/pause.png' }); await tap(page, R.menu); await wait(150); assert.equal(await ev(() => ola.ui.state), 'play');
   // Losing the controllers frees both children; pressing again brings them back.
   await ev(() => { window.kept = pads; pads = []; }); await wait(150); assert.deepEqual(await ev(() => ola.input.slots), [null, null]); await ev(() => { pads = kept; }); await tap(page, R.jump); await tap(page, L.jump); assert.equal(await ev(() => ola.input.count), 2, 'a Joy-Con that wakes up can rejoin');
+  // Proactive NPC bubbles: only when a child is close, and at most 2 at once.
+  await put(0, -14, -48); await wait(1600);
+  const bubbleStats = await ev(() => {
+    const g = ola.game, fx = ola.fx;
+    for (const b of fx.bubbles) b.age = b.life;
+    fx.update(0.02);
+    const far = g.npcs.find(n => n.dist(-14, -48) > 20);
+    far.ambientAt = -99; far.say('far', undefined, 1.5, true);
+    const afterFar = fx.ambientCount;
+    const near = g.npcs.filter(n => n.dist(-14, -48) < 12).slice(0, 4);
+    near.forEach((n, i) => { n.teleport(-14 + i * 0.8, 3.1, -49.5); n.ambientAt = -99; n.say('hi' + i, undefined, 1.5, true); });
+    return { afterFar, afterNear: fx.ambientCount };
+  });
+  assert.equal(bubbleStats.afterFar, 0, 'far NPC stays quiet'); assert.ok(bubbleStats.afterNear <= 2 && bubbleStats.afterNear > 0, `at most 2 ambient bubbles (${bubbleStats.afterNear})`); console.log('ok   ambient bubbles');
   // Four quiet minutes: villagers must keep moving, stay on the map, and not tangle.
   await ev(() => { ola.game.party = false; ola.game.players.forEach(p => p.drop()); }); await put(0, 80, 10); await put(1, 79, 10);
   const day = await ev(() => { const g = ola.game, log = Object.fromEntries(g.npcs.map(n => [n.id, { walked: 0, steps: new Set(), low: 9 }])), was = g.npcs.map(n => n.pos.clone()); for (let i = 0; i < 240 * 60; i++) { g.fixed(); if (i % 30 === 0) g.npcs.forEach((n, k) => { const l = log[n.id]; l.walked += Math.hypot(n.pos.x - was[k].x, n.pos.z - was[k].z); was[k].copy(n.pos); l.steps.add(n.at); l.low = Math.min(l.low, n.pos.y); }); } return Object.fromEntries(Object.entries(log).map(([k, l]) => [k, `${Math.round(l.walked)}m ${l.steps.size} stops low ${l.low.toFixed(1)}`])); });

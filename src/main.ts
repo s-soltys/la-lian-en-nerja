@@ -9,6 +9,7 @@ import { t } from './core/i18n';
 import { input } from './core/input';
 import { STEP, floorAt, initPhysics } from './core/physics';
 import { Game, START } from './game/game';
+import { fx } from './game/fx';
 import { loadAssets } from './world/assets';
 import { UI } from './game/ui';
 import { findPath, walkable } from './world/nav';
@@ -45,12 +46,12 @@ async function boot() {
       if (first) for (const i of [0, 1] as const) held[i] = { ...held[i], ...pickHits(i) }; // no physics step this frame: keep the press for the next one
     }
     game.playing = ui.state !== 'title'; game.focus.copy(view.focus); game.frame(ui.state === 'pause' ? 0 : dt, acc / STEP); view.render(game, dt, ui.state === 'title');
-    ui.wave(game.megaReady, game.players.every(p => p.active));
+    ui.wave(game.megaReady, game.players.some(p => p.active));
     if (hintsUntil && game.time > hintsUntil) { hintsUntil = 0; ui.flashHints(false); }
   };
   const held: Record<string, boolean>[] = [{}, {}];
   const pickHits = (i: 0 | 1) => Object.fromEntries(Object.entries(input.state[i].hit).filter(([, v]) => v));
   const update = input.update.bind(input); input.update = join => { update(join); for (const i of [0, 1] as const) { Object.assign(input.state[i].hit, held[i]); held[i] = {}; } };
-  requestAnimationFrame(loop); Object.assign(window, { ola: { game, view, ui, input, audio, THREE, findPath, walkable, floorAt: (x: number, z: number) => floorAt(x, z, heightAt(x, z)) } }); document.body.classList.add('ready');
+  requestAnimationFrame(loop); Object.assign(window, { ola: { game, view, ui, input, audio, fx, THREE, findPath, walkable, floorAt: (x: number, z: number) => floorAt(x, z, heightAt(x, z)) } }); document.body.classList.add('ready');
 }
 boot().catch(e => { console.error(e); document.querySelector('#loading span')!.textContent = 'Uy… ' + (e?.message ?? e); });

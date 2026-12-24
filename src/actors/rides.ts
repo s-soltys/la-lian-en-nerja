@@ -90,7 +90,8 @@ export class Cart implements Ride {
   tick(p: Player, c: Controls) {
     const o = this.prop; if (o.dead || (o.holder as object | null) === p) { p.hop(); return; } const q = o.body.rotation(), v = o.body.linvel(); Q.set(q.x, q.y, q.z, q.w); V.set(0, 1, 0).applyQuaternion(Q); if (V.y < 0.45) { p.hop(); return; }
     o.idle = 0; const wet = o.wetFor > 0, m = Math.hypot(c.x, c.y), top = this.paddle * (wet ? 1.25 : 1), out = o.pos.z > 43 ? (43 - o.pos.z) * 0.12 : 0;
-    if (m > 0.2 || out) o.body.setLinvel({ x: v.x + (c.x * top - v.x) * (m > 0.2 ? 0.16 : 0), y: v.y, z: v.z + (c.y * top - v.z) * (m > 0.2 ? 0.16 : 0) + out }, true);
+    const [tx, tz] = p.clampOutward(c.x * top, c.y * top), [vx, vz] = p.clampOutward(v.x, v.z);
+    if (m > 0.2 || out || vx !== v.x || vz !== v.z) o.body.setLinvel({ x: vx + (tx - vx) * (m > 0.2 ? 0.16 : 0), y: v.y, z: vz + (tz - vz) * (m > 0.2 ? 0.16 : 0) + out }, true);
     E.setFromQuaternion(Q, 'YXZ'); p.yaw = m > 0.2 ? Math.atan2(c.x, c.y) : p.yaw; const s = Math.hypot(v.x, v.z); p.place(o.pos.x, o.pos.y - o.half + this.seat - p.rig.legLen * 0.5, o.pos.z); p.rig.anim = s > 2.6 ? 'cheer' : 'sit';
   }
   leave() { this.prop.steady(this.game.players.some(q => q.held === this.prop)); const v = this.prop.body.linvel(); return new THREE.Vector3(v.x + 0.6, 4.2, v.z + 1.4); }

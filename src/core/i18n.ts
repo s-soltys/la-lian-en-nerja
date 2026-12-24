@@ -52,7 +52,7 @@ const T = {
   t_pinata: { es: 'Rompe la piñata', pl: 'Rozbij piniatę', en: 'Break the piñata' },
   t_bolos: { es: 'Haz un pleno en la bolera', pl: 'Zbij wszystkie kręgle', en: 'Bowl a strike' }, t_molino: { es: 'Da una vuelta en las aspas del molino', pl: 'Zrób kółko na skrzydłach wiatraka', en: 'Ride the windmill all the way round' }, t_huevo: { es: 'Asusta a una gallina: ¡un huevo!', pl: 'Nastrasz kurę: będzie jajko!', en: 'Startle a hen into laying an egg' }, t_salto: { es: 'Vuela por una rampa sobre ruedas', pl: 'Przeleć nad rampą na kółkach', en: 'Fly off a ramp on wheels' },
   t_domino: { es: 'Tira todas las fichas de dominó', pl: 'Przewróć wszystkie domina', en: 'Topple all the dominoes' },
-  t_mega: { es: '¡MEGA HOLA los dos a la vez!', pl: 'MEGA HOLA razem!', en: 'MEGA HOLA, both at once!' }
+  t_mega: { es: '¡MEGA HOLA juntos o 3 veces!', pl: 'MEGA HOLA razem albo 3× szybko!', en: 'MEGA HOLA, together or 3× fast!' }
 };
 export type Key = keyof typeof T;
 let stored: string | null = null;

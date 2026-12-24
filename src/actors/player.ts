@@ -19,7 +19,7 @@ export class Player extends Actor {
   readonly isPlayer = true; active = false;
   private act: { anim: 'ola' | 'throw' | 'kick' | 'reach' | 'cold' | 'startle'; until: number } | null = null;
   private charge = 0; private joint: RAPIER.ImpulseJoint | null = null; private coyote = 0; private jumpWish = 0;
-  olaAt = -9; ride: Ride | null = null; dizzy = 0; busyAt = -99; pull = 0;
+  olaAt = -9; ride: Ride | null = null; dizzy = 0; private tugAt = -9;
   target: Prop | null = null; private marker: THREE.Mesh; use: { x: number; y: number; z: number; r?: number; use: (p: Player) => void } | null = null;
   constructor(readonly game: Game, readonly slot: 0 | 1, x: number, z: number) {
     super(game.scene, slot === 0 ? 'gaia' : 'elian', x, 0, z, 0.25, 26);
@@ -32,9 +32,8 @@ export class Player extends Actor {
   fixed(c: Controls) {
     if (!this.active) return;
     const now = this.game.time, mag = Math.min(1, Math.hypot(c.x, c.y));
-    if (mag > 0.2 || c.hit.grab || c.hit.ola || c.hit.throw || c.hit.jump) this.busyAt = now;
     if (this.ride) { this.riding(c); return; }
-    if (this.slipping > 0) { this.slipping -= STEP; this.wantX *= 0.97; this.wantZ *= 0.97; this.drive(2); this.rig.anim = this.slipping > 0.35 ? 'slip' : 'fall'; if (c.hit.ola) this.ola(); return; }
+    if (this.slipping > 0) { this.slipping -= STEP; this.wantX *= 0.97; this.wantZ *= 0.97; this.tether(); this.drive(2); this.rig.anim = this.slipping > 0.35 ? 'slip' : 'fall'; if (c.hit.ola) this.ola(); return; }
     if (this.dizzy > 0) { this.dizzy -= STEP; const a = Math.sin(now * 7) * 1.1; c = { ...c, x: c.x * Math.cos(a) - c.y * Math.sin(a), y: c.x * Math.sin(a) + c.y * Math.cos(a) }; if (Math.random() < 0.06) fx.say(this.rig.head, 0.5, '💫', { life: 0.5, size: 0.8 }); }
     let speed = RUN;
     if (this.held) speed *= this.held.def.kind === 'drag' ? 0.62 - Math.min(0.2, this.held.def.mass * 0.014) : this.held.def.mass > 2.5 ? 0.74 : 0.95;
@@ -147,16 +146,20 @@ export class Player extends Actor {
     if (hit) { audio.impact('soft', 6); input.rumble(this.slot, 0.5, 80); }
   }
   /** Shouting takes breath: one call at a time, and after a few in a row a child has to rest. */
-  private hush = 0; private breath: number[] = []; private toyAt = 0; private pantAt = -9; private cryAt = -9;
+  private hush = 0; private breath: number[] = []; private taps: number[] = []; private toyAt = 0; private pantAt = -9; private cryAt = -9;
   askAt = -9;
   ola() {
-    const g = this.game, now = g.time, tool = this.held?.def.plays; this.askAt = now;
+    const g = this.game, now = g.time, tool = this.held?.def.plays;
     if (tool && tool !== 'megaphone') { if (now < this.toyAt) return; this.toyAt = now + (tool === 'gadget' ? 0.5 : 0.26); this.act = { anim: 'ola', until: now + 0.3 }; g.playToy(this, this.held!); input.rumble(this.slot, 0.3, 60); return; }
     if (g.toys.ola(this)) { this.hush = now + 1.5; return; }
-    if (g.together(this)) { this.act = { anim: 'ola', until: now + 0.6 }; return; }
+    this.taps = [...this.taps.filter(t => now - t < 1.8), now];
+    if (this.taps.length >= 3) { this.taps = []; if (g.together(this, true)) { this.act = { anim: 'ola', until: now + 0.6 }; return; } }
+    this.askAt = now;
+    if (g.together(this)) { this.taps = []; this.act = { anim: 'ola', until: now + 0.6 }; return; }
     if (now < this.hush) { if (this.winded && now - this.pantAt > 1.6) { this.pantAt = now; fx.say(this.rig.head, 0.5, '😮‍💨', { life: 1 }); } return; }
     if (tool === 'megaphone') g.playToy(this, this.held!);
-    this.olaAt = now; this.act = { anim: 'ola', until: now + 0.45 }; this.breath = [...this.breath.filter(t => now - t < 15), now]; this.winded = this.breath.length >= 5; if (!g.players[this.slot ? 0 : 1].active && this.breath.filter(t => now - t < 7).length >= 3 && g.together(this, true)) return;
+    this.olaAt = now; this.act = { anim: 'ola', until: now + 0.45 }; this.breath = [...this.breath.filter(t => now - t < 15), now]; this.winded = this.breath.length >= 5;
+    if (!g.players[this.slot ? 0 : 1].active && this.breath.filter(t => now - t < 7).length >= 3 && g.megaReady >= 1 && g.together(this, true)) return;
     const [kind, words] = g.words(this), said = audio.kid(this.slot, kind, words, !g.players[this.slot ? 0 : 1].active); if (!said) audio.ola(this.slot);
     this.speak(said?.text ?? words ?? '¡HOLA!', said?.len ?? 0.7); this.hush = now + Math.max(1.5, (said?.len ?? 0.8) + 0.6) + (this.winded ? 5 : 0); if (this.winded) this.breath = [];
     fx.ring(this.pos.x, this.pos.y, this.pos.z, 3.4, TINT[this.slot]); g.shout(this); input.rumble(this.slot, 0.3, 80);
@@ -164,7 +167,7 @@ export class Player extends Actor {
   winded = false;
   private speak(text: string, len: number) { fx.say(this.rig.head, 0.5, text, { life: Math.max(0.9, len + 0.3), size: 1.05, bg: this.slot ? '#35b5ab' : '#ec5ea6', fg: '#fffaf0' }); this.rig.talk = len; }
   /** A mega shout leaves both children without breath. */
-  spent(secs: number) { this.hush = this.game.time + secs; this.olaAt = -9; this.askAt = -9; this.breath = []; }
+  spent(secs: number) { this.hush = this.game.time + secs; this.olaAt = -9; this.askAt = -9; this.breath = []; this.taps = []; }
   /** Something the child blurts out without being asked. `gap` keeps it from happening too often. */
   cry(kind: string, gap = 6, words = '', now = false) {
     const t = this.game.time; if (!this.active || t - this.cryAt < (now ? 0.8 : gap) || (!now && t < this.hush - 1)) return; const said = audio.kid(this.slot, kind, words, !this.game.players[this.slot ? 0 : 1].active); if (!said) return;
@@ -188,13 +191,16 @@ export class Player extends Actor {
   slip() { if (this.slipping > 0) return; if (this.ride) this.hop(); this.slipping = 1.15; const k = Math.max(3.4, Math.hypot(this.vel.x, this.vel.z) * 1.25); this.wantX = Math.sin(this.yaw) * k; this.wantZ = Math.cos(this.yaw) * k; this.drop(); this.leap(2.4); audio.slide(); fx.say(this.rig.head, 0.6, '¡Uaaa!', { life: 0.9 }); this.cry('aaa', 2, '', true); input.rumble(this.slot, 0.7, 160); }
   /** Set the speed directly, for things with wheels. */
   push(x: number, z: number) { this.wantX = x; this.wantZ = z; this.tether(); this.drive(9); }
-  /** The children share one picture, so nobody can walk out of it. */
-  private tether() {
-    const o = this.game.players[this.slot ? 0 : 1]; if (!o.active) return;
-    const dx = (this.pos.x - o.pos.x) / 1.3, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz); this.pull = 0; if (d < 7.6) return;
-    const l = Math.hypot(dx / 1.3, dz) || 1, nx = dx / 1.3 / l, nz = dz / l, out = this.wantX * nx + this.wantZ * nz; if (out <= 0) return;
-    const f = 1 - clamp((d - 7.6) / 1.8); this.wantX -= nx * out * (1 - f); this.wantZ -= nz * out * (1 - f); this.pull = d > 9 ? out : 0;
+  /** The children share one picture, so nobody can walk out of it; both must move together. */
+  clampOutward(vx: number, vz: number): [number, number] {
+    const o = this.game.players[this.slot ? 0 : 1]; if (!o.active) return [vx, vz];
+    const dx = (this.pos.x - o.pos.x) / 1.3, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz); if (d < 7.6) return [vx, vz];
+    const l = Math.hypot(dx / 1.3, dz) || 1, nx = dx / 1.3 / l, nz = dz / l, out = vx * nx + vz * nz; if (out <= 0) return [vx, vz];
+    const f = 1 - clamp((d - 7.6) / 1.8);
+    if (d > 9 && out > 1.5 && this.game.time - this.tugAt > 2.6) { this.tugAt = this.game.time; fx.say(this.rig.head, 0.5, '👋', { life: 0.9 }); input.rumble(this.slot, 0.15, 40); }
+    return [vx - nx * out * (1 - f), vz - nz * out * (1 - f)];
   }
+  private tether() { [this.wantX, this.wantZ] = this.clampOutward(this.wantX, this.wantZ); }
   mount(r: Ride) { this.drop(); this.ride = r; r.who = this; this.setGhost(true); r.start?.(this); audio.grab(); }
   hop() { const r = this.ride; if (!r) return; this.game.toys.hoppedOff(this); const v = r.leave(this); r.who = null; this.ride = null; this.rig.inner.rotation.x = 0; this.setGhost(false); this.teleport(this.pos.x, this.pos.y + 0.12, this.pos.z); this.body.setLinvel(v, true); audio.jump(); }
   private riding(c: Controls) {

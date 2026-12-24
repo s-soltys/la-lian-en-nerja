@@ -18,7 +18,7 @@ function grump(g: Game) {
     brain(n: Npc) {
       if (mode === 'wait') {
         const there = n.goTo(LAIR.x, LAIR.z, 2); n.rig.anim = there ? 'laugh' : 'idle'; if (there) { n.turn(S, 5); timer -= 1 / 60; }
-        if (timer <= 0) { want = g.village.props.filter(loot).sort((a, b) => n.dist(a.pos.x, a.pos.z) - n.dist(b.pos.x, b.pos.z))[0] ?? null; if (want) { mode = 'go'; n.say('🤫🎁'); } else timer = 12; }
+        if (timer <= 0) { want = g.village.props.filter(loot).sort((a, b) => n.dist(a.pos.x, a.pos.z) - n.dist(b.pos.x, b.pos.z))[0] ?? null; if (want) { mode = 'go'; n.say('🤫🎁', undefined, 1.5, true); } else timer = 12; }
       } else if (mode === 'go') {
         if (!want || want.dead || !loot(want)) { mode = 'wait'; timer = 2; want = null; return true; }
         const close = n.dist(want.pos.x, want.pos.z) < 22; n.rig.anim = close ? 'sneak' : 'idle';
@@ -44,7 +44,7 @@ function striker(g: Game) {
   return (n: Npc) => {
     const ball = g.village.props.filter(p => p.id === 'football' && !p.holder && p.pos.x > 55 && p.pos.x < 74 && p.pos.z > -19 && p.pos.z < -7).sort((a, b) => n.dist(a.pos.x, a.pos.z) - n.dist(b.pos.x, b.pos.z))[0];
     if (!ball || (rest -= 1 / 60) > 0) return false; const gx = 73.6 - ball.pos.x, gz = -13 - ball.pos.z, l = Math.hypot(gx, gz) || 1, bx = ball.pos.x - (gx / l) * 0.55, bz = ball.pos.z - (gz / l) * 0.55; n.rig.anim = 'idle';
-    if (n.goTo(bx, bz, 3.4, 0.5) || n.dist(ball.pos.x, ball.pos.z) < 0.75) { n.yaw = Math.atan2(gx, gz); const k = rand(4, 8.5); ball.body.setLinvel({ x: (gx / l) * k, y: rand(1.5, 3.4), z: (gz / l) * k + rand(-1.6, 1.6) }, true); ball.idle = 0; if (g.nearness(n.pos) > 0.1) audio.impact('ball', 6); n.react([{ anim: 'kick', for: 0.3 }]); rest = rand(0.4, 1.6); if (Math.random() < 0.08) { rest = 6; n.say('🥵'); } }
+    if (n.goTo(bx, bz, 3.4, 0.5) || n.dist(ball.pos.x, ball.pos.z) < 0.75) { n.yaw = Math.atan2(gx, gz); const k = rand(4, 8.5); ball.body.setLinvel({ x: (gx / l) * k, y: rand(1.5, 3.4), z: (gz / l) * k + rand(-1.6, 1.6) }, true); ball.idle = 0; if (g.nearness(n.pos) > 0.1) audio.impact('ball', 6); n.react([{ anim: 'kick', for: 0.3 }]); rest = rand(0.4, 1.6); if (Math.random() < 0.08) { rest = 6; n.say('🥵', undefined, 1.5, true); } }
     return true;
   };
 }

@@ -8,7 +8,7 @@ interface Bit { on: boolean; p: THREE.Vector3; v: THREE.Vector3; life: number; m
 /** Small coloured bits for water, crumbs, dust and confetti, plus comic speech bubbles. */
 class Effects {
   private mesh!: THREE.InstancedMesh; private bits: Bit[] = []; private next = 0; private scene!: THREE.Scene;
-  private bubbles: { s: THREE.Sprite; at: THREE.Object3D | null; h: number; age: number; life: number; size: number }[] = [];
+  private bubbles: { s: THREE.Sprite; at: THREE.Object3D | null; h: number; age: number; life: number; size: number; ambient: boolean }[] = [];
   private rings: { m: THREE.Mesh; age: number; max: number; r: number }[] = [];
   private tex = new Map<string, { t: THREE.Texture; w: number; h: number }>();
   /** Flat marks on the ground: paint, footprints, puddles. */
@@ -64,12 +64,15 @@ class Effects {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const out = { t, w, h }; this.tex.set(key, out); return out;
   }
-  say(at: THREE.Object3D, h: number, text: string, opt: { life?: number; size?: number; bg?: string; fg?: string } = {}) {
+  get ambientCount() { return this.bubbles.filter(b => b.ambient && b.age < b.life).length; }
+  say(at: THREE.Object3D, h: number, text: string, opt: { life?: number; size?: number; bg?: string; fg?: string; ambient?: boolean } = {}) {
+    const ambient = !!opt.ambient;
     for (const b of this.bubbles) if (b.at === at) b.age = b.life;
-    const { t, w, h: th } = this.texture(text, opt.bg ?? '#fffaf0', opt.fg ?? '#33313a'), k = 0.5 * (opt.size ?? 1);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+    if (ambient && this.ambientCount >= 2) return;
+    const { t, w, h: th } = this.texture(text, opt.bg ?? '#fffaf0', opt.fg ?? '#33313a'), k = 0.5 * (opt.size ?? (ambient ? 0.85 : 1));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, opacity: ambient ? 0.9 : 1 }));
     s.center.set(0.5, 0); s.renderOrder = 10; s.userData.w = (w / 156) * k * 1.35; s.userData.h = (th / 156) * k * 1.35; this.scene.add(s);
-    this.bubbles.push({ s, at, h, age: 0, life: opt.life ?? 1.5, size: 1 });
+    this.bubbles.push({ s, at, h, age: 0, life: opt.life ?? 1.5, size: 1, ambient });
   }
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private s = new THREE.Vector3();
   update(dt: number) {

@@ -55,21 +55,23 @@ export class Mind {
     if (this.like[kid.slot] <= -1.8 && d < 3.4 && t > this.warnAt) { this.warnAt = t + 11; n.react([{ anim: 'crossed', for: 1.7, say: pick(['👀', '🧐']), voice: 'ojo', face: kid }]); return true; }
     if (this.like[kid.slot] >= 1.6 && this.nature.treat && d < 3.6 && !kid.held && !kid.ride && t > this.treatAt && !n.sitting) { this.treatAt = t + 70; const id = this.nature.treat; n.react([{ anim: 'reach', for: 0.8, say: PIC[id] ?? '🎁', voice: 'toma', face: kid, then: () => { if (!kid.held && !kid.ride && kid.dist(n.pos.x, n.pos.z) < 6) g.handTo(kid, id); } }, { anim: 'wave', for: 0.9, face: kid }]); return true; }
     // Wishes: a picture in a bubble; bring it and they are delighted.
-    if (this.wish) { if (t > this.wish.until) { this.wish = null; this.wishAt = t + rand(40, 90); } else if (t > this.wish.shown && d < 7) { this.wish.shown = t + 5.5; n.say(`💭 ${PIC[this.wish.id]} ❓`, 'hm', 2.6); } }
+    if (this.wish) { if (t > this.wish.until) { this.wish = null; this.wishAt = t + rand(40, 90); } else if (t > this.wish.shown && d < 5.5) { this.wish.shown = t + 14; n.say(`💭 ${PIC[this.wish.id]} ❓`, 'hm', 2.4, true); } }
     else if (t > this.wishAt && d < 7 && this.nature.wants) { const id = pick(this.nature.wants.filter(w => PIC[w] && g.village.props.some(p => p.id === w && p.holder !== n && Math.hypot(p.pos.x - n.pos.x, p.pos.z - n.pos.z) < 60))); if (id) this.wish = { id, until: t + 80, shown: 0 }; else this.wishAt = t + 40; }
     return this.gossip(t);
   }
   /** Walk up to somebody and talk about what the children did. */
   private gossip(t: number): boolean {
-    const n = this.n, g = this.g; if (t < this.chatAt || !this.nature.social || n.sitting) return false; this.chatAt = t + rand(24, 60) / this.nature.social; if (!g.seen(n.pos)) return false;
+    const n = this.n, g = this.g; if (t < this.chatAt || !this.nature.social || n.sitting) return false; this.chatAt = t + rand(30, 70) / this.nature.social; if (!g.seen(n.pos)) return false;
+    const news = this.heard && t - this.heard.t < 150 ? this.heard : g.news.filter(w => t - w.t < 90 && w.about !== n.id).at(-1) ?? null;
+    if (!news && !g.players.some(p => p.active && p.dist(n.pos.x, n.pos.z) < 7.5)) return false;
     const o = g.npcs.filter(q => q !== n && q.id !== 'refunfuno' && !q.busy && !q.quest && !q.errand && !q.sitting && q.dist(n.pos.x, n.pos.z) < 9 && Math.abs(q.pos.y - n.pos.y) < 1).sort((a, b) => a.dist(n.pos.x, n.pos.z) - b.dist(n.pos.x, n.pos.z))[0]; if (!o) return false;
     const a = Math.atan2(n.pos.x - o.pos.x, n.pos.z - o.pos.z), x = o.pos.x + Math.sin(a) * 1.15, z = o.pos.z + Math.cos(a) * 1.15; if (!walkable(x, z)) return false;
-    o.react([{ anim: 'idle', for: n.dist(x, z) / 1.6 + 0.3, face: n }]); const news = this.heard && t - this.heard.t < 150 ? this.heard : g.news.filter(w => t - w.t < 90 && w.about !== o.id).at(-1) ?? null;
+    o.react([{ anim: 'idle', for: n.dist(x, z) / 1.6 + 0.3, face: n }]);
     n.go(x, z, 1.7, 12, () => {
-      if (o.quest || o.errand || o.busy && o.dist(x, z) > 3) return; const say = news ? `${KID[news.slot] ?? '👻'}${news.pic}❗` : pick(SMALL), laugh = (o.mind.nature.funny ?? 0) > 0.45, back = news ? (laugh ? '😂😂' : '😱') : pick(SMALL);
-      if (news && news.slot >= 0) { o.mind.heard = news; o.mind.feel(news.slot, laugh ? 0.25 : -0.5); }
-      n.react([{ anim: 'chat', for: 1.9, say, voice: 'chat', face: o }, { anim: 'idle', for: 1.6, face: o }, { anim: news ? 'shrug' : 'chat', for: 1.4, say: news ? '🤷' : pick(SMALL), voice: 'chat', face: o }, { anim: 'laugh', for: 1, face: o }]);
-      o.react([{ anim: 'idle', for: 1.9, face: n }, { anim: laugh ? 'laugh' : news ? 'startle' : 'chat', for: 1.6, say: back, voice: laugh ? 'hoho' : 'chat', face: n }, { anim: 'idle', for: 1.4, face: n }, { anim: 'chat', for: 1, say: '😄', face: n }]);
+      if (o.quest || o.errand || o.busy && o.dist(x, z) > 3) return; const msg = news && news.about !== o.id ? news : null; const say = msg ? `${KID[msg.slot] ?? '👻'}${msg.pic}❗` : pick(SMALL), laugh = (o.mind.nature.funny ?? 0) > 0.45, back = msg ? (laugh ? '😂😂' : '😱') : pick(SMALL), amb = !msg;
+      if (msg && msg.slot >= 0) { o.mind.heard = msg; o.mind.feel(msg.slot, laugh ? 0.25 : -0.5); }
+      n.react([{ anim: 'chat', for: 1.9, say, voice: 'chat', face: o, ambient: amb }, { anim: 'idle', for: 1.6, face: o }, { anim: msg ? 'shrug' : 'chat', for: 1.4, say: msg ? '🤷' : pick(SMALL), voice: 'chat', face: o, ambient: amb }, { anim: 'laugh', for: 1, face: o }]);
+      o.react([{ anim: 'idle', for: 1.9, face: n }, { anim: laugh ? 'laugh' : msg ? 'startle' : 'chat', for: 1.6, say: back, voice: laugh ? 'hoho' : 'chat', face: n, ambient: amb }, { anim: 'idle', for: 1.4, face: n }, { anim: 'chat', for: 1, say: '😄', face: n, ambient: amb }]);
     }); return true;
   }
   private passBack(p: Prop) {
