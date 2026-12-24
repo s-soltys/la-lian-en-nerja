@@ -1,5 +1,6 @@
-/** All sound is synthesised here: voices, foley and a guitar that follows the mischief. */
+/** Recorded voices, sounds and songs, with synthesised ones behind them for whatever is missing. */
 import { clamp, pick, rand } from './model';
+import { Deck, Samples, type Said, type Song } from './samples';
 
 const SR = 24000;
 /** Klatt-style vowel targets: first three formants (adult) and loudness. */
@@ -11,11 +12,12 @@ export type Surface = 'wood' | 'metal' | 'clay' | 'soft' | 'ball' | 'fruit' | 's
 
 class AudioEngine {
   ctx?: AudioContext;
-  private out!: GainNode; private music!: GainNode; private radio!: GainNode; private noise!: AudioBuffer;
+  private out!: GainNode; private music!: GainNode; private noise!: AudioBuffer;
   private cache = new Map<string, AudioBuffer>();
   private nextBeat = 0; private beat = 0;
   /** 0 calm wandering, 1 being chased, 2 fiesta. */
   mood = 0;
+  readonly rec = new Samples(); private base?: Deck; private set?: Deck; private hot?: Deck; private hotTill = 0;
   muted = false;
   private lastHit = 0;
 
@@ -32,13 +34,11 @@ class AudioEngine {
     comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(c.destination);
     this.out = c.createGain(); this.out.gain.value = 0.9; this.out.connect(comp);
     this.music = c.createGain(); this.music.gain.value = 0.34; this.music.connect(this.out);
-    this.radio = c.createGain(); this.radio.gain.value = 0;
-    const small = c.createBiquadFilter(); small.type = 'bandpass'; small.frequency.value = 1300; small.Q.value = 0.6;
-    this.radio.connect(small).connect(this.out);
     this.noise = c.createBuffer(1, SR, SR);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    this.sea();
+    this.sea(); this.rec.start(c, this.out);
+    const order: Song[] = ['rumba', 'salsa', 'charanga', 'surf', 'disco']; let at = 0; this.base = new Deck(c, this.out, () => order[++at % order.length]); this.base.play(order[0]); this.set = new Deck(c, this.out, () => this.tuned, true); this.hot = new Deck(c, this.out, () => (this.mood >= 2 ? 'tema' : null));
   }
   toggleMute() { this.muted = !this.muted; if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05); }
 
@@ -49,12 +49,16 @@ class AudioEngine {
     lfo.frequency.value = 0.13; lg.gain.value = 260; lfo.connect(lg).connect(f.frequency); lfo.start();
     s.connect(f).connect(g).connect(this.out); s.start();
   }
-  /** Set each frame from how close the players are to the sea and to a playing radio. */
-  ambience(sea: number, radio: number) {
-    if (!this.ctx) return;
-    this.seaGain!.gain.setTargetAtTime(0.03 + sea * 0.2, this.ctx.currentTime, 0.4);
-    this.radio.gain.setTargetAtTime(radio * 0.8, this.ctx.currentTime, 0.15);
-    this.music.gain.setTargetAtTime(0.34 * (1 - radio * 0.85), this.ctx.currentTime, 0.4);
+  private tuned: Song | null = null;
+  /** Set each frame: how close the sea and the bar are, and what the nearest radio plays, from 0 to 1. */
+  ambience(sea: number, bar: number, radio: number, song: Song | null, roll: number) {
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    this.seaGain!.gain.setTargetAtTime(this.rec.level('sea', 0.02 + sea * 0.34) ? 0 : 0.03 + sea * 0.2, t, 0.4); this.rec.level('bar', bar * 0.42); this.rec.level('street', 0.13 * (1 - sea * 0.7)); this.rec.level('roll', roll * 0.5, 0.06);
+    if (song && radio > 0.02 && this.tuned !== song) { this.tuned = song; this.set!.play(song); } this.set!.volume(this.tuned ? radio * 0.62 : 0, 0.12);
+    // A chase and the fiesta bring their own tune; it stays for a while so it never stutters in and out.
+    if (this.mood >= 2) { this.hot!.play('tema'); this.hotTill = t + 2; } else if (this.mood === 1) { if (t > this.hotTill) this.hot!.play('ska'); this.hotTill = t + 5; }
+    const hot = t < this.hotTill ? 1 - radio * 0.8 : 0; this.hot!.volume(hot * (this.mood >= 2 ? 0.5 : 0.34), 0.25); this.base!.volume(0.3 * (1 - radio * 0.95) * (1 - hot), 0.5);
+    this.music.gain.setTargetAtTime(this.base!.ready ? 0 : 0.34 * (1 - radio * 0.85), t, 0.4);
   }
 
   // ---------- voices ----------
@@ -113,10 +117,15 @@ class AudioEngine {
   }
   /** The kids' honk. */
   ola(who: number, mega = false) {
-    if (!this.ctx) return;
+    if (!this.ctx) return; if (this.rec.say(who ? 'elian' : 'gaia', '', mega ? 'mega' : 'ola', 1, 0)) return;
     const [f0, size] = who === 0 ? [300, 1.2] : [345, 1.28];
     this.play(this.speak(mega ? 'OlAA' : 'olA', f0, size, mega ? 0.8 : 1.05), mega ? 1 : 0.85, rand(0.94, 1.08));
   }
+
+  /** What a child shouts: the kind picks the words. Null without recordings. */
+  kid(who: number, kind: string, text = '', alone = false, vol = 0.95): Said | null { return this.rec.say(who ? 'elian' : 'gaia', text, kind, vol, 0, false, alone); }
+  /** Between two stations. */
+  static() { this.burst(2600, 0.7, 0.16, 0.3, 'bandpass', 0.5); this.burst(5200, 1.5, 0.12, 0.2, 'bandpass', 1.6, this.now + 0.12); this.tone(1900, 0.1, 0.06, 'sine', 0.5, this.now + 0.05); }
 
   // ---------- foley ----------
   private burst(freq: number, q: number, dur: number, vol: number, type: BiquadFilterType = 'bandpass', sweep = 1, when = 0) {
@@ -152,36 +161,36 @@ class AudioEngine {
   drop() { this.tone(520, 0.08, 0.12, 'sine', 0.6); }
   whoosh() { this.burst(600, 1.2, 0.2, 0.2, 'bandpass', 2.6); }
   jump() { this.tone(260, 0.13, 0.11, 'sine', 1.9); }
-  boing() { this.tone(150, 0.38, 0.3, 'triangle', 2.7); }
-  splash(big: number) { this.burst(900, 0.7, 0.25 + big * 0.35, 0.15 + big * 0.35, 'bandpass', 0.35); this.burst(2600, 0.8, 0.2 + big * 0.2, 0.08 + big * 0.12, 'highpass', 0.6); }
-  smash(wet: boolean) { if (wet) { this.burst(420, 0.8, 0.22, 0.7, 'lowpass', 0.4); this.burst(1300, 1, 0.16, 0.25); } else for (let i = 0; i < 6; i++) this.burst(rand(1800, 4200), 7, 0.09, 0.32, 'bandpass', 1, this.ctx!.currentTime + i * 0.022); }
-  bell() { for (const [m, v, d] of [[0.5, 0.2, 4], [1, 0.3, 3.2], [1.19, 0.17, 2.4], [1.5, 0.12, 2], [2, 0.16, 1.6], [2.74, 0.07, 1]]) this.tone(392 * m, d, v); }
-  bark() { for (const w of [0, 0.17]) { this.tone(420, 0.1, 0.3, 'sawtooth', 0.5, (this.ctx?.currentTime ?? 0) + w + 0.001); this.burst(900, 1, 0.08, 0.2, 'bandpass', 0.6, (this.ctx?.currentTime ?? 0) + w + 0.001); } }
-  quack() { this.tone(rand(330, 390), 0.14, 0.12, 'sawtooth', 0.72); }
-  flap() { for (let i = 0; i < 5; i++) this.burst(700, 1, 0.05, 0.1, 'bandpass', 0.6, (this.ctx?.currentTime ?? 0) + i * 0.06 + 0.001); }
+  boing() { if (this.rec.fx('boing', 0.7)) return; this.tone(150, 0.38, 0.3, 'triangle', 2.7); }
+  splash(big: number) { if (big > 0.35 && this.rec.fx('splash', Math.min(1, big))) return; this.burst(900, 0.7, 0.25 + big * 0.35, 0.15 + big * 0.35, 'bandpass', 0.35); this.burst(2600, 0.8, 0.2 + big * 0.2, 0.08 + big * 0.12, 'highpass', 0.6); }
+  smash(wet: boolean) { if (this.rec.fx(wet ? 'melon' : pick(['pot', 'glass']), 0.75)) return; if (wet) { this.burst(420, 0.8, 0.22, 0.7, 'lowpass', 0.4); this.burst(1300, 1, 0.16, 0.25); } else for (let i = 0; i < 6; i++) this.burst(rand(1800, 4200), 7, 0.09, 0.32, 'bandpass', 1, this.ctx!.currentTime + i * 0.022); }
+  bell() { if (this.rec.fx('bell', 0.9, 1)) return; for (const [m, v, d] of [[0.5, 0.2, 4], [1, 0.3, 3.2], [1.19, 0.17, 2.4], [1.5, 0.12, 2], [2, 0.16, 1.6], [2.74, 0.07, 1]]) this.tone(392 * m, d, v); }
+  bark(pitch = 1) { if (this.rec.fx(pitch < 0.95 ? 'bark2' : 'bark', 0.6, pitch * rand(0.95, 1.05))) return; for (const w of [0, 0.17]) { this.tone(420, 0.1, 0.3, 'sawtooth', 0.5, (this.ctx?.currentTime ?? 0) + w + 0.001); this.burst(900, 1, 0.08, 0.2, 'bandpass', 0.6, (this.ctx?.currentTime ?? 0) + w + 0.001); } }
+  quack() { if (this.rec.fx('quack', 0.4)) return; this.tone(rand(330, 390), 0.14, 0.12, 'sawtooth', 0.72); }
+  flap() { if (this.rec.fx('flutter', 0.45)) return; for (let i = 0; i < 5; i++) this.burst(700, 1, 0.05, 0.1, 'bandpass', 0.6, (this.ctx?.currentTime ?? 0) + i * 0.06 + 0.001); }
   spray() { this.burst(3000, 0.5, 0.3, 0.05, 'highpass'); }
   scribble() { for (let i = 0; i < 5; i++) this.burst(2400 + i * 200, 2, 0.06, 0.12, 'bandpass', 1.3, (this.ctx?.currentTime ?? 0) + i * 0.07 + 0.001); }
   chime() { [0, 4, 7, 12].forEach((s, i) => this.pluck(72 + s, 0.5, (this.ctx?.currentTime ?? 0) + 0.15 + i * 0.09, this.out)); }
-  whistle() { this.tone(2100, 0.12, 0.12, 'sine', 1.02); this.tone(2100, 0.4, 0.12, 'sine', 0.98, (this.ctx?.currentTime ?? 0) + 0.17); }
-  boom() { this.tone(110, 0.5, 0.5, 'sine', 0.3); this.burst(1500, 0.6, 0.5, 0.2, 'bandpass', 0.3); }
+  whistle() { if (this.rec.fx('whistle', 0.4)) return; this.tone(2100, 0.12, 0.12, 'sine', 1.02); this.tone(2100, 0.4, 0.12, 'sine', 0.98, (this.ctx?.currentTime ?? 0) + 0.17); }
+  boom() { if (this.rec.fx('cannon', 0.8)) return; this.tone(110, 0.5, 0.5, 'sine', 0.3); this.burst(1500, 0.6, 0.5, 0.2, 'bandpass', 0.3); }
 
   private get now() { return this.ctx?.currentTime ?? 0; }
   tock(v: number) { this.tone(700, 0.04, 0.1 * v + 0.02, 'triangle', 0.7); }
-  honk(pitch = 1, vol = 1) { for (const w of [0, 0.19]) for (const f of [392, 494]) this.tone(f * pitch, 0.14, 0.13 * vol, 'sawtooth', 0.99, this.now + w + 0.001); }
+  honk(pitch = 1, vol = 1) { if (this.rec.fx(pitch > 1.2 ? 'bike' : 'horn', 0.6 * vol)) return; for (const w of [0, 0.19]) for (const f of [392, 494]) this.tone(f * pitch, 0.14, 0.13 * vol, 'sawtooth', 0.99, this.now + w + 0.001); }
   bellSmall(v: number) { for (const w of [0, 0.22]) for (const m of [1, 2.7]) this.tone(1180 * m, 0.5 / m, 0.16 * v / m, 'sine', 1, this.now + w + 0.001); }
-  alarm(v: number) { this.tone(880, 0.19, 0.12 * v, 'square', 1, this.now + 0.001); this.tone(620, 0.19, 0.12 * v, 'square', 1, this.now + 0.21); }
-  slide() { this.tone(900, 0.55, 0.22, 'sine', 0.22); this.burst(1800, 1, 0.3, 0.08, 'bandpass', 0.4); }
+  alarm(v: number) { if (this.rec.fx('alarm', 0.4 * v, 1)) return; this.tone(880, 0.19, 0.12 * v, 'square', 1, this.now + 0.001); this.tone(620, 0.19, 0.12 * v, 'square', 1, this.now + 0.21); }
+  slide() { if (this.rec.fx('slip', 0.8)) return; this.tone(900, 0.55, 0.22, 'sine', 0.22); this.burst(1800, 1, 0.3, 0.08, 'bandpass', 0.4); }
   rise() { this.tone(240, 0.9, 0.2, 'sine', 4.2); }
-  doorbell() { this.tone(660, 0.5, 0.25, 'sine', 1, this.now + 0.001); this.tone(1320, 0.3, 0.07, 'sine', 1, this.now + 0.001); this.tone(523, 0.7, 0.25, 'sine', 1, this.now + 0.36); }
-  gull(v = 1) { for (const w of [0, 0.24, 0.46]) this.tone(1500, 0.2, 0.12 * v, 'sawtooth', 0.62, this.now + w + 0.001); }
-  meow(v = 1) { this.tone(520, 0.42, 0.2 * v, 'triangle', 1.35); this.tone(1040, 0.42, 0.08 * v, 'triangle', 1.3); }
-  purr() { for (let i = 0; i < 12; i++) this.burst(110, 2, 0.07, 0.5, 'lowpass', 1, this.now + i * 0.085 + 0.001); }
-  bray(v = 1) { for (const w of [0, 0.62]) { this.tone(700, 0.28, 0.16 * v, 'sawtooth', 1.4, this.now + w + 0.001); this.tone(330, 0.34, 0.24 * v, 'sawtooth', 0.7, this.now + w + 0.3); } }
+  doorbell() { if (this.rec.fx('ding', 0.8)) return; this.tone(660, 0.5, 0.25, 'sine', 1, this.now + 0.001); this.tone(1320, 0.3, 0.07, 'sine', 1, this.now + 0.001); this.tone(523, 0.7, 0.25, 'sine', 1, this.now + 0.36); }
+  gull(v = 1) { if (this.rec.fx('gull', 0.5 * v)) return; for (const w of [0, 0.24, 0.46]) this.tone(1500, 0.2, 0.12 * v, 'sawtooth', 0.62, this.now + w + 0.001); }
+  meow(v = 1) { if (this.rec.fx('meow', 0.7 * v)) return; this.tone(520, 0.42, 0.2 * v, 'triangle', 1.35); this.tone(1040, 0.42, 0.08 * v, 'triangle', 1.3); }
+  purr() { if (this.rec.fx('purr', 0.9)) return; for (let i = 0; i < 12; i++) this.burst(110, 2, 0.07, 0.5, 'lowpass', 1, this.now + i * 0.085 + 0.001); }
+  bray(v = 1) { if (this.rec.fx('bray', 0.8 * v)) return; for (const w of [0, 0.62]) { this.tone(700, 0.28, 0.16 * v, 'sawtooth', 1.4, this.now + w + 0.001); this.tone(330, 0.34, 0.24 * v, 'sawtooth', 0.7, this.now + w + 0.3); } }
   shutter() { this.burst(3800, 2, 0.03, 0.5); this.burst(2600, 2, 0.05, 0.4, 'bandpass', 1, this.now + 0.09); }
   burp() { this.tone(130, 0.3, 0.32, 'sawtooth', 0.6); this.burst(300, 2, 0.25, 0.2, 'lowpass', 0.6); }
   munch() { for (let i = 0; i < 3; i++) this.burst(rand(900, 1500), 1.4, 0.06, 0.24, 'bandpass', 0.7, this.now + i * 0.16 + 0.001); }
-  pop() { this.burst(1600, 0.7, 0.07, 0.6, 'bandpass', 0.4); this.tone(300, 0.06, 0.3, 'sine', 0.5); }
-  baby(happy: boolean, v = 1) { const t = this.now + 0.001; if (happy) for (let i = 0; i < 5; i++) this.tone(rand(560, 720), 0.09, 0.2 * v, 'triangle', 1.4, t + i * 0.13); else for (let i = 0; i < 3; i++) { this.tone(620, 0.42, 0.13 * v, 'sawtooth', 0.7, t + i * 0.5); this.tone(930, 0.42, 0.06 * v, 'sawtooth', 0.7, t + i * 0.5); } }
+  pop() { if (this.rec.fx('popper', 0.6)) return; this.burst(1600, 0.7, 0.07, 0.6, 'bandpass', 0.4); this.tone(300, 0.06, 0.3, 'sine', 0.5); }
+  baby(happy: boolean, v = 1) { if (this.rec.fx(happy ? 'laugh' : 'cry', 0.8 * v)) return; const t = this.now + 0.001; if (happy) for (let i = 0; i < 5; i++) this.tone(rand(560, 720), 0.09, 0.2 * v, 'triangle', 1.4, t + i * 0.13); else for (let i = 0; i < 3; i++) { this.tone(620, 0.42, 0.13 * v, 'sawtooth', 0.7, t + i * 0.5); this.tone(930, 0.42, 0.06 * v, 'sawtooth', 0.7, t + i * 0.5); } }
   /** One key of the floor piano, white keys from C. */
   note(i: number, vol = 0.6) { const m = 60 + [0, 2, 4, 5, 7, 9, 11, 12][((i % 8) + 8) % 8]; this.pluck(m + 12, vol, this.now + 0.001, this.out); this.tone(440 * 2 ** ((m - 69) / 12), 0.7, vol * 0.4, 'triangle'); }
   private toyAt = 0;
@@ -232,6 +241,7 @@ class AudioEngine {
     while (this.nextBeat < c.currentTime + 0.14) {
       const t = this.nextBeat, b = this.beat++, bar = Math.floor(b / 8), k = b % 8;
       const calm = this.mood < 0.5, song = this.sunny[this.carol[bar % 16]], ch = this.mood >= 2 ? song : (calm ? this.sunny : this.chords)[bar % 4];
+      if (this.base?.ready) { this.nextBeat += 0.5; continue; }
       // Sleigh bells: always there, faintly.
       if (k % 2 === 0) this.burst(7200, 3, 0.06, (k % 4 === 0 ? 0.03 : 0.015) * (calm ? 0.6 : 1.6), 'bandpass', 1, t);
       if (calm) {
@@ -244,17 +254,15 @@ class AudioEngine {
         if (k % 2) this.burst(1500, 1.4, 0.045, this.mood >= 2 ? 0.2 : 0.09, 'bandpass', 1, t);
         if (this.mood >= 2) { const m = this.tune[b % 128]; if (m) this.pluck(m, 0.7, t); }
       }
-      if (this.radio.gain.value > 0.01) {
-        const m = this.tune[b % 128], r = song;
-        if (m) this.tone(440 * 2 ** ((m - 69) / 12), 0.2, 0.22, 'square', 1, t, this.radio);
-        this.tone(440 * 2 ** ((r[k % 2 ? 3 : 0] - 57) / 12), 0.14, 0.24, 'triangle', 1, t, this.radio);
-      }
       this.nextBeat += this.mood >= 2 ? 0.17 : calm ? 0.27 : 0.165;
     }
   }
-  mumble(f0: number, size: number, kind: 'ola' | 'ay' | 'oye' | 'hm' | 'jo' | 'hoho' | 'chat') {
+  mumble(f0: number, size: number, want: Tone) {
+    const kind = (['ola', 'ay', 'oye', 'hm', 'jo', 'hoho', 'chat'] as const).find(k => k === want) ?? (['caer', 'agua', 'pintura', 'wow'].includes(want) ? 'ay' : want === 'verás' ? 'oye' : 'ola');
     const t = { ola: 'olA', ay: pick(['Ay', 'ayayA']), oye: pick(['OyE', 'eyE']), hm: 'mm', jo: 'oOo', hoho: 'hOhOhO', chat: pick(['mamelA', 'yaromA', 'elomarA', 'ayaremO']) }[kind];
     this.voice(t, f0, size, kind === 'hm' ? 0.35 : 0.5);
   }
 }
+/** What a line is for. The recordings are sorted the same way. */
+export type Tone = 'ola' | 'olaG' | 'olaE' | 'ay' | 'oye' | 'hm' | 'jo' | 'hoho' | 'chat' | 'wow' | 'gracias' | 'caer' | 'agua' | 'bien' | 'adios' | 'barrer' | 'toma' | 'ojo' | 'verás' | 'pintura' | 'baile' | 'juego';
 export const audio = new AudioEngine();

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MAT } from '../core/look';
-import { clamp, damp } from '../core/model';
+import { Model, clamp, damp } from '../core/model';
 import { PAK, repaint } from '../world/assets';
 
 const PI = Math.PI;
@@ -76,6 +76,9 @@ const OUTFITS: Record<string, { from: number[]; to: number[][] }> = {
 };
 interface Meta { joints: [number, number, number][]; h: number; R: number; L: number; hat: number; hold: [number, number, number]; kid?: number; grump?: number }
 
+const COATS = new Map<number, THREE.MeshToonMaterial>();
+/** Everything in one colour, with the shapes still just readable. */
+function coatOf(c: number) { let m = COATS.get(c); if (!m) { m = MAT.clone(); const k = new THREE.Color(c); m.color.copy(k).lerp(new THREE.Color(1, 1, 1), 0.2); m.emissive.copy(k).multiplyScalar(0.55); COATS.set(c, m); } return m; }
 /** A baked person: one skinned mesh on a small skeleton, posed entirely from code. */
 export class Rig {
   readonly root = new THREE.Group(); readonly inner = new THREE.Group(); readonly head: THREE.Bone; readonly spine: THREE.Bone;
@@ -97,6 +100,16 @@ export class Rig {
     this.hold.position.set(m.hold[0], m.hold[1] - m.joints[1][1], m.hold[2]); this.spine.add(this.hold);
     this.crook.position.set(m.joints[3][0] * 0.95, m.joints[3][1] - m.joints[1][1] - m.h * 0.17, m.h * 0.1); this.spine.add(this.crook);
   }
+  private coatFor = 0; private creamFor = 0; private cream: THREE.Mesh | null = null;
+  /** Dusted, painted or foamed from head to toe for a while. */
+  coat(color: number, secs: number) { this.mesh.material = coatOf(color); this.coatFor = secs; }
+  /** A faceful of something soft. */
+  pie(color: number, secs: number, size = 1) {
+    if (this.cream) this.head.remove(this.cream); const h = this.hatSpot.position.y, m = new Model(), r = h * 0.36 * size; m.blob(r, color, 0, h * 0.5, h * 0.36, 1.05, 0.95, 0.42).blob(r * 0.55, color, r * 0.8, h * 0.62, h * 0.3, 1, 0.8, 0.5).blob(r * 0.5, color, -r * 0.8, h * 0.38, h * 0.32, 1, 1.1, 0.5).blob(r * 0.42, color, r * 0.35, h * 0.16, h * 0.34, 0.8, 1.4, 0.6).blob(r * 0.38, color, -r * 0.3, h * 0.86, h * 0.26, 1.2, 0.7, 0.6);
+    this.cream = m.mesh(); this.head.add(this.cream); this.creamFor = secs;
+  }
+  wash() { this.coatFor = Math.min(this.coatFor, 0.01); this.creamFor = Math.min(this.creamFor, 0.01); }
+  get dirty() { return this.coatFor > 0 || this.creamFor > 0; }
   private outfit = 0;
   /** Try on the next set of clothes. */
   dress() {
@@ -104,6 +117,7 @@ export class Rig {
     if (this.outfit) o.from.forEach((c, i) => { g = repaint(g, c, o.to[this.outfit - 1][i]); }); this.mesh.geometry = g;
   }
   update(dt: number) {
+    if (this.coatFor > 0 && (this.coatFor -= dt) <= 0) this.mesh.material = MAT; if (this.creamFor > 0 && (this.creamFor -= dt) <= 0 && this.cream) { this.head.remove(this.cream); this.cream = null; }
     this.t += dt; if (this.anim !== this.last) { this.last = this.anim; this.animT = 0; } this.animT += dt;
     const t = this.t, p: typeof REST = { ...REST, ...ANIM[this.anim](t) }, L = this.legLen, v = this.speed, b = this.b;
     if (v > 0.25 && p.y > -0.9 && !p.tilt) {

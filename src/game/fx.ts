@@ -54,11 +54,13 @@ class Effects {
     const c = document.createElement('canvas'); let g = c.getContext('2d')!;
     const font = '800 76px "Baloo 2", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
     g.font = font;
-    const w = Math.ceil(g.measureText(text).width) + 76, h = 156;
+    // Longer lines wrap at the space nearest the middle.
+    const row = [text]; if (g.measureText(text).width > 980) { let at = -1; for (let i = 0; i < text.length; i++) if (text[i] === ' ' && Math.abs(i - text.length / 2) < Math.abs(at - text.length / 2)) at = i; if (at > 0) row.splice(0, 1, text.slice(0, at), text.slice(at + 1)); }
+    const more = (row.length - 1) * 78, w = Math.ceil(Math.max(...row.map(q => g.measureText(q).width))) + 76, h = 156 + more;
     c.width = w; c.height = h; g = c.getContext('2d')!; g.font = font;
-    g.fillStyle = bg; g.beginPath(); g.roundRect(6, 6, w - 12, 112, 50); g.fill();
-    g.beginPath(); g.moveTo(w / 2 - 20, 112); g.lineTo(w / 2 + 6, 150); g.lineTo(w / 2 + 24, 112); g.fill();
-    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 69);
+    g.fillStyle = bg; g.beginPath(); g.roundRect(6, 6, w - 12, 112 + more, 50); g.fill();
+    g.beginPath(); g.moveTo(w / 2 - 20, 112 + more); g.lineTo(w / 2 + 6, 150 + more); g.lineTo(w / 2 + 24, 112 + more); g.fill();
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; row.forEach((q, i) => g.fillText(q, w / 2, 69 + i * 78));
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const out = { t, w, h }; this.tex.set(key, out); return out;
   }
@@ -66,7 +68,7 @@ class Effects {
     for (const b of this.bubbles) if (b.at === at) b.age = b.life;
     const { t, w, h: th } = this.texture(text, opt.bg ?? '#fffaf0', opt.fg ?? '#33313a'), k = 0.5 * (opt.size ?? 1);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
-    s.center.set(0.5, 0); s.renderOrder = 10; s.userData.w = (w / th) * k * 1.35; s.userData.h = k * 1.35; this.scene.add(s);
+    s.center.set(0.5, 0); s.renderOrder = 10; s.userData.w = (w / 156) * k * 1.35; s.userData.h = (th / 156) * k * 1.35; this.scene.add(s);
     this.bubbles.push({ s, at, h, age: 0, life: opt.life ?? 1.5, size: 1 });
   }
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private s = new THREE.Vector3();

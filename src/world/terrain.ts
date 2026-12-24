@@ -103,7 +103,7 @@ function level() {
   const H = GROUND.heights, set = (x0: number, x1: number, z0: number, z1: number, f: (x: number, z: number, h: number) => number) => { for (let j = Math.floor((z0 - GZ0) / CELL); j <= (z1 - GZ0) / CELL; j++) for (let i = Math.floor((x0 - GX0) / CELL); i <= (x1 - GX0) / CELL; i++) { const k = j * (NX + 1) + i; H[k] = Math.round(f(GX0 + i * CELL, GZ0 + j * CELL, H[k] / 1000) * 1000); } };
   const M = PAK.town.extra.mish as { x: number; z: number; y: number; ry: number; w: number; d: number }, C0 = Math.cos(M.ry), S0 = Math.sin(M.ry);
   set(M.x - 12, M.x + 12, M.z - 12, M.z + 12, (x, z, h) => { const dx = x - M.x, dz = z - M.z, lx = dx * C0 - dz * S0, lz = dx * S0 + dz * C0, out = Math.max(Math.abs(lx) - M.w / 2, -lz - M.d, lz - 0.15), k = clamp(1 - (out - 0.1) / (lz > 0 ? 1.5 : 0.5)); return h + (M.y - 0.04 - h) * k; });
-  for (const [cx, cz] of [[57, -52], [74.5, -51.5], [59.5, -60.5], [78, -58], [70.5, -62.4], [51, -58], [52, -50.5], [54.8, -48.4]]) { const y = heightAt(cx, cz); set(cx - 3, cx + 3, cz - 3, cz + 3, (x, z, h) => h + (y - h) * clamp(1 - (Math.hypot(x - cx, z - cz) - 1.2) / 1.5)); }
+  for (const [cx, cz] of [[57, -52], [74.5, -51.5], [59.5, -60.5], [78, -58], [70.5, -62.4], [51, -58], [52, -50.5], [54.8, -48.4], [69.2, -50.8], [80.8, -51.2], [74.2, -60], [81.6, -62], [48.6, -54], [54.6, -62.6], [63, -62.6], [55.4, -55.8], [66, -59]]) { const y = heightAt(cx, cz); set(cx - 3, cx + 3, cz - 3, cz + 3, (x, z, h) => h + (y - h) * clamp(1 - (Math.hypot(x - cx, z - cz) - 1.2) / 1.5)); }
 }
 
 export function buildTerrain(scene: THREE.Scene) {
@@ -114,7 +114,11 @@ export function buildTerrain(scene: THREE.Scene) {
     if (i < NX && j < NZ) { idx.set([k, k + NX + 1, k + 1, k + 1, k + NX + 1, k + NX + 2], n); n += 6; }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
-  const ground = new THREE.Mesh(g, groundMaterial()); ground.receiveShadow = true; scene.add(ground);
+  const mat = groundMaterial(), ground = new THREE.Mesh(g, mat); ground.receiveShadow = true; scene.add(ground);
+  // The land goes on past the border, so there is never a hole at the edge of the picture.
+  for (const [x0, x1] of [[GX0 - 70, GX0 + 0.02], [GX1 - 0.02, GX1 + 70]]) {
+    const nx = 14, nz = NZ, q = new THREE.PlaneGeometry(1, 1, nx, nz).rotateX(-Math.PI / 2), a = q.attributes.position as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const x = x0 + (a.getX(i) + 0.5) * (x1 - x0), z = GZ0 + (a.getZ(i) + 0.5) * (GZ1 - GZ0); a.setXYZ(i, x, heightAt(x < 0 ? GX0 + 0.01 : GX1 - 0.01, Math.min(z, GZ1 - 0.01)), z); } q.computeVertexNormals(); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; scene.add(m);
+  }
   world.createCollider(RAPIER.ColliderDesc.heightfield(NZ, NX, heights, { x: GX1 - GX0, y: 1, z: GZ1 - GZ0 }).setTranslation((GX0 + GX1) / 2, 0, (GZ0 + GZ1) / 2).setFriction(0.9).setCollisionGroups(G.world));
   // Nobody and nothing leaves the village.
   for (const [x, z, w, d] of [[B.x0 - 1, 0, 2, 140], [B.x1 + 1, 0, 2, 140], [0, B.z0 - 1, 180, 2], [0, B.z1 + 1, 180, 2]] as const)

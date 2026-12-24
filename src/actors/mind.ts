@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { angDiff, clamp, pick, rand } from '../core/model';
-import { audio } from '../core/audio';
+import { audio, type Tone } from '../core/audio';
 import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import type { Prop, PropId } from '../world/props';
@@ -11,7 +11,7 @@ import type { Player } from './player';
 /** Small pictures for things, so gossip and wishes make sense to a child who cannot read. */
 export const PIC: Partial<Record<PropId, string>> = {
   orange: '🍊', lemon: '🍋', apple: '🍎', tomato: '🍅', watermelon: '🍉', melonHalf: '🍉', pumpkin: '🎃', carrot: '🥕', bread: '🥖', sandwich: '🥪', fish: '🐟', icecream: '🍦', cake: '🍰', cupcake: '🧁', banana: '🍌', churros: '🥨', sausages: '🌭', cheese: '🧀', avocado: '🥑', mango: '🥭', pineapple: '🍍', popcorn: '🍿', candyfloss: '🍭', lollipop: '🍭', grapes: '🍇', turron: '🍫',
-  football: '⚽', volleyball: '🏐', beachball: '🏖️', duck: '🦆', teddy: '🧸', octopus: '🐙', robot: '🤖', drum: '🥁', trumpet: '🎺', guitar: '🎸', maracas: '🪇', kite: '🪁', dice: '🎲', boat: '⛵', yoyo: '🪀', umbrella: '☂️', balloon: '🎈', skateboard: '🛹', scooter: '🛴',
+  football: '⚽', volleyball: '🏐', beachball: '🏖️', duck: '🦆', teddy: '🧸', octopus: '🐙', robot: '🤖', drum: '🥁', trumpet: '🎺', guitar: '🎸', maracas: '🪇', kite: '🪁', dice: '🎲', boat: '⛵', yoyo: '🪀', umbrella: '☂️', cana: '🍺', jarra: '🍹', tapas: '🫒', paella: '🥘', castanets: '🪭', fan: '🪭', lantern: '🏮', boombox: '📻', cremosa: '🥧', flour: '👻', domino: '🧱', ketchup: '🍅', mustard: '🌭', keg: '🛢️', jamon: '🍖', balloon: '🎈', skateboard: '🛹', scooter: '🛴',
   cup: '☕', plate: '🍽️', juice: '🥤', teapot: '🫖', vase: '🏺', dish: '🍽️', tray: '☕', pot: '🪴', poinsettia: '🌺', radio: '📻', book: '📖', newspaper: '📰', letter: '✉️', camera: '📷', phone: '📱', keys: '🔑', clock: '⏰', magnifier: '🔍', soap: '🧼', broom: '🧹', bucket: '🪣', basket: '🧺', parcel: '📦', suitcase: '🧳', handbag: '👜', candle: '🕯️', star: '⭐', wreath: '🎄', shell: '🐚', flowercrown: '🌸', brush: '🖌️',
   shirt: '👕', dress: '👗', sock: '🧦', scarf: '🧣', towel: '🏖️', bloomers: '🩳', giftRed: '🎁', giftBlue: '🎁', giftGreen: '🎁', giftPink: '🎁', strawhat: '👒', sunhat: '👒', crown: '👑', santahat: '🎅', policecap: '👮', chair: '🪑', stool: '🪑', wagon: '🛒', gnome: '🧙'
 };
@@ -22,7 +22,9 @@ const NATURE: Record<string, Nature> = {
   manolo: { funny: 0.7, kind: 0.4, wants: ['sandwich', 'bucket', 'bread'], treat: 'fish' }, olga: { funny: 0.7, social: 0.5, wants: ['sunglasses', 'juice', 'camera', 'pineapple'] }, klaus: { funny: 0.6, social: 0.8, wants: ['icecream', 'camera', 'churros'] }, lucia: { kind: 0.7, funny: 0.6, wants: ['letter', 'parcel', 'apple'] }, nina: { kind: 0.7, funny: 0.7, wants: ['mango', 'balloon'], treat: 'icecream' }, santa: { kind: 1, funny: 1, wants: ['guitar', 'cake', 'giftRed', 'giftBlue'], treat: 'lollipop' },
   hektor: { kind: 0.7, funny: 0.9, social: 0.5, wants: ['drum', 'cup', 'guitar'], treat: 'balloon' }, marta: { kind: 1, funny: 0.6, social: 0.5, wants: ['teddy', 'octopus', 'duck', 'flowercrown'], treat: 'cupcake' }, pintora: { funny: 0.6, kind: 0.5, wants: ['brush', 'paintRed', 'orange', 'poinsettia'] }, pepa: { kind: 0.7, funny: 0.6, wants: ['egg', 'lemon', 'phone'], treat: 'churros' }, rafa: { funny: 0.8, social: 0.4, wants: ['castanets', 'maracas', 'juice'] },
   agente: { strict: 1, kind: 0.4, wants: ['magnifier', 'churros', 'keys'] }, leo: { funny: 1, wants: ['football', 'popcorn'] }, vega: { funny: 1, wants: ['teddy', 'candyfloss', 'kite'] }, tendera: { strict: 0.5, funny: 0.4, social: 0.6, wants: ['sunglasses', 'scarf', 'cup'], treat: 'lollipop' }, tendero: { strict: 0.6, social: 0.6, wants: ['clock', 'book', 'sandwich'] }, jardinero: { kind: 0.8, social: 0.5, wants: ['wateringcan', 'poinsettia', 'apple'], treat: 'apple' },
-  juguetera: { funny: 0.9, kind: 0.5, wants: ['robot', 'dice', 'yoyo'], treat: 'lollipop' }, pareja_a: { funny: 0.5, social: 0.4, wants: ['icecream', 'poinsettia'] }, pareja_b: { funny: 0.5, wants: ['icecream'] }, vecina: { strict: 0.7, social: 1, wants: ['broom', 'bread', 'pot'], treat: 'turron' }, vecino: { strict: 0.3, social: 1, funny: 0.6, wants: ['newspaper', 'football', 'sandwich'] }
+  juguetera: { funny: 0.9, kind: 0.5, wants: ['robot', 'dice', 'yoyo'], treat: 'lollipop' }, pareja_a: { funny: 0.5, social: 0.4, wants: ['icecream', 'poinsettia'] }, pareja_b: { funny: 0.5, wants: ['icecream'] }, vecina: { strict: 0.7, social: 1, wants: ['broom', 'bread', 'pot'], treat: 'turron' }, curro: { funny: 0.9, kind: 0.5, social: 0.5, wants: ['cana', 'lemon', 'plate'], treat: 'juice' }, carmen: { funny: 0.8, kind: 0.5, wants: ['castanets', 'fan', 'poinsettia'], treat: 'lollipop' }, domingo: { funny: 0.6, strict: 0.4, wants: ['cana', 'newspaper'] }, eusebio: { funny: 0.6, strict: 0.5, wants: ['tapas', 'cana'] }, paqui: { kind: 0.9, funny: 0.5, social: 0.4, wants: ['lemon', 'tomato', 'fish'], treat: 'cupcake' }, gwen: { funny: 0.9, social: 0.5, wants: ['camera', 'sunglasses', 'icecream'] }, toni: { funny: 0.6, wants: ['parcel', 'sandwich'] }, ines: { kind: 1, funny: 0.4, strict: 0.2, wants: ['candle', 'orange', 'star'], treat: 'turron' }, mateo: { funny: 1, wants: ['skateboard', 'football', 'popcorn'] },
+  vecino: { strict: 0.3, social: 1, funny: 0.6, wants: ['newspaper', 'football', 'sandwich'] },
+  rosario: { kind: 0.9, funny: 0.7, social: 0.4, wants: ['cake', 'balloon', 'juice'], treat: 'cupcake' }, genaro: { kind: 0.6, strict: 0.3, funny: 0.5, wants: ['egg', 'carrot', 'orange'], treat: 'orange' }, chema: { funny: 0.9, kind: 0.4, wants: ['popcorn', 'juice'], treat: 'popcorn' }, abril: { funny: 1, wants: ['skateboard', 'juice'] }, lola: { funny: 1, wants: ['cupcake', 'balloon', 'teddy'] }, hugo: { funny: 1, wants: ['cake', 'popcorn'] }
 };
 const SMALL = ['☀️😎', '🎄🎁❓', '⚽🥅!', '🐟💶…', '🎶💃', '🥖🧀 ¡mmm!', '🌊🏊', '👶💛', '☕❓', '🎅🚐!'];
 export interface News { pic: string; slot: number; t: number; about: string }
@@ -42,15 +44,15 @@ export class Mind {
     const kid = g.players.filter(p => p.active).sort((a, b) => a.dist(n.pos.x, n.pos.z) - b.dist(n.pos.x, n.pos.z))[0], d = kid ? kid.dist(n.pos.x, n.pos.z) : 99;
     if (this.buddy) {
       const { p, until } = this.buddy, far = p.dist(n.pos.x, n.pos.z);
-      if (t > until || !p.active || far > 20) { this.buddy = null; n.react([{ anim: 'wave', for: 1, say: '¡Hasta luego! 👋', voice: 'ola', face: p }]); return true; }
+      if (t > until || !p.active || far > 20) { this.buddy = null; n.react([{ anim: 'wave', for: 1, say: '👋', voice: 'adios', face: p }]); return true; }
       if (far > 2.4) { const a = Math.atan2(n.pos.x - p.pos.x, n.pos.z - p.pos.z); n.go(p.pos.x + Math.sin(a) * 1.5, p.pos.z + Math.cos(a) * 1.5, far > 5 ? 5.4 : 3.6, 0.9, () => {}); return true; }
       if (!p.grounded && !p.ride && n.grounded) n.body.setLinvel({ x: 0, y: 4.4, z: 0 }, true); n.react([{ anim: p.rig.anim === 'cheer' ? 'cheer' : 'idle', for: 0.3, face: p }]); return true;
     }
     // Pass a stray ball back.
     if (t > this.ballAt && d < 14 && !n.sitting) for (const p of g.village.props) if (p.def.ball && p.touchedBy >= 0 && !p.holder && p.idle < 5 && t - p.thrownAt < 7 && t - p.thrownAt > 0.8 && p.speed < 3 && n.dist(p.pos.x, p.pos.z) < 5 && walkable(p.pos.x, p.pos.z)) { this.ballAt = t + 9; this.passBack(p); return true; }
     if (!kid || d > 9) return this.gossip(t);
-    if (this.like[kid.slot] <= -1.8 && d < 3.4 && t > this.warnAt) { this.warnAt = t + 11; n.react([{ anim: 'crossed', for: 1.7, say: pick(['👀', '🧐', '¡Te estoy viendo! 👀']), voice: 'hm', face: kid }]); return true; }
-    if (this.like[kid.slot] >= 1.6 && this.nature.treat && d < 3.6 && !kid.held && !kid.ride && t > this.treatAt && !n.sitting) { this.treatAt = t + 70; const id = this.nature.treat; n.react([{ anim: 'reach', for: 0.8, say: `¡Toma, ${NAME[kid.slot]}! ${PIC[id] ?? '🎁'}`, voice: 'ola', face: kid, then: () => { if (!kid.held && !kid.ride && kid.dist(n.pos.x, n.pos.z) < 6) g.handTo(kid, id); } }, { anim: 'wave', for: 0.9, face: kid }]); return true; }
+    if (this.like[kid.slot] <= -1.8 && d < 3.4 && t > this.warnAt) { this.warnAt = t + 11; n.react([{ anim: 'crossed', for: 1.7, say: pick(['👀', '🧐']), voice: 'ojo', face: kid }]); return true; }
+    if (this.like[kid.slot] >= 1.6 && this.nature.treat && d < 3.6 && !kid.held && !kid.ride && t > this.treatAt && !n.sitting) { this.treatAt = t + 70; const id = this.nature.treat; n.react([{ anim: 'reach', for: 0.8, say: PIC[id] ?? '🎁', voice: 'toma', face: kid, then: () => { if (!kid.held && !kid.ride && kid.dist(n.pos.x, n.pos.z) < 6) g.handTo(kid, id); } }, { anim: 'wave', for: 0.9, face: kid }]); return true; }
     // Wishes: a picture in a bubble; bring it and they are delighted.
     if (this.wish) { if (t > this.wish.until) { this.wish = null; this.wishAt = t + rand(40, 90); } else if (t > this.wish.shown && d < 7) { this.wish.shown = t + 5.5; n.say(`💭 ${PIC[this.wish.id]} ❓`, 'hm', 2.6); } }
     else if (t > this.wishAt && d < 7 && this.nature.wants) { const id = pick(this.nature.wants.filter(w => PIC[w] && g.village.props.some(p => p.id === w && p.holder !== n && Math.hypot(p.pos.x - n.pos.x, p.pos.z - n.pos.z) < 60))); if (id) this.wish = { id, until: t + 80, shown: 0 }; else this.wishAt = t + 40; }
@@ -70,7 +72,7 @@ export class Mind {
     }); return true;
   }
   private passBack(p: Prop) {
-    const n = this.n, g = this.g, slot = p.touchedBy; n.go(p.pos.x, p.pos.z, 3.2, 5, () => { const kid = g.players[slot as 0 | 1]; if (p.dead || p.holder || !kid?.active || n.dist(p.pos.x, p.pos.z) > 1.6) return; n.yaw = Math.atan2(kid.pos.x - n.pos.x, kid.pos.z - n.pos.z); g.lob(p, kid.pos, 1); p.touchedBy = -1; audio.impact('ball', 6); n.react([{ anim: 'kick', for: 0.35 }, { anim: 'cheer', for: 0.9, say: pick(['¡Va! ⚽', '¡Toma! 😄', '¡Pásala!']), voice: 'ola', face: kid }]); this.feel(slot, 0.4); });
+    const n = this.n, g = this.g, slot = p.touchedBy; n.go(p.pos.x, p.pos.z, 3.2, 5, () => { const kid = g.players[slot as 0 | 1]; if (p.dead || p.holder || !kid?.active || n.dist(p.pos.x, p.pos.z) > 1.6) return; n.yaw = Math.atan2(kid.pos.x - n.pos.x, kid.pos.z - n.pos.z); g.lob(p, kid.pos, 1); p.touchedBy = -1; audio.impact('ball', 6); n.react([{ anim: 'kick', for: 0.35 }, { anim: 'cheer', for: 0.9, say: '⚽', voice: 'toma', face: kid }]); this.feel(slot, 0.4); });
   }
   /** Something happened nearby. */
   witness(kind: 'steal' | 'smash' | 'fall' | 'bang', x: number, z: number, o: { slot?: number; who?: Npc; pic?: string }): boolean {
@@ -78,11 +80,11 @@ export class Mind {
     const d = n.dist(x, z), sees = d < 3 || Math.abs(angDiff(n.yaw, Math.atan2(x - n.pos.x, z - n.pos.z))) < 1.4; if (!sees) return false; const kid = slot >= 0 ? g.players[slot as 0 | 1] : undefined;
     if (kind === 'steal' && d < 8 && Math.random() < (N.strict ?? 0)) { if (slot >= 0) this.feel(slot, -0.3); n.react([{ anim: 'point', for: 1.3, say: `¡${KID[slot] ?? ''}${o.pic ?? '❗'}!`, voice: 'oye', face: kid }]); if (o.who && !o.who.busy && !o.who.quest) o.who.warned(slot); return true; }
     if (kind === 'fall' && d < 9 && o.who) {
-      if (Math.random() < (N.kind ?? 0)) { const w = o.who; n.go(w.pos.x + 0.7, w.pos.z + 0.4, 3, 7, () => { n.react([{ anim: 'reach', for: 1.1, say: '¿Estás bien? 🥺', voice: 'hm', face: w }, { anim: 'idle', for: 0.6, face: w }]); if (!w.quest) w.react([{ anim: 'shrug', for: 0.9, say: '😅 ¡Gracias!', voice: 'ola', face: n }]); }); return true; }
+      if (Math.random() < (N.kind ?? 0)) { const w = o.who; n.go(w.pos.x + 0.7, w.pos.z + 0.4, 3, 7, () => { n.react([{ anim: 'reach', for: 1.1, say: '🥺', voice: 'caer', face: w }, { anim: 'idle', for: 0.6, face: w }]); if (!w.quest) w.react([{ anim: 'shrug', for: 0.9, say: '😅', voice: 'gracias', face: n }]); }); return true; }
       if (Math.random() < (N.funny ?? 0)) { n.react([{ anim: 'laugh', for: 1.8, say: '😂', voice: 'hoho', face: o.who }]); if (slot >= 0) this.feel(slot, 0.3); return true; }
     }
     if (kind === 'smash' && d < 9) {
-      if (Math.random() < (N.kind ?? 0) + 0.2 && walkable(x, z) && g.time > g.sweepTill) { g.sweepTill = g.time + 14; n.react([{ anim: 'startle', for: 0.6, say: '😮' }, { anim: 'shrug', for: 0.7, say: '🧹', voice: 'hm', then: () => n.go(x + 0.6, z + 0.3, 2.2, 9, () => n.react([{ anim: 'sweep', for: 3.4, tool: 'broom', then: () => { fx.clean(x, z, 1.6); g.sweepTill = 0; } }, { anim: 'idle', for: 0.5, say: '😌✨' }])) }]); return true; }
+      if (Math.random() < (N.kind ?? 0) + 0.2 && walkable(x, z) && g.time > g.sweepTill) { g.sweepTill = g.time + 14; n.react([{ anim: 'startle', for: 0.6, say: '😮' }, { anim: 'shrug', for: 0.7, say: '🧹', voice: 'barrer', then: () => n.go(x + 0.6, z + 0.3, 2.2, 9, () => n.react([{ anim: 'sweep', for: 3.4, tool: 'broom', then: () => { fx.clean(x, z, 1.6); g.sweepTill = 0; } }, { anim: 'idle', for: 0.5, say: '😌✨' }])) }]); return true; }
       if (Math.random() < (N.funny ?? 0)) { n.react([{ anim: 'laugh', for: 1.5, say: '😂💥', voice: 'hoho', face: kid }]); return true; }
       if (Math.random() < (N.strict ?? 0)) { this.feel(slot, -0.5); n.react([{ anim: 'crossed', for: 1.5, say: '😠', voice: 'oye', face: kid }]); return true; }
     }
@@ -91,14 +93,14 @@ export class Mind {
   /** Pick up what hit you and send it back. */
   revenge(p: Prop, kid: Player) {
     const n = this.n, g = this.g; if (p.dead || p.holder || p.def.kind !== 'hold' || p.def.mass > 1.7 || p.def.breaks && p.def.breaks < 6 && !p.def.splash) return false;
-    n.go(p.pos.x, p.pos.z, 3, 6, () => { if (p.dead || p.holder || n.dist(p.pos.x, p.pos.z) > 1.4) return; p.take(n); n.held = p; n.react([{ anim: 'windup', for: 0.75, say: pick(['¡Ahora verás! 😜', '¡Te toca! 😏', '😈']), voice: 'oye', face: kid, then: () => { if (n.held !== p) return; n.held = null; p.body.setTranslation({ x: n.pos.x + Math.sin(n.yaw) * 0.7, y: n.pos.y + 1.3, z: n.pos.z + Math.cos(n.yaw) * 0.7 }, true); p.release(new THREE.Vector3(), 4); g.lob(p, kid.pos, 0.75); p.touchedBy = -1; p.flungBy = n; p.thrownAt = g.time; audio.whoosh(); } }, { anim: 'throw', for: 0.3 }, { anim: 'laugh', for: 1.3, say: '😝', voice: 'hoho', face: kid }]); }); return true;
+    n.go(p.pos.x, p.pos.z, 3, 6, () => { if (p.dead || p.holder || n.dist(p.pos.x, p.pos.z) > 1.4) return; p.take(n); n.held = p; n.react([{ anim: 'windup', for: 0.75, say: pick(['😜', '😏', '😈']), voice: 'verás', face: kid, then: () => { if (n.held !== p) return; n.held = null; p.body.setTranslation({ x: n.pos.x + Math.sin(n.yaw) * 0.7, y: n.pos.y + 1.3, z: n.pos.z + Math.cos(n.yaw) * 0.7 }, true); p.release(new THREE.Vector3(), 4); g.lob(p, kid.pos, 0.75); p.touchedBy = -1; p.flungBy = n; p.thrownAt = g.time; audio.whoosh(); } }, { anim: 'throw', for: 0.3 }, { anim: 'laugh', for: 1.3, say: '😝', voice: 'hoho', face: kid }]); }); return true;
   }
   /** The village children join in, copy the shout and tag along for a while. */
-  tagAlong(p: Player) { if (this.like[p.slot] < -1) return false; const fresh = !this.buddy; this.buddy = { p, until: this.g.time + 35 }; this.n.react([{ anim: 'idle', for: 0.3, face: p }, { anim: 'cheer', for: 0.9, say: fresh ? pick(['¡OLA! ¿Jugamos? 😄', '¡Me apunto! 🤩']) : '¡¡OLA!!', voice: 'ola', face: p }]); return true; }
-  greeting(p: Player): { say: string; anim: 'wave' | 'crossed' | 'hug' | 'clap'; voice: 'ola' | 'oye' | 'hoho' } {
+  tagAlong(p: Player) { if (this.like[p.slot] < -1) return false; const fresh = !this.buddy; this.buddy = { p, until: this.g.time + 35 }; this.n.react([{ anim: 'idle', for: 0.3, face: p }, { anim: 'cheer', for: 0.9, say: fresh ? '🤩' : '😄', voice: fresh ? 'juego' : 'ola', face: p }]); return true; }
+  greeting(p: Player): { say: string; anim: 'wave' | 'crossed' | 'hug' | 'clap'; voice: Tone } {
     const l = this.like[p.slot], name = NAME[p.slot], hat = p.hat?.id; this.feel(p.slot, 0.2); if (hat && this.n.myHat === p.hat) return { say: '¡Mi gorro! 😮', anim: 'crossed', voice: 'oye' };
     const line = hat && ({ crown: '¡Majestad! 👑', policecap: '¡A la orden! 👮', santahat: '¡Jo, jo, jo! 🎅', pirate: '¡Arrr! 🏴‍☠️', wizard: '¡Abracadabra! ✨', chefhat: '¡Oído, cocina! 👨‍🍳', antlers: '¿Un reno? 🦌', helmet: '¡Brum, brum! 🏎️', cordobes: '¡Olé! 💃', watermelonHat: '¡Qué fresco! 🍉' } as Partial<Record<PropId, string>>)[hat]; if (line && Math.random() < 0.75) return { say: line, anim: 'clap', voice: 'hoho' };
-    if (l <= -1.8) return { say: pick(['¡Tú otra vez! 😠', '¡Hmpf! 😤']), anim: 'crossed', voice: 'oye' }; if (l >= 1.6) return { say: pick([`¡${name}! 💛`, `¡Ola, mi ${name}! 🥰`]), anim: 'hug', voice: 'ola' };
-    return { say: Math.random() < 0.35 ? `¡Ola, ${name}!` : pick(this.n.cast.hello ?? ['¡Ola!']), anim: 'wave', voice: 'ola' };
+    if (l <= -1.8) return { say: pick(['🙄', '😤']), anim: 'crossed', voice: 'ojo' }; if (l >= 1.6) return { say: pick(['💛', '🥰']), anim: 'hug', voice: name === 'Gaia' ? 'olaG' : 'olaE' };
+    return { say: pick(['👋', '😄', '😊', '👋😄']), anim: 'wave', voice: Math.random() < 0.4 ? (name === 'Gaia' ? 'olaG' : 'olaE') : 'ola' };
   }
 }

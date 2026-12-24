@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { KIDS, SUN, addLights } from '../core/look';
 import { clamp, damp } from '../core/model';
 import { heightAt } from '../world/terrain';
+import { SIGHTS } from '../world/map';
 import type { Game } from './game';
 
 const PITCH = 0.7, SKY = 0xcfe9ee;
@@ -32,7 +33,8 @@ export class View {
       const t = performance.now() / 1000; this.mid.set(-26 + Math.sin(t * 0.07) * 5, 1.4, 11 + Math.sin(t * 0.05) * 2); this.aim(this.mid, 27, 0.5); this.light(this.mid, 32); for (const q of KIDS.value) q.w = 0; this.fresh = true;
     } else {
       const a = ps[0].pos, b = (ps[1] ?? ps[0]).pos, wide = this.cam.aspect, sep = Math.hypot((a.x - b.x) / Math.max(1, wide * 0.72), (a.z - b.z) * 1.05), high = Math.max(0, Math.max(a.y - heightAt(a.x, a.z), b.y - heightAt(b.x, b.z)) - 2.5);
-      this.dist = damp(this.dist, 15.5 + clamp(sep - 3, 0, 12) * 1.25 + Math.min(high, 12) * 1.1, this.fresh ? 999 : 2.6, dt); this.mid.lerp(v.addVectors(a, b).multiplyScalar(0.5), 1 - Math.exp(-k * dt)); this.fresh = false;
+      let back = 0; const lean = new THREE.Vector3(); for (const s of SIGHTS) { const u = Math.max(...ps.map(p => clamp((s.r - p.dist(s.x, s.z)) / 3))), w = u * u * (3 - 2 * u); back += s.back * w; lean.x += s.dx * w; lean.z += s.dz * w; }
+      this.dist = damp(this.dist, 15.5 + back + clamp(sep - 3, 0, 12) * 1.25 + Math.min(high, 12) * 1.1, this.fresh ? 999 : 2.6, dt); this.mid.lerp(v.addVectors(a, b).multiplyScalar(0.5).add(lean), 1 - Math.exp(-k * dt)); this.fresh = false;
       this.aim(this.mid, this.dist); this.light(v.copy(this.mid).setZ(this.mid.z - 3), Math.round((16 + this.dist * 0.46) / 2) * 2);
       g.players.forEach((p, i) => { const q = KIDS.value[i]; if (p.active) { const r = p.rig.root.position; q.set(r.x, r.y + 0.6, r.z, 1.5); } else q.w = 0; });
     }

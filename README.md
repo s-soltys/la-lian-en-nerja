@@ -2,7 +2,7 @@
 
 [Play](https://s-soltys.github.io/menuda-ola/)
 
-It is Christmas in Nerja. Gaia and Elian have a whole seaside village to themselves, a list of 30 bits of mischief, and one very loud "¡OLA!".
+It is Christmas in Nerja. Gaia and Elian have a whole seaside village to themselves, a list of 40 bits of mischief, and one very loud "¡OLA!".
 
 A co-op sandbox for two children on one screen. One camera follows both of them, and they cannot walk out of each other's picture. If one stops playing, the other can carry on and the sleeper pops up beside them.
 
@@ -19,7 +19,9 @@ Hold each Joy-Con sideways. A pair connected as one device works as two controll
 | Jump, get off | Bottom button | A | G | K |
 | List and pause | + or − | Start | Esc | Backspace |
 
-Two OLAs at the same moment make a MEGA OLA. Alone, shout four times quickly.
+Two OLAs at the same moment make a MEGA OLA. Alone, shout three times in a row. The little wave in the corner shows when the next one is ready: shouting takes breath, so nobody can do it all the time.
+
+Grab next to a bike, scooter, skateboard or space hopper gets on, and grab again gets off. Jump next to a cart or a flamingo climbs in. OLA while holding something uses it: radios change the song, ketchup squirts, fizzy bottles go off after three shakes.
 
 ## Where to go
 
@@ -27,14 +29,14 @@ A small, playful version of the streets between Calle Huertos and the Balcón de
 
 | Place | Things to try |
 |---|---|
-| Calle Huertos | A patio full of toys, doorbells, the abuela's garden, a small chapel square with a nativity scene, an orange grove |
+| Calle Huertos | El Sevillano with its beer garden, a stage and a piñata, a patio full of toys, doorbells, the abuela's garden, a chapel square with a nativity scene, a skate track with ramps and giant dominoes |
 | The big car park | Twelve market stalls, cars with touchy alarms, pedal cars and a circuit, a little train to ride, a churros van |
-| The park | Swings, seesaw, slide, trampoline, roundabout, football, basketball hoop, tin cans, picnic, duck pond |
-| Calle Pintada and the plaza | Mish Mash, where you can try on clothes, the bakery, the church bell, the fountain, the Christmas tree, a café |
+| The park | Swings, seesaw, slide, trampoline, roundabout, football, basketball hoop, tin cans, picnic, duck pond, and up the hill an orange grove with a windmill you can ride and hens that lay eggs when startled |
+| Calle Pintada and the plaza | A bowling alley, a birthday party with a bouncy castle, Mish Mash, where you can try on clothes, the bakery, the church bell, the fountain, the Christmas tree, a café |
 | Balcón de Europa | A piano you play with your feet, two cannons (children fit), telescopes, a painter, a king who needs a hat |
-| Carabeo and the beach | Santa's camper van and sleigh, a pier with a fisherman, a cave with somebody grumpy in it |
+| Carabeo and the beach | Santa's camper van and sleigh, a pier with a fisherman, a cave with somebody grumpy in it, a sandcastle contest |
 
-About thirty villagers live here with their own daily routines. They notice when their things go missing, chase, tidy up, answer the door, jump at loud noises, slip on banana skins, and are pleased with a present. There is also Churro the dog, Canela the reindeer, pigeons, gulls, ducks and dolphins.
+Forty-two villagers live here with their own voices and daily routines. They notice when their things go missing, chase, tidy up, answer the door, jump at loud noises, slip on banana skins, get covered in cream, and are pleased with a present. There are also three dogs who fetch, three cats, two donkeys, hens, Canela the reindeer, pigeons, gulls, ducks and dolphins.
 
 ## Code
 
@@ -42,8 +44,9 @@ Three.js draws, Rapier handles the physics.
 
 | Folder | What is in it |
 |---|---|
-| `art` | Blender scripts that build every model: people, town, vehicles, plants, about 160 small things |
+| `art` | Blender scripts that build every model: people, town, vehicles, plants, about 200 small things. Also the scripts that recorded the voices and sounds |
 | `public/assets` | What those scripts produce: gzipped model packs, the height map and paving maps |
+| `public/audio` | Voices, songs and sound effects |
 | `src/core` | The look, model loading, physics, input, sound, translations (es, pl, en) |
 | `src/world` | Terrain, water, village layout, props, pathfinding |
 | `src/actors` | Character rig, players, villagers, animals, things to ride |
@@ -53,4 +56,6 @@ Three.js draws, Rapier handles the physics.
 
 ## Credits
 
-The street plan is a loose, shrunken sketch based on map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Fonts: Baloo 2 and Patrick Hand (SIL OFL). The one borrowed tune is Jingle Bells (1857, public domain). Everything else was made for this game.
+The street plan is a loose, shrunken sketch based on map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Fonts: Baloo 2 and Patrick Hand (SIL OFL). The one borrowed tune is Jingle Bells (1857, public domain).
+
+The voices, songs and most sound effects were made with AI models through OpenRouter: Inworld TTS 2 (villagers), Seed Audio 1.5 (children and sound effects) and Lyria 4 (songs). Nobody was recorded for this game. Everything else was made for this game.

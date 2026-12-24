@@ -17,12 +17,12 @@ import { View } from './game/view';
 
 async function boot() {
   const bar = document.querySelector<HTMLElement>('#loading i')!; document.querySelector('#loading span')!.textContent = t('loading');
-  await Promise.all([loadAssets(n => (bar.style.width = `${Math.round(n * 100)}%`)), initPhysics(), document.fonts.load('800 40px "Baloo 2"', '¡OLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);
+  await Promise.all([loadAssets(n => (bar.style.width = `${Math.round(n * 100)}%`)), initPhysics(), audio.rec.index(), document.fonts.load('800 40px "Baloo 2"', '¡OLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);
   const scene = new THREE.Scene(), view = new View(document.querySelector('canvas')!, scene), game = new Game(scene), ui = new UI(game.tasks);
   audio.warm();
   const wake = () => audio.start(); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
   // Browsers do not count a gamepad press as permission for sound, so also try when a pad is used.
-  input.onJoin = i => { wake(); audio.ola(i); if (ui.state === 'play') enter(i); };
+  input.onJoin = i => { wake(); if (ui.state === 'title') audio.ola(i); if (ui.state === 'play') enter(i); };
   const enter = (i: number) => {
     const p = game.players[i as 0 | 1], o = game.players[i ? 0 : 1]; if (p.active) return;
     p.setActive(true); if (o.active) p.teleport(o.pos.x + 0.9, o.pos.y + 0.4, o.pos.z + 0.4); else { const [x, z] = START[i]; p.teleport(x, heightAt(x, z) + 0.1, z); } ui.flashHints(true); hintsUntil = game.time + 14;
@@ -45,6 +45,7 @@ async function boot() {
       if (first) for (const i of [0, 1] as const) held[i] = { ...held[i], ...pickHits(i) }; // no physics step this frame: keep the press for the next one
     }
     game.playing = ui.state !== 'title'; game.focus.copy(view.focus); game.frame(ui.state === 'pause' ? 0 : dt, acc / STEP); view.render(game, dt, ui.state === 'title');
+    ui.wave(game.megaReady, game.players.every(p => p.active));
     if (hintsUntil && game.time > hintsUntil) { hintsUntil = 0; ui.flashHints(false); }
   };
   const held: Record<string, boolean>[] = [{}, {}];

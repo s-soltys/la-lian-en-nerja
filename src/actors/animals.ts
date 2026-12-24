@@ -7,7 +7,7 @@ import type { Game } from '../game/game';
 import type { Prop } from '../world/props';
 import { findPath, walkable } from '../world/nav';
 import { PIER, SLEIGH } from '../world/map';
-import { geo, meta, part } from '../world/assets';
+import { geo, meta, part, repaint } from '../world/assets';
 import { MAT } from '../core/look';
 import { POND, SEA, heightAt } from '../world/terrain';
 import type { Controls } from '../core/input';
@@ -15,13 +15,14 @@ import type { Player } from './player';
 import type { Ride } from './rides';
 
 class Quad {
-  root = new THREE.Group(); head: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[] = []; private ph = 0; body = new THREE.Group(); mouth = new THREE.Object3D(); sit = 0; wagAt = 0;
-  constructor(id: string, reach = 0.24) {
-    const m = meta(id + '_body') as { head: number[]; tail: number[]; legs: number[][] }; this.body.add(part(id + '_body')); this.head = part(id + '_head'); this.tail = part(id + '_tail');
+  root = new THREE.Group(); head: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[] = []; private ph = 0; body = new THREE.Group(); mouth = new THREE.Object3D(); sit = 0; wagAt = 0; private low = 0;
+  constructor(id: string, reach = 0.24, dye?: [number, number][], long = 1, leg = 1, big = 1) {
+    const paint = (n: string) => { const o = part(id + n); for (const [a, b] of dye ?? []) o.geometry = repaint(o.geometry, a, b); return o; };
+    const m = structuredClone(meta(id + '_body')) as { head: number[]; tail: number[]; legs: number[][] }, trunk = paint('_body'); this.body.add(trunk); this.head = paint('_head'); this.tail = paint('_tail'); trunk.scale.z = long; for (const q of [m.head, m.tail, ...m.legs]) q[2] *= long; this.root.scale.setScalar(big); const drop = m.legs[0][1] * (1 - leg); this.low = drop;
     this.head.position.set(m.head[0], m.head[1], m.head[2]); this.tail.position.set(m.tail[0], m.tail[1], m.tail[2]); this.head.add(this.mouth); this.mouth.position.set(0, 0.02, reach); this.body.add(this.head, this.tail);
-    for (const p of m.legs) { const l = part(id + '_leg'); l.position.set(p[0], p[1], p[2]); this.body.add(l); this.legs.push(l); } this.root.add(this.body);
+    for (const p of m.legs) { const l = paint('_leg'); l.scale.y = leg; l.position.set(p[0], p[1], p[2]); this.body.add(l); this.legs.push(l); } this.root.add(this.body);
   }
-  pose(dt: number, speed: number, wag: number) { this.ph += dt * speed * 4.2; const a = clamp(speed / 4, 0, 1) * 0.8; this.legs.forEach((l, i) => (l.rotation.x = Math.sin(this.ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a - (i > 1 ? this.sit * 1.1 : 0))); this.tail.rotation.y = Math.sin(performance.now() / 60) * wag * 0.7; this.body.rotation.x = Math.sin(this.ph * 2) * a * 0.05 - this.sit * 0.42; this.body.position.y = -this.sit * 0.03; }
+  pose(dt: number, speed: number, wag: number) { this.ph += dt * speed * 4.2; const a = clamp(speed / 4, 0, 1) * 0.8; this.legs.forEach((l, i) => (l.rotation.x = Math.sin(this.ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a - (i > 1 ? this.sit * 1.1 : 0))); this.tail.rotation.y = Math.sin(performance.now() / 60) * wag * 0.7; this.body.rotation.x = Math.sin(this.ph * 2) * a * 0.05 - this.sit * 0.42; this.body.position.y = -this.sit * 0.03 - this.low; }
 }
 
 /** Four legs that find their own way about. */
@@ -62,13 +63,14 @@ export class Cat extends Beast {
     } this.move();
   }
 }
-/** Rociera the donkey, on duty beside the nativity scene. She carries children and is paid in carrots. */
+/** Rociera the donkey, on duty beside the nativity scene, and her brother Platero at the windmill. They carry children and are paid in carrots. */
 export class Donkey extends Beast implements Ride {
-  who: Player | null = null; readonly at = { x: 0, y: 0, z: 0 }; readonly r = 0.75; private stop = 0; private keen = 0; private next = 14; private home: [number, number] = [-66.5, -45.2]; private step = 0;
-  constructor(g: Game) { super(g, 'donkey', 0.45, -66.5, -45.2); this.yaw = 0.4; }
+  who: Player | null = null; readonly at = { x: 0, y: 0, z: 0 }; readonly r = 0.75; private stop = 0; private keen = 0; private next = 14; private step = 0;
+  constructor(g: Game, private home: [number, number]) { super(g, 'donkey', 0.45, home[0], home[1]); this.yaw = 0.4; }
   private bray(s = '¡Iii-aaah! 🫏') { if (this.g.nearness(this.pos) > 0.05) audio.bray(this.g.nearness(this.pos)); fx.say(this.q.head, 0.8, s, { life: 1.4 }); this.hop = 0.2; }
   start(p: Player) { p.setGhost(false); p.teleport(this.pos.x, this.pos.y, this.pos.z); p.yaw = this.yaw; this.bray(); }
   feed(p: Player, o: Prop) { p.held = null; audio.munch(); this.keen = 24; this.stop = 0; this.g.tasks.more('kind', this.pos); fx.say(this.q.head, 0.8, '🥕😋💛', { life: 1.8 }); this.g.swallow(o); }
+  thrill() { return this.keen > 0 && this.vel.length() > 4; }
   hear(d: number) { if (d < 6 && !this.who) this.bray(); }
   tick(p: Player, c: Controls) {
     const m = Math.min(1, Math.hypot(c.x, c.y)), top = this.keen > 0 ? 7.6 : 4.4; this.keen -= STEP; this.next -= STEP; if (this.next < 0) { this.next = rand(14, 26); if (this.keen <= 0) { this.stop = 2.2; this.bray(Math.random() < 0.6 ? '🥕❓' : '😤'); } } this.stop -= STEP;
@@ -80,12 +82,21 @@ export class Donkey extends Beast implements Ride {
   override frame(dt: number) { super.frame(dt, 0.35); if (this.who) { this.q.root.position.copy(this.who.rig.root.position); this.q.root.position.y -= this.who.lift; this.q.root.rotation.y = this.who.rig.root.rotation.y; } }
 }
 
-/** Churro fetches whatever the children throw and brings it back to them. */
+const CARAMEL = 0xcd8b4e, CARAMEL_D = 0x9c6238;
+/** Where each dog lives, how it looks and how it barks. */
+interface Breed { name: string; area: [number, number, number, number]; dye?: [number, number][]; long?: number; leg?: number; big?: number; bark: number }
+export const DOGS: Breed[] = [
+  { name: 'Churro', area: [52, 72, -24, -8], bark: 1 },
+  { name: 'Trufa', area: [-6, 14, 27, 34], dye: [[CARAMEL, 0x3a3436], [CARAMEL_D, 0x2b2629]], big: 1.22, bark: 0.85 },
+  { name: 'Salchicha', area: [-34, -18, -46, -41], dye: [[CARAMEL, 0xb4552f], [CARAMEL_D, 0x7c3a22]], long: 1.5, leg: 0.62, big: 0.95, bark: 1.35 }
+];
+/** Dogs fetch whatever the children throw and bring it back to them. */
 export class Dog {
-  pos = new THREE.Vector3(58, 1.5, -20); yaw = 0; private vel = new THREE.Vector2(); q: Quad; readonly isPlayer = false;
-  private path: [number, number][] | null = null; private goal = ''; private repath = 0; prey: Prop | null = null; carrying: Prop | null = null; private to: Player | null = null; private rest = 2; private spot: [number, number] = [58, -20]; private giveUp = 0; private bark = 0; private hop = 0;
-  constructor(private g: Game) {
-    this.q = new Quad('dog', 0.3); g.scene.add(this.q.root);
+  pos = new THREE.Vector3(); yaw = 0; private vel = new THREE.Vector2(); q: Quad; readonly isPlayer = false; readonly name: string;
+  private path: [number, number][] | null = null; private goal = ''; private repath = 0; prey: Prop | null = null; carrying: Prop | null = null; private to: Player | null = null; private rest = 2; private spot: [number, number]; private giveUp = 0; private bark = 0; private hop = 0;
+  constructor(private g: Game, private b: Breed) {
+    const [x0, x1, z0, z1] = b.area; this.name = b.name; this.spot = [(x0 + x1) / 2, (z0 + z1) / 2]; this.pos.set(this.spot[0], heightAt(...this.spot), this.spot[1]);
+    this.q = new Quad('dog', 0.3, b.dye, b.long, b.leg, b.big); g.scene.add(this.q.root);
   }
   hear(p: Player, d: number) { if (d < 9 && !this.prey && !this.carrying) { this.spot = [p.pos.x + rand(-1, 1), p.pos.z + rand(0.8, 1.4)]; this.rest = 5; this.bark = 0.35; } }
   private run(x: number, z: number, sp: number, near: number) {
@@ -99,9 +110,9 @@ export class Dog {
     this.vel.x = damp(this.vel.x, wx, 8, STEP); this.vel.y = damp(this.vel.y, wz, 8, STEP); return d <= near;
   }
   fixed() {
-    const g = this.g; if (this.bark > 0 && (this.bark -= STEP) <= 0) { if (g.nearness(this.pos) > 0.15) audio.bark(); fx.say(this.q.head, 0.35, '¡Guau!', { life: 0.8, size: 0.85 }); this.hop = 0.25; }
+    const g = this.g; if (this.bark > 0 && (this.bark -= STEP) <= 0) { if (g.nearness(this.pos) > 0.15) audio.bark(this.b.bark); fx.say(this.q.head, 0.35, '¡Guau!', { life: 0.8, size: 0.85 }); this.hop = 0.25; }
     if (!this.carrying && !this.prey) {
-      for (const p of g.village.props) if (p.touchedBy >= 0 && !p.holder && g.time - p.thrownAt < 0.7 && p.radius < 0.42 && p.def.kind === 'hold' && p.def.mass < 1.6 && !p.def.breaks && !p.def.gift && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 13) { this.prey = p; this.giveUp = 9; this.bark = 0.05; this.to = g.players[p.touchedBy as 0 | 1]; break; }
+      for (const p of g.village.props) if (p.touchedBy >= 0 && !p.holder && g.time - p.thrownAt < 0.7 && p.radius < 0.42 && p.def.kind === 'hold' && p.def.mass < 1.6 && !p.def.breaks && !p.def.gift && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 13 && !g.dogs.some(d => d !== this && (d.prey === p || d.carrying === p))) { this.prey = p; this.giveUp = 9; this.bark = 0.05; this.to = g.players[p.touchedBy as 0 | 1]; break; }
     }
     if (this.prey) {
       const p = this.prey; this.giveUp -= STEP; if (p.dead || p.holder || this.giveUp < 0) this.prey = null;
@@ -111,11 +122,11 @@ export class Dog {
       if (p.holder !== this) this.carrying = null;
       else if (!t || this.giveUp < 0 || this.run(t.pos.x, t.pos.z, 5, 1.25)) { this.carrying = null; p.release(new THREE.Vector3(Math.sin(this.yaw) * 1.4, 1.6, Math.cos(this.yaw) * 1.4), 1); p.touchedBy = -1; this.bark = 0.25; this.rest = 4; this.spot = [this.pos.x, this.pos.z]; if (t) g.tasks.done('fetch', this.pos); }
       else { this.q.mouth.getWorldPosition(V); p.body.setNextKinematicTranslation(V); p.body.setNextKinematicRotation({ x: 0, y: Math.sin(this.yaw / 2), z: 0, w: Math.cos(this.yaw / 2) }); }
-    } else if (this.run(...this.spot, this.rest > 4 ? 4.6 : 2, 0.5) || !this.path) { this.rest -= STEP; if (this.rest < 0) { this.rest = rand(2, 5); for (let i = 0; i < 8; i++) { const x = rand(52, 72), z = rand(-24, -8); if (walkable(x, z)) { this.spot = [x, z]; break; } } } }
+    } else if (this.run(...this.spot, this.rest > 4 ? 4.6 : 2, 0.5) || !this.path) { this.rest -= STEP; if (this.rest < 0) { this.rest = rand(2, 5); for (let i = 0; i < 8; i++) { const [x0, x1, z0, z1] = this.b.area, x = rand(x0, x1), z = rand(z0, z1); if (walkable(x, z)) { this.spot = [x, z]; break; } } } }
     const s = this.vel.length(); this.pos.x += this.vel.x * STEP; this.pos.z += this.vel.y * STEP; this.pos.y = heightAt(this.pos.x, this.pos.z); if (Math.abs(this.pos.x - PIER.x) < PIER.w / 2 && this.pos.z > PIER.z0) this.pos.y = Math.max(this.pos.y, PIER.y);
     if (s > 0.3) this.yaw += clamp(angDiff(this.yaw, Math.atan2(this.vel.x, this.vel.y)), -9 * STEP, 9 * STEP); this.hop = Math.max(0, this.hop - STEP);
   }
-  frame(dt: number) { const r = this.q.root; r.position.lerp(V.set(this.pos.x, this.pos.y + Math.sin(this.hop * 12.5) * 0.18, this.pos.z), Math.min(1, dt * 30)); r.rotation.y = this.yaw; this.q.pose(dt, this.vel.length(), 1); r.updateMatrixWorld(true); }
+  frame(dt: number) { const r = this.q.root; r.visible = !!this.carrying || this.g.seen(this.pos); if (!r.visible) return; r.position.lerp(V.set(this.pos.x, this.pos.y + Math.sin(this.hop * 12.5) * 0.18, this.pos.z), Math.min(1, dt * 30)); r.rotation.y = this.yaw; this.q.pose(dt, this.vel.length(), 1); r.updateMatrixWorld(true); }
 }
 const V = new THREE.Vector3(); let tint: typeof MAT | undefined;
 
@@ -134,13 +145,20 @@ export class Reindeer {
 export class Bird {
   readonly isPlayer = false; private feastAt: [number, number] = [0, 0];
   private m = new THREE.Group(); private wings: THREE.Object3D[] = []; pos: THREE.Vector3; private home: THREE.Vector3; private yaw = rand(6.3); private wait = rand(3); private fly = 0; private v = new THREE.Vector3(); private hop: [number, number] | null = null; private t = rand(9); private land = new THREE.Vector3(); private from = new THREE.Vector3(); private gone = 1;
-  constructor(private g: Game, readonly kind: 'pigeon' | 'gull' | 'duck', x: number, z: number) {
+  constructor(private g: Game, readonly kind: 'pigeon' | 'gull' | 'duck' | 'hen', x: number, z: number) {
     const id = kind === 'duck' ? (Math.random() < 0.5 ? 'duck_white' : 'duck_brown') : kind, m = meta(id), sh = m.shoulder as number[]; this.m.add(part(id));
     for (const q of [1, -1]) { const w = part('wing_' + kind), arm = new THREE.Group(); if (m.wingTint) w.material = (tint ??= Object.assign(MAT.clone(), { color: new THREE.Color(m.wingTint) })); arm.add(w); arm.position.set(sh[0] * q, sh[1], sh[2]); if (q < 0) arm.scale.x = -1; this.m.add(arm); this.wings.push(arm); }
     this.pos = new THREE.Vector3(x, kind === 'duck' ? POND.y : heightAt(x, z), z); this.home = this.pos.clone(); g.scene.add(this.m);
   }
+  private laid = -30;
+  /** Hens only flap about, and a good fright shakes an egg out of them. */
+  private panic(dx: number, dz: number, r: number) {
+    const a = Math.atan2(dx, dz) + rand(-0.8, 0.8), t = this.g.time; if (this.g.nearness(this.pos) > 0.2 && Math.random() < 0.6) audio.rec.fx('hen', 0.5 * this.g.nearness(this.pos), rand(0.9, 1.25)); fx.say(this.m, 0.7, ['¡Cocó! 🐔', '¡COO! ❗', '🐔💨'][Math.floor(rand(3))], { life: 0.9, size: 0.8 }); for (let i = 0; i < 5; i++) fx.bit(this.pos.x, this.pos.y + 0.3, this.pos.z, rand(-1, 1), rand(0.8, 1.8), rand(-1, 1), 0xffffff, rand(0.03, 0.07), rand(0.8, 1.5), 1);
+    this.gone = this.fly = rand(0.7, 1); this.from.copy(this.pos); this.v.set(0, rand(0.5, 1), 0); const k = rand(1.4, 2.4); this.land.set(clamp(this.pos.x + Math.sin(a) * k, this.home.x - 4, this.home.x + 4), 0, clamp(this.pos.z + Math.cos(a) * k, this.home.z - 2.6, this.home.z + 2.6)); this.land.y = heightAt(this.land.x, this.land.z); this.hop = null;
+    if (r > 2.5 && t - this.laid > 16 && Math.random() < 0.6 && this.g.village.props.filter(p => p.id === 'egg' && p.temp).length < 9) { this.laid = t; const e = this.g.village.add('egg', this.pos.x, this.pos.z, { y: this.pos.y + 0.12, temp: true }); e.body.setLinvel({ x: rand(-0.5, 0.5), y: 1.2, z: rand(0, 0.8) }, true); audio.pop(); fx.say(this.m, 1, '🥚❗', { life: 1.4 }); this.g.tasks.done('huevo', this.pos); }
+  }
   scare(x: number, z: number, r: number) {
-    if (this.aim || this.loot) { if (Math.hypot(this.pos.x - x, this.pos.z - z) < Math.max(r, 7)) this.shoo(); return; } if (this.fly > 0) return; const dx = this.pos.x - x, dz = this.pos.z - z, d = Math.hypot(dx, dz); if (d > r) return;
+    if (this.aim || this.loot) { if (Math.hypot(this.pos.x - x, this.pos.z - z) < Math.max(r, 7)) this.shoo(); return; } if (this.fly > 0) return; const dx = this.pos.x - x, dz = this.pos.z - z, d = Math.hypot(dx, dz); if (d > r) return; if (this.kind === 'hen') { this.panic(dx, dz, r); return; }
     if (this.g.nearness(this.pos) > 0.2) { this.kind === 'duck' ? audio.quack() : audio.flap(); } const a = Math.atan2(dx, dz) + rand(-0.6, 0.6), k = this.kind === 'duck' ? 2 : rand(8, 13);
     this.gone = this.fly = this.kind === 'duck' ? 1.4 : rand(5, 8); this.from.copy(this.pos); this.v.set(Math.sin(a) * k, this.kind === 'duck' ? 0.6 : rand(5, 8), Math.cos(a) * k); this.land.copy(this.home); if (this.kind !== 'duck') { this.land.x += rand(-2, 2); this.land.z += rand(-2, 2); this.land.y = heightAt(this.land.x, this.land.z); }
   }

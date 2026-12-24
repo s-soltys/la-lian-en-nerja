@@ -14,7 +14,7 @@ const T = {
   title1: { es: 'Gaia y Elian', pl: 'Gaia y Elian', en: 'Gaia y Elian' }, title2: { es: 'la lían en Nerja', pl: 'la lían en Nerja', en: 'la lían en Nerja' },
   subtitle: { es: 'Travesuras de Navidad junto al mar', pl: 'Gaia i Elian psocą się w Nerji', en: 'Christmas mischief by the sea' }, loading: { es: 'Despertando al pueblo…', pl: 'Budzimy miasteczko…', en: 'Waking up the village…' },
   fiesta: { es: '¡FELIZ NAVIDAD!', pl: 'WESOŁYCH ŚWIĄT!', en: 'MERRY CHRISTMAS!' }, fiestaGo: { es: '¡Todo hecho! ¡Corred a la plaza!', pl: 'Wszystko zrobione! Biegiem na plac!', en: 'All done! Run to the plaza!' },
-  a_huertos: { es: 'Calle Huertos', pl: 'Calle Huertos', en: 'Calle Huertos' }, a_parking: { es: 'El aparcamiento y el mercadillo', pl: 'Parking i targ', en: 'Car park and market' }, a_park: { es: 'El parque', pl: 'Plac zabaw', en: 'The park' },
+  a_huertos: { es: 'Calle Huertos', pl: 'Calle Huertos', en: 'Calle Huertos' }, a_parking: { es: 'El aparcamiento y el mercadillo', pl: 'Parking i targ', en: 'Car park and market' }, a_park: { es: 'El parque y el molino', pl: 'Plac zabaw i wiatrak', en: 'The park and the windmill' },
   a_plaza: { es: 'Calle Pintada y la plaza', pl: 'Calle Pintada i plac', en: 'Calle Pintada and the plaza' }, a_balcon: { es: 'Balcón de Europa', pl: 'Balcón de Europa', en: 'Balcón de Europa' }, a_beach: { es: 'La playa', pl: 'Plaża', en: 'The beach' }, a_all: { es: 'Por todas partes', pl: 'Wszędzie', en: 'Everywhere' },
   t_ring: { es: 'Llama a 3 timbres y corre', pl: 'Zadzwoń do 3 drzwi i w nogi', en: 'Ring 3 doorbells and run' },
   t_soak: { es: 'Moja a la abuela', pl: 'Zmocz babcię', en: 'Soak the abuela' },
@@ -45,6 +45,13 @@ const T = {
   t_all: { es: 'Saluda a 20 vecinos', pl: 'Przywitaj się z 20 osobami', en: 'Say OLA! to 20 people' },
   t_kind: { es: 'Regala algo a 5 personas', pl: 'Daj coś 5 osobom', en: 'Give something to 5 people' },
   t_slip: { es: '¡Que alguien resbale!', pl: 'Niech się ktoś poślizgnie!', en: 'Make somebody slip' },
+  t_radio: { es: 'Escucha 5 canciones en las radios', pl: 'Włącz 5 piosenek w radiach', en: 'Tune the radios to 5 songs' },
+  t_mess: { es: 'Pringa a 4 personas', pl: 'Upaćkaj 4 osoby', en: 'Make a mess of 4 people' },
+  t_whoopee: { es: 'Pon el cojín pedorro', pl: 'Podłóż poduszkę pierdziuszkę', en: 'Use the whoopee cushion' },
+  t_geyser: { es: 'Sube en el géiser de la boca de riego', pl: 'Kopnij hydrant i wyskocz na fontannie', en: 'Kick the hydrant and ride the fountain' },
+  t_pinata: { es: 'Rompe la piñata', pl: 'Rozbij piniatę', en: 'Break the piñata' },
+  t_bolos: { es: 'Haz un pleno en la bolera', pl: 'Zbij wszystkie kręgle', en: 'Bowl a strike' }, t_molino: { es: 'Da una vuelta en las aspas del molino', pl: 'Zrób kółko na skrzydłach wiatraka', en: 'Ride the windmill all the way round' }, t_huevo: { es: 'Asusta a una gallina: ¡un huevo!', pl: 'Nastrasz kurę: będzie jajko!', en: 'Startle a hen into laying an egg' }, t_salto: { es: 'Vuela por una rampa sobre ruedas', pl: 'Przeleć nad rampą na kółkach', en: 'Fly off a ramp on wheels' },
+  t_domino: { es: 'Tira todas las fichas de dominó', pl: 'Przewróć wszystkie domina', en: 'Topple all the dominoes' },
   t_mega: { es: '¡MEGA OLA los dos a la vez!', pl: 'MEGA OLA razem!', en: 'MEGA OLA, both at once!' }
 };
 export type Key = keyof typeof T;

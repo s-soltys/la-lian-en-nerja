@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.pakz': 'application/octet-stream', '.bin': 'application/octet-stream', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.pakz': 'application/octet-stream', '.bin': 'application/octet-stream', '.png': 'image/png', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 /** Serves the production build under a sub-path, exactly like GitHub Pages does. */
 export async function open({ width = 1280, height = 720 } = {}) {
   const server = createServer(async (q, r) => {

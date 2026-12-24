@@ -662,6 +662,21 @@ def walker(name, **o):
             for i in range(15): a = .85 + i / 14 * (2 * PI - 1.7); s_, k_ = math.sin(a), math.cos(a); p.lock([(s_ * .5, .95, k_ * .5), (s_ * 1.04, .35, k_ * .98 - .05), (s_ * 1.12, -.25, k_ * 1.05 - .06), (s_ * .98, -.66, k_ * .95 - .05)], [.14, .2, .2, .08], c if i % 2 else c2)
             fringe(p, c, 7, 1.02, .38, .66, c2=c2)
         if o.get('beard') is not None: beard(p, o['beard'], .85, light(o['beard'], .15))
+        if o.get('cap'):
+            q = o['cap']; p.on_head(M().dome(1.13, q, (0, .5, .02), (1.04, .52, 1.1), (.04, 0, 0), seg=20, cut=.5).ball(.62, dark(q, .85), (0, .56, .93), (1.05, .13, .62), (.16, 0, 0), seg=12).ball(.09, dark(q, .8), (0, 1.09, .02), (1, .5, 1), seg=7))
+        if o.get('veil'):
+            for rad, c_, face in ((1.1, WHITE, .5), (1.18, o['veil'], .72)):
+                v = M().clay([('ball', rad, (0, .1, -.1), (1, 1.03, 1)), ('tube', [(0, .1, -.55), (0, -.7, -.62), (0, -1.5, -.6)], [.95 * rad / 1.1, .98 * rad / 1.1, .9 * rad / 1.1])], c_, voxel=.075, smooth_iter=2, keep=.3)
+                for i in range(len(v.p)):
+                    t_ = v.p[i].reshape(-1, 3, 3); m_ = t_.mean(1); k_ = ~((m_[:, 2] > .2) & (np.abs(m_[:, 0]) < .86 + (rad - 1.1)) & (m_[:, 1] < face)); v.p[i] = t_[k_].reshape(-1, 3); v.n[i] = v.n[i].reshape(-1, 3, 3)[k_].reshape(-1, 3); v.c[i] = v.c[i].reshape(-1, 3, 3)[k_].reshape(-1, 3)
+                p.on_head(v)
+        if o.get('dots') is not None:
+            import random; g_ = random.Random(4); top, ln, fl = .24, o['skirt'], o.get('flare', 1.5); y0, y1 = p.L + p.T * top, p.L - p.L * ln; w_, d_ = p.sh * .84 + .008, .108 * p.k + .008 + p.belly * .5; m_ = M()
+            for i in range(54):
+                u = .12 + .82 * ((i * .618) % 1); a_ = i * 2.4; e_ = 1 + (fl - 1) * u ** .8; q_ = 1 + math.cos(a_ * 9) * .05 * u; m_.ball(.021, o['dots'], (math.sin(a_) * w_ * e_ * q_, y0 + (y1 - y0) * u, math.cos(a_) * d_ * (1 + (fl - 1) * 1.25 * u ** .8) * q_ + p.belly * .3 * (1 - u)), (1, 1, .35), (0, a_, 0), seg=7)
+            p.skin_on(m_, p.wt_skirt(y0, y1, .75)); f_ = M()
+            for i in range(6): b_ = i * 1.05; f_.ball(.17, 'red', (.82 + math.cos(b_) * .17, .55 + math.sin(b_) * .17, .35), (1, 1, .6), seg=8)
+            p.on_head(f_.ball(.12, 'yellow', (.82, .55, .45), seg=7))
         if o.get('mous') is not None: moustache(p, o['mous'])
         if o.get('specs') is not None: glasses(p, o['specs'], sun=o.get('sun'))
         return p.done()
@@ -678,6 +693,54 @@ walker('conductor', h=1.68, skin='skin', top=0xb79fd0, bottom=0x6a625c, belly=.0
 walker('maquinista', h=1.72, skin='skinTan', top=0x4a86bd, bottom=0x34406b, vest=0x34406b, hair=0x5a3c2b, mous=0x5a3c2b, belly=.05, scarf=(0xd64a40, 0xd64a40))
 walker('vecina', girl=True, h=1.62, skin='skin', top=0x86ab58, bottom=0xefe2c6, wide=1.15, sleeve=.95, hair=0xd9b767, style='bob', apron=0xf2aac2)
 walker('vecino', h=1.74, skin='skinPale', top=0xefe2c6, bottom=0x4a6a94, hair=0x7a4028, swirl=-1, sleeve=.95, beard=0x7a4028, shoe=0x3cb3a6, lace=WHITE)
+
+# The regulars of El Sevillano, and more passers-by.
+walker('curro', h=1.72, skin='skinTan', top=WHITE, bottom=0x33303a, vest=0x3f7a4a, belly=.075, hair=0x2b2430, mous=0x2b2430, apron=WHITE, sleeve=.5, shoe=0x33303a, cheeks=1.12, blush=.7, nose=.22)
+walker('carmen', girl=True, h=1.68, skin='skinTan', top=0xd3323a, bottom=0xd3323a, skirt=.93, flare=2.1, dots=WHITE, sleeve=.35, cuff=WHITE, hair=0x221d27, style='bun', scarf=(0xf4c645, 0xf4c645), shoe=0xd3323a, sole=INK)
+walker('domingo', h=1.62, skin='skin', top=0x9a6a45, bottom=0x6a625c, vest=0x7a4c33, cap=0x6d6470, hair=0xd8d4cc, style='bald', specs=0x5a4030, belly=.05, nose=.27, cheeks=1.1, long=1.04, shoe=0x4a3226)
+walker('eusebio', h=1.66, skin='skinTan', top=0x7fa4c4, bottom=0x8a7a66, cap=0xb9a07a, hair=0xe6e2da, style='bald', mous=0xe6e2da, belly=.085, nose=.25, blush=.8, sleeve=.95, shoe=0x33303a)
+walker('paqui', girl=True, h=1.58, skin='skin', top=0xf08f35, bottom=0x3a6a8a, wide=1.15, belly=.09, apron=WHITE, sleeve=.45, hair=0x7a3526, style='bun', cheeks=1.2, blush=1.0, shoe=WHITE)
+walker('gwen', girl=True, h=1.72, skin=0xf4b8a0, top=0xf2aac2, stripe=WHITE, bottom=0xf7f1e4, sleeve=.4, hair=0xe9e2d2, style='bob', specs=0x3cb3a6, sun=0x2b2b36, blush=1.3, sandal=True, shoe='woodDark')
+walker('toni', h=1.74, skin='skinDark', top=0xf4c645, stripe=0xe9b52e, bottom=0x33303a, leg=.55, cap=0xd64a40, hair=0x2b2430, collar=INK, shoe=0xd64a40, lace=WHITE)
+walker('ines', girl=True, h=1.6, skin='skinPale', top=0x3a3a4c, bottom=0x3a3a4c, skirt=.96, flare=1.5, sleeve=.98, cuff=WHITE, hair=0x3a3a4c, style='none', veil=0x3a3a4c, collar=WHITE, specs=0x8a8a96, cheeks=1.15, blush=1.0, shoe=INK)
+
+
+@cast
+def mateo():
+    p = Person(1.14, R=.18, leg=.365, torso=.262, sh=.116, hip=.057, arm=.32, thick=.96, skin='skinTan', kid=True); p.legs(0x4a6a94, .55, 1.15, sock=WHITE, sock_h=.22); p.body(0x4a6a94, -.14, .12, .006); p.shoes(0x3cb3a6, WHITE, lace=WHITE); p.body(0xf08f35, .02, 1.0, .014, .008); p.arms(0xf08f35, .95, 1.28, cuff=0xd9772f)
+    p.decal(M().star(.036, .008, 'yellow'), 0, p.L + p.T * .6, .02); p.head(nose=.13, cheeks=1.12, blush=.6); p.face(eye=.124, brow=0x4a3226, mouth=1.2, eye_y=.03, freckles=True); p.cap_hair(0x5a3c2b, .5, -.3, 1.05, side=.25); fringe(p, 0x5a3c2b, 6, .98, .4, .62, c2=0x6d4a35)
+    h = M().dome(1.17, 0x3cb3a6, (0, .46, -.06), (1.02, .9, 1.08), (-.08, 0, 0), seg=22, cut=.5).torus(1.17, .05, INK, (0, .46, -.06), (-.08, 0, 0), seg=26, sides=6, s=(1.02, 1, 1.08))
+    for q in (-1, 0, 1): h.tube([(q * .36, .75, .98), (q * .42, 1.38, .3), (q * .4, 1.25, -.7)], .07, 'yellow', sides=6, flat=.5)
+    for q in (1, -1): h.tube([(q * 1.06, .45, .1), (q * .82, -.4, .45), (0, -.86, .5)], .035, INK, sides=5)
+    return p.on_head(h).done(kid=1)
+
+
+# Folk at the edges of the village: a birthday party, the windmill, the bowling alley and the skate ramps.
+walker('rosario', girl=True, h=1.63, skin='skin', top=0x3cb3a6, bottom=0xf4c645, skirt=.62, flare=1.7, sleeve=.4, hair=0x5a3426, style='pony', scarf=(0xdd5a93, 0xdd5a93), cheeks=1.1, blush=.9, sandal=True, shoe='woodDark')
+walker('genaro', h=1.68, skin='skinTan', top=0x4a86bd, stripe=0xd6e2ea, bottom=0x7a5a3c, vest=0x5a4a3a, sleeve=.5, hair=0xcfc8bc, style='bald', beard=0xe6e0d4, belly=.07, nose=.27, cheeks=1.12, blush=1.0, shoe=0x5a4030, sole=0x33303a)
+walker('chema', h=1.79, skin='skinTan', top=0xd64a40, stripe=WHITE, bottom=0x34406b, collar=0x34406b, sleeve=.42, hair=0x3a2a24, swirl=-1, mous=0x3a2a24, shoe=WHITE, lace=0xd64a40, belly=.05)
+walker('abril', girl=True, h=1.5, skin='skinDark', top=0xf4c645, bottom=0x33303a, leg=.6, wide=1.1, sleeve=.5, cap=0x8562a5, hair=0x2b2028, style='bob', shoe=0x8562a5, lace=WHITE, sole=WHITE)
+
+
+@cast
+def lola():
+    p = Person(1.12, R=.18, leg=.36, torso=.262, sh=.11, hip=.055, arm=.32, thick=.9, skin='skinTan', girl=True, kid=True); c = [0x35242a, 0x4a3238]; p.legs(None, sock=WHITE, sock_h=.4); p.shoes(0xc93d83, WHITE); p.body(0xb58ad8, -.14, 1.0, .012, .012); p.arms(0xb58ad8, .4, 1.3, cuff=WHITE); p.skirt(0xb58ad8, .24, .62, 1.9, .05, 9, hem=0xf4c645)
+    p.head(nose=.11, cheeks=1.12, blush=.9); p.face(eye=.125, brow=c[0], lash=True, mouth=1.2, eye_y=.03); p.cap_hair(c[0], .55, -.35, 1.06, side=.25); fringe(p, c[0], 7, 1.02, .34, .66, c2=c[1])
+    for q in (1, -1): p.on_head(M().ball(.42, c[0], (q * .82, .82, -.3), seg=14).torus(.24, .06, 'pink', (q * .66, .68, -.24), (0, 0, q * .75), seg=14))
+    h = M().torus(.52, .06, 'gold', (0, .98, .12), (.1, 0, 0), seg=22)
+    for i in range(7): a = i / 7 * 2 * PI; h.tube([(math.sin(a) * .52, .98, .12 + math.cos(a) * .52), (math.sin(a) * .56, 1.36, .12 + math.cos(a) * .56)], [.13, .02], 'gold', sides=6, flat=.4).ball(.06, ['red', 'teal', 'pink'][i % 3], (math.sin(a) * .57, 1.4, .12 + math.cos(a) * .57), seg=7)
+    return p.on_head(h).done(kid=1)
+
+
+@cast
+def hugo():
+    p = Person(1.08, R=.185, leg=.36, torso=.262, sh=.116, hip=.058, arm=.32, thick=1.02, skin='skinDark', kid=True); p.legs(0x3f7a4a, .5, 1.15, sock=0xf4c645, sock_h=.25); p.body(0x3f7a4a, -.14, .12, .006); p.shoes(0xf08f35, WHITE, lace=WHITE); p.body(WHITE, .02, 1.0, .014, .008, dense=16, stripes=lambda q: 0x3cb3a6 if int((q[1] - p.L) / (p.T / 8)) % 2 else None); p.arms(WHITE, .5, 1.28, cuff=0x3cb3a6)
+    p.head(nose=.14, cheeks=1.18, blush=.7); p.face(eye=.125, brow=0x221b20, mouth=1.25, eye_y=.03); p.cap_hair(0x221b20, .52, -.3, 1.07, side=.25)
+    for i in range(16): a = i * 2.4; r = .25 + .055 * i; p.on_head(M().ball(.24, [0x221b20, 0x35292f][i % 2], (math.sin(a) * min(r, .9), 1.08 - r * .55, math.cos(a) * min(r, .9) - .12), seg=9))
+    h = M()
+    for i, k in enumerate(['yellow', 'magenta', 'yellow', 'magenta', 'yellow']): h.lathe([(.5 - i * .095, i * .24), (.5 - (i + 1) * .095, (i + 1) * .24)], k, (.12, 1.05, .05), (0, 0, -.12), seg=18)
+    return p.on_head(h.ball(.13, 'teal', (.27, 2.28, .05), seg=9)).done(kid=1)
+
 
 
 if __name__ == '__main__':

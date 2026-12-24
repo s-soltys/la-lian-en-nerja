@@ -42,6 +42,9 @@ kbd { font: inherit; min-width: 32px; padding: 1px 7px; text-align: center; bord
 #tab { position: absolute; right: 18px; top: 14px; padding: 2px 16px; font-size: 22px; border-radius: 99px; background: var(--paper); display: none; }
 [data-state=play] #tab { display: block; }
 #tab.bump { animation: bump .5s; } @keyframes bump { 40% { transform: scale(1.35) rotate(-4deg); } }
+#wave { position: absolute; right: 18px; top: 62px; width: 46px; height: 46px; display: none; place-items: center; border-radius: 50%; background: conic-gradient(var(--sun) var(--full, 100%), rgba(255, 250, 240, .45) 0); }
+#wave b { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--paper); font-size: 21px; line-height: 1; filter: grayscale(.8) opacity(.7); }
+#wave.ready b { filter: none; } #wave.ready { animation: bump .5s; } [data-state=play] #wave.on { display: grid; }
 #note { position: absolute; left: 50%; top: 20px; display: flex; gap: 14px; align-items: center; padding: 10px 26px; font: 30px 'Patrick Hand', cursive; background: var(--paper); border-radius: 6px; transform: translate(-50%, -300%) rotate(-1.5deg); transition: transform .4s cubic-bezier(.3, 1.4, .5, 1); box-shadow: 0 5px 0 rgba(80, 60, 40, .22); max-width: 92vw; }
 #note.show { transform: translate(-50%, 0) rotate(-1.5deg); }
 .tx { background: linear-gradient(var(--terra), var(--terra)) no-repeat 0 55% / 0 3px; transition: background-size .5s ease-out; }
@@ -57,7 +60,7 @@ kbd { font: inherit; min-width: 32px; padding: 1px 7px; text-align: center; bord
 #pause { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: 34px; padding: 20px; background: rgba(53, 90, 100, .45); }
 [data-state=pause] #pause { display: flex; }
 .paper { padding: 20px 34px 24px; background: var(--paper); border-radius: 6px; transform: rotate(-1.2deg); box-shadow: 0 10px 0 rgba(60, 50, 40, .25); max-height: 94vh; overflow: auto; }
-.paper h2 { font: 42px/1 'Patrick Hand', cursive; margin-bottom: 8px; color: var(--terra); }
+#pause { gap: 26px; } .paper h2 { font: 42px/1 'Patrick Hand', cursive; margin-bottom: 8px; color: var(--terra); }
 .paper ol { list-style: none; padding: 0; font: min(19px, 2.9vh)/1.32 'Patrick Hand', cursive; columns: 2; column-gap: 34px; }
 .paper ul { list-style: none; padding: 0; } .paper .area { display: block; break-inside: avoid; margin-bottom: 1.3vh; } .paper h3 { font: min(20px, 3vh)/1.2 'Patrick Hand', cursive; color: #2b8d85; border-bottom: 2px dotted rgba(43, 141, 133, .4); margin-bottom: .3vh; }
 .paper li { display: flex; gap: 12px; } .ic { width: 1.4em; text-align: center; flex: none; } .paper small { color: var(--terra); }
@@ -65,5 +68,7 @@ kbd { font: inherit; min-width: 32px; padding: 1px 7px; text-align: center; bord
 .menu button { padding: 8px 30px; font-size: 24px; border-radius: 99px; background: var(--paper); }
 .menu button.on { background: var(--sun); transform: scale(1.06); }
 .menu .help { flex-wrap: wrap; color: var(--paper); max-width: 280px; margin-top: 8px; }
+@media (min-width: 1100px) { .paper ol { columns: 3; column-gap: 28px; } }
+@media (min-width: 701px) and (max-width: 1099px) { .paper ol { font-size: min(16px, 2.3vh); } .paper h3 { font-size: min(17px, 2.5vh); } }
 @media (max-width: 700px) { .paper ol { columns: 1; } #pause { flex-direction: column; gap: 14px; overflow: auto; justify-content: flex-start; } .menu { flex-flow: row wrap; justify-content: center; } .help { font-size: 15px; grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { h1 em, .card p { animation: none; } }

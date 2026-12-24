@@ -3,11 +3,11 @@ import { MAT } from '../core/look';
 import { loadPak, type Pak } from '../core/pak';
 
 /** Everything baked by the scripts in /art, loaded once before the village is built. */
-export const PAK = {} as Record<'props' | 'kit' | 'nature' | 'town' | 'people', Pak>;
+export const PAK = {} as Record<'props' | 'kit' | 'nature' | 'town' | 'people' | 'extra', Pak>;
 export const GROUND = {} as { heights: Int16Array; paving: THREE.Texture[] };
 export async function loadAssets(progress: (done: number) => void) {
-  const base = import.meta.env.BASE_URL + 'assets/', paks = ['props', 'kit', 'nature', 'town', 'people'] as const; let n = 0;
-  const tick = <T>(v: T) => { progress(++n / 9); return v; }, tl = new THREE.TextureLoader();
+  const base = import.meta.env.BASE_URL + 'assets/', paks = ['props', 'kit', 'nature', 'town', 'people', 'extra'] as const; let n = 0;
+  const tick = <T>(v: T) => { progress(++n / 10); return v; }, tl = new THREE.TextureLoader();
   await Promise.all([
     ...paks.map(async k => { PAK[k] = tick(await loadPak(k)); }),
     fetch(base + 'height.bin').then(r => r.arrayBuffer()).then(b => { GROUND.heights = tick(new Int16Array(b)); }),
@@ -17,13 +17,13 @@ export async function loadAssets(progress: (done: number) => void) {
 const spare = new Map<string, THREE.BufferGeometry>();
 /** Shape of a baked model. A missing one becomes a small box so a typo never stops the game. */
 export function geo(id: string): THREE.BufferGeometry {
-  for (const k of ['props', 'kit', 'nature', 'town'] as const) { const g = PAK[k].models[id]; if (g) return g; }
+  for (const k of ['props', 'kit', 'nature', 'extra', 'town'] as const) { const g = PAK[k].models[id]; if (g) return g; }
   let g = spare.get(id);
   if (!g) { console.info('no model yet:', id); g = new THREE.BoxGeometry(0.4, 0.4, 0.4).translate(0, 0.2, 0); const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4).fill(0.8), 4)); g.computeBoundingBox(); g.computeBoundingSphere(); spare.set(id, g); }
   return g;
 }
-export const has = (id: string) => (['props', 'kit', 'nature', 'town'] as const).some(k => PAK[k].models[id]);
-export const meta = (id: string): any => { for (const k of ['props', 'kit', 'nature', 'town'] as const) if (PAK[k].models[id]) return PAK[k].meta[id] ?? {}; return {}; };
+export const has = (id: string) => (['props', 'kit', 'nature', 'extra', 'town'] as const).some(k => PAK[k].models[id]);
+export const meta = (id: string): any => { for (const k of ['props', 'kit', 'nature', 'extra', 'town'] as const) if (PAK[k].models[id]) return PAK[k].meta[id] ?? {}; return {}; };
 export function part(id: string, mat: THREE.Material = MAT) { const m = new THREE.Mesh(geo(id), mat); m.castShadow = m.receiveShadow = true; return m; }
 /** Repaint every vertex of one colour, for cars and clothes that come in several paints. */
 export function repaint(g: THREE.BufferGeometry, from: number, to: number) {

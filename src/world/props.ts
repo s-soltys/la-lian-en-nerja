@@ -3,6 +3,7 @@ import { P, clamp, rand } from '../core/model';
 import { audio, type Surface } from '../core/audio';
 import { G, GRAVITY, RAPIER, STEP, world } from '../core/physics';
 import { fx } from '../game/fx';
+import type { Song } from '../core/samples';
 import { geo, part } from './assets';
 import { heightAt, waterAt } from './terrain';
 
@@ -21,9 +22,9 @@ export interface Def {
   float?: number;
   food?: boolean; ball?: boolean; gift?: boolean;
   /** A sound toy: shouting while holding it plays it. */
-  plays?: 'drum' | 'bells' | 'brass' | 'shake' | 'pluck' | 'rumble' | 'squeak' | 'camera' | 'megaphone';
+  plays?: 'drum' | 'bells' | 'brass' | 'shake' | 'pluck' | 'rumble' | 'squeak' | 'camera' | 'megaphone' | 'gadget';
   /** Soaks whoever it bursts on. */
-  splash?: boolean; paint?: number; slip?: boolean;
+  splash?: boolean; /** Covers whoever it bursts on. */ messy?: boolean; paint?: number; slip?: boolean;
   /** Turn when carried. */
   turn?: [number, number, number];
 }
@@ -33,6 +34,7 @@ const tub: Fit = (w, h, d) => [['box', w, T, d, 0, -h / 2 + T / 2, 0], ['box', w
 const cart = (from: number, to: number, foot = 0.7): Fit => (w, h, d) => { const lo = -h / 2 + h * from, hi = -h / 2 + h * to, m = (lo + hi) / 2, k = hi - lo; return [['box', w, T, d, 0, lo, 0], ['box', w, k, T, 0, m, d / 2 - T / 2], ['box', w, k, T, 0, m, -d / 2 + T / 2], ['box', T, k, d, w / 2 - T / 2, m, 0], ['box', T, k, d, -w / 2 + T / 2, m, 0], ['box', w * foot, h * from, d * foot, 0, -h / 2 + (h * from) / 2, 0]]; };
 const seat: Fit = (w, h, d) => [['box', w * 0.94, h * 0.5, d * 0.9, 0, -h * 0.25, 0.02], ['box', w * 0.94, h * 0.5, 0.08, 0, h * 0.25, -d / 2 + 0.06]];
 const stand: Fit = (w, h) => [['cyl', w / 2, 0.06, h / 2 - 0.04], ['cyl', 0.1, h * 0.85, 0], ['cyl', w * 0.27, 0.06, -h / 2 + 0.03]];
+const bike: Fit = (_w, h, d) => [['box', 0.2, h * 0.9, d * 0.92, 0, 0, 0]];
 const shade: Fit = (w, h) => [['cyl', 0.3, 0.14, -h / 2 + 0.07], ['cyl', 0.05, h * 0.9, 0], ['cyl', w * 0.36, 0.12, h / 2 - 0.42]];
 const D = (kind: Def['kind'], mass: number, snd: Surface, fit: Fit, o: Partial<Def> = {}): Def => ({ kind, mass, snd, fit, ...o });
 const food = (mass: number, fit: Fit = 'ball', o: Partial<Def> = {}): Def => D('hold', mass, 'fruit', fit, { food: true, float: 1.3, damp: 0.9, bounce: 0.2, ...o });
@@ -52,13 +54,19 @@ export const DEFS = {
   bucket: toy(0.6, 'cyl'), spade: toy(0.3), starfish: toy(0.3, 'cyl', { snd: 'soft', float: 0.8 }), shell: D('hold', 0.2, 'clay', 'box'), stick: toy(0.3, 'box', { float: 1.6 }), balloonWater: D('hold', 0.4, 'soft', 'ball', { breaks: 3.4, wet: true, splash: true, shards: 0x8fd8d8, float: 1.05 }), balloon: D('hold', 0.12, 'soft', 'ball', { damp: 1.5, breaks: 11, shards: 0xf08fb8, float: 5 }),
   skateboard: D('hold', 1.2, 'wood', 'box', { friction: 0.04, damp: 1.5 }), scooter: D('hold', 1.5, 'metal', 'box', { friction: 0.2 }), pinwheel: toy(0.2), drum: toy(0.9, 'cyl', { plays: 'drum' }), maracas: toy(0.3, 'box', { plays: 'shake' }), trumpet: D('hold', 0.7, 'metal', 'box', { plays: 'brass' }), tambourine: D('hold', 0.4, 'metal', 'box', { plays: 'bells' }), toycar: toy(0.5, 'box', { friction: 0.06, snd: 'metal' }), frisbee: toy(0.2, 'cyl', { damp: 0.2 }), boomerang: toy(0.2), umbrella: toy(0.6, 'box', { damp: 2 }), yoyo: toy(0.2), robot: D('hold', 1, 'metal', 'box', { float: 0.7 }), boat: toy(0.4, 'box', { float: 2.4 }), kite: toy(0.3, 'box', { snd: 'soft', damp: 2 }),
   cup: china(0.3, P.white), plate: china(0.4, P.white), dish: china(0.7, 0x6fa3cf), vase: china(0.9, 0x5f8fc4), teapot: china(0.7, P.white), juice: china(0.3, 0xf0a04a, { snd: 'glass', wet: true, food: true }), snowglobe: china(0.8, 0xcfeaf2, { snd: 'glass', wet: true }), perfume: china(0.4, 0xf0b6cf, { snd: 'glass', wet: true }), tray: D('hold', 0.7, 'metal', 'cyl'),
-  pot: china(3, P.terra, { breaks: 6.6 }), poinsettia: china(2, P.red, { breaks: 6.6 }), can: D('hold', 0.35, 'metal', () => [['cyl', 0.11, 0.265]], { friction: 0.5, float: 1.5 }), radio: D('hold', 1.6, 'metal', 'box'), book: toy(0.5), wateringcan: D('hold', 0.9, 'metal', 'box', { float: 1.1 }), broom: toy(0.8, 'box', { turn: [1.3, 0, 0] }), gnome: china(2.4, P.red, { breaks: 9 }),
+  pot: china(3, P.terra, { breaks: 6.6 }), poinsettia: china(2, P.red, { breaks: 6.6 }), can: D('hold', 0.35, 'metal', () => [['cyl', 0.11, 0.265]], { friction: 0.5, float: 1.5 }), radio: D('hold', 1.6, 'metal', 'box', { plays: 'gadget' }), book: toy(0.5), wateringcan: D('hold', 0.9, 'metal', 'box', { float: 1.1 }), broom: toy(0.8, 'box', { turn: [1.3, 0, 0] }), gnome: china(2.4, P.red, { breaks: 9 }),
   shirt: cloth(), bloomers: cloth(), towel: cloth(), sock: cloth(), dress: cloth(), scarf: cloth(), clothes: cloth({ mass: 0.9 }), flipflop: cloth({ mass: 0.2 }), pillow: cloth(), toiletroll: D('hold', 0.2, 'soft', 'cyl', { damp: 0.3 }), rug: D('hold', 2.6, 'soft', 'box', { damp: 1 }),
   rod: toy(0.6, 'box', { turn: [0.9, 0, 0] }), guitar: toy(1.3, 'box', { turn: [0, 0, 1.1], plays: 'pluck' }), letter: D('hold', 0.1, 'soft', 'box', { damp: 2 }), newspaper: D('hold', 0.3, 'soft', 'box'), basket: D('hold', 0.9, 'wood', cart(0, 0.55, 1), { float: 1.6 }), lantern: D('hold', 0.8, 'metal', 'box'), fan: toy(0.2), castanets: toy(0.3, 'box', { plays: 'shake' }), clock: D('hold', 0.7, 'metal', 'box', { plays: 'bells' }), megaphone: D('hold', 0.8, 'metal', 'box', { plays: 'megaphone' }), soap: toy(0.9, 'box', { snd: 'soft' }), camera: D('hold', 0.7, 'metal', 'box', { plays: 'camera' }), handbag: cloth({ mass: 0.8 }), suitcase: D('hold', 2.2, 'wood', 'box', { float: 1.3 }),
   paintRed: D('hold', 1.3, 'metal', 'cyl', { paint: 0xd64a40, float: 0.9 }), paintBlue: D('hold', 1.3, 'metal', 'cyl', { paint: 0x3f73a8, float: 0.9 }), paintYellow: D('hold', 1.3, 'metal', 'cyl', { paint: 0xeebf45, float: 0.9 }), brush: toy(0.2), hammer: toy(1), keys: D('hold', 0.3, 'metal', 'box', { plays: 'bells' }), phone: toy(0.3), magnifier: toy(0.3), parcel: D('hold', 1, 'soft', 'box', { float: 1.5 }), cone: D('hold', 0.9, 'soft', 'cyl', { float: 1.6 }), tyre: D('hold', 2.4, 'soft', 'cyl', { bounce: 0.35, float: 1.4 }), box: D('hold', 1, 'soft', 'box', { float: 1.6 }),
   giftRed: gift(), giftBlue: gift(), giftGreen: gift(), giftPink: gift(), giftbag: D('hold', 0.6, 'soft', 'box', { float: 1.4 }), ornament: D('hold', 0.2, 'glass', 'ball', { bounce: 0.35, damp: 0.6, breaks: 9, shards: P.red, float: 2 }), star: toy(0.5, 'box', { snd: 'metal' }), candle: toy(0.4, 'cyl'), necklace: toy(0.5), wreath: toy(0.4, 'box', { snd: 'soft' }), zambomba: china(1.2, P.terra, { breaks: 8, plays: 'rumble' }),
   strawhat: hat(), sunhat: hat(), flatcap: hat(), bluecap: hat(), bucketHat: hat(), santahat: hat(), antlers: hat(), crown: hat({ snd: 'metal' }), pirate: hat(), cordobes: hat(), policecap: hat(), chefhat: hat(), flowercrown: hat(), helmet: hat({ snd: 'wood' }), beret: hat(), wizard: hat(), sunglasses: hat({ fit: 'box' }), watermelonHat: hat(),
   chair: D('drag', 5, 'wood', seat, { friction: 0.5, float: 1.3 }), stool: D('drag', 4, 'wood', 'cyl', { friction: 0.5, float: 1.3 }), table: D('drag', 9, 'metal', stand, { friction: 0.6 }), crate: D('drag', 3, 'wood', tub, { friction: 0.5, float: 1.8 }), barrel: D('drag', 8, 'wood', 'cyl', { damp: 0.6, float: 1.7 }), bin: D('drag', 5, 'metal', 'cyl', { damp: 0.6, float: 1.4 }), wagon: D('drag', 5, 'metal', cart(0.35, 0.75, 0.8), { friction: 0.05, damp: 0.9, float: 1.6 }), barrow: D('drag', 6, 'metal', cart(0.45, 0.95, 0.6), { friction: 0.12, damp: 0.9 }), trolley: D('drag', 5, 'metal', cart(0.42, 0.85, 0.8), { friction: 0.04, damp: 0.9 }),
+  // The beer garden and the box of tricks.
+  cana: china(0.3, 0xf0c04a, { snd: 'glass', wet: true }), jarra: china(0.7, 0xf0a04a, { snd: 'glass', wet: true }), tapas: china(0.5, P.white), paella: D('hold', 2.4, 'metal', 'cyl', { food: true, damp: 1 }), jamon: food(1.6, 'cyl', { damp: 1 }), keg: D('drag', 5, 'metal', 'cyl', { damp: 0.5, float: 1.6 }), boombox: D('hold', 1.8, 'metal', 'box', { plays: 'gadget' }),
+  fizz: D('hold', 0.6, 'glass', 'cyl', { plays: 'gadget', float: 1.4 }), ketchup: D('hold', 0.4, 'soft', 'cyl', { plays: 'gadget', float: 1.2 }), mustard: D('hold', 0.4, 'soft', 'cyl', { plays: 'gadget', float: 1.2 }), extinguisher: D('hold', 1.3, 'metal', 'cyl', { plays: 'gadget' }), marbles: D('hold', 0.6, 'glass', 'cyl', { plays: 'gadget' }), whoopee: D('hold', 0.3, 'soft', 'box', { plays: 'gadget', damp: 3 }),
+  flour: D('hold', 1.2, 'soft', 'box', { breaks: 4, shards: 0xfaf5ea, messy: true }), cremosa: D('hold', 0.5, 'soft', 'cyl', { breaks: 3, shards: 0xfff7ea, messy: true, damp: 1.5 }), rake: D('hold', 0.9, 'wood', 'box', { damp: 2 }), domino: D('drag', 2.2, 'wood', 'box', { friction: 0.55, damp: 0.15 }),
+  bolo: D('hold', 0.7, 'wood', () => [['cyl', 0.1, 0.84]], { friction: 0.5, damp: 0.3 }), bola: D('hold', 3.4, 'wood', 'ball', { ball: true, bounce: 0.05, damp: 0.25, float: 0.9 }), valla: D('drag', 3, 'metal', 'box', { friction: 0.5 }),
+  bici_a: D('drag', 6, 'metal', bike, { friction: 0.3 }), bici_b: D('drag', 6, 'metal', bike, { friction: 0.3 }), salta_a: D('drag', 1.6, 'ball', 'ball', { bounce: 0.6, damp: 1.5, float: 3 }), salta_b: D('drag', 1.6, 'ball', 'ball', { bounce: 0.6, damp: 1.5, float: 3 }),
   parasol: D('drag', 7, 'metal', shade, { float: 1.3 }), deckchair: D('drag', 4, 'wood', (w, h, d) => [['box', w, h * 0.45, d, 0, -h * 0.27, 0]], { float: 1.5 }), lounger: D('drag', 6, 'wood', (w, h, d) => [['box', w, h * 0.5, d, 0, -h * 0.25, 0]], { float: 1.5 }), flamingo: D('drag', 1.5, 'ball', (w, h) => [['cyl', w * 0.48, 0.32, -h / 2 + 0.17]], { bounce: 0.5, damp: 1, float: 4 }), cooler: D('drag', 4, 'soft', 'box', { float: 1.6 }), menuboard: D('drag', 3, 'wood', 'box', { float: 1.3 }), mannequin: D('drag', 5, 'wood', 'cyl', { float: 1.2 }), bigpot: D('drag', 12, 'clay', (w, h) => [['cyl', 0.34, h * 0.45, -h * 0.27]], {}), surfboard: D('drag', 3, 'wood', 'box', { float: 3 }), pouffe: D('drag', 2, 'soft', 'cyl', { float: 1.3 }), drumkit: D('drag', 6, 'wood', 'box'), xylophone: toy(1, 'box', { plays: 'bells' }), hay: D('drag', 6, 'soft', 'box', { float: 1.5 }), scarecrow: D('drag', 4, 'wood', (w, h) => [['cyl', 0.24, h * 0.96]], { float: 1.4 })
 } satisfies Record<string, Def>;
 export type PropId = keyof typeof DEFS;
@@ -72,6 +80,8 @@ function shapes(id: PropId): Shape[] {
 }
 
 const WHEELS = new Set<string>(['wagon', 'trolley', 'barrow']);
+/** These never fall over. */
+const UPRIGHT = new Set<string>(['bici_a', 'bici_b', 'salta_a', 'salta_b']);
 export interface Holder { isPlayer: boolean }
 const V = new THREE.Vector3(), Q = new THREE.Quaternion();
 
@@ -84,6 +94,8 @@ export class Prop {
   pinned = false; dead = false; worn = false;
   /** Seconds since a child or a knock last moved it. */
   idle = 0; touchedBy = -1; thrownAt = -99; wetFor = 0; /** Villager who threw it. */ flungBy: object | null = null;
+  /** Force of the last bump, for things that go off. */
+  knock = 0; /** What a radio is playing. */ song: Song | null = null; tunedAt = -99;
   private prevP = new THREE.Vector3(); private prevQ = new THREE.Quaternion(); private curP = new THREE.Vector3(); private curQ = new THREE.Quaternion();
   private lastV = new THREE.Vector3();
   constructor(readonly id: PropId, scene: THREE.Scene, x: number, y: number | undefined, z: number, ry = 0, readonly temp = false) {
@@ -98,10 +110,11 @@ export class Prop {
     const Y = (y ?? heightAt(x, z)) + lo + 0.015;
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, Y, z).setRotation({ x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) })
       .setLinearDamping(0.05).setAngularDamping(this.def.damp ?? 0.4).setCcdEnabled(rad < 0.22));
-    for (const s of shape) {
+    for (const [i, s] of shape.entries()) {
       const c = s[0] === 'ball' ? RAPIER.ColliderDesc.ball(s[1]) : s[0] === 'box' ? RAPIER.ColliderDesc.cuboid(s[1] / 2, s[2] / 2, s[3] / 2).setTranslation(s[4] ?? 0, s[5] ?? 0, s[6] ?? 0) : RAPIER.ColliderDesc.cylinder(s[2] / 2, s[1]).setTranslation(0, s[3] ?? 0, 0);
-      world.createCollider(c.setMass(this.def.mass / shape.length).setRestitution(this.def.bounce ?? 0.08).setFriction(this.def.friction ?? 0.75).setCollisionGroups(G.prop), this.body);
+      world.createCollider(c.setMass(this.def.mass * (id === 'parasol' ? (i ? 0.04 : 0.92) : 1 / shape.length)).setRestitution(this.def.bounce ?? 0.08).setFriction(this.def.friction ?? 0.75).setCollisionGroups(G.prop), this.body);
     }
+    if (UPRIGHT.has(id)) this.body.setEnabledRotations(false, true, false, true);
     this.mesh = part(id); scene.add(this.mesh);
     this.home.p.set(x, Y, z); this.home.q.set(0, Math.sin(ry / 2), 0, Math.cos(ry / 2));
     this.snap();
@@ -174,7 +187,7 @@ export class Prop {
     }
     if (this.wetFor > 0 && (w === null || p.y - this.radius > w + 0.3)) this.wetFor = 0;
     if (dv > 1.7) {
-      audio.impact(this.def.snd, dv, this.def.mass);
+      audio.impact(this.def.snd, dv, this.def.mass); this.knock = Math.max(this.knock, dv);
       if (this.def.breaks && dv > this.def.breaks) return true;
     }
     return false;

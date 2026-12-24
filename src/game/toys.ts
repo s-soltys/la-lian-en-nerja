@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import type { Player } from '../actors/player';
-import { Board, Cart, Horse, Parked, PedalCar, Roundabout, Seesaw, Swing, Traffic, type Ride } from '../actors/rides';
+import { Board, Cart, Horse, Mill, Parked, PedalCar, Roundabout, Seesaw, Swing, Traffic, type Ride } from '../actors/rides';
 import { Rig } from '../actors/person';
 import { audio } from '../core/audio';
 import { clamp, damp, rand } from '../core/model';
@@ -34,17 +34,25 @@ export class Toys {
     this.train.stopsAt = [18, 64]; this.traffic.push(this.road, this.train);
     for (const [x, z, id, r] of [[30, -11.8, 'pedalcar_red', 1.57], [33, -11.8, 'pedalcar_blue', 1.57], [36, -11.8, 'pedalcar_red', 1.57]] as const) this.pedals.push(new PedalCar(g, id, x, z, r));
     this.guns = v.barrels.map(b => ({ barrel: b, x: b.position.x, z: b.position.z, ry: b.rotation.y, load: null, recoil: 0, seat: new Flight(b.position.x, b.position.z, b.rotation.y) })); this.keyDown = v.keys.map(() => 0);
-    for (const q of [...this.round.seats]) this.all.push(q); for (const q of this.train.seats) this.all.push(q); this.all.push(...this.swings, ...this.seesaw, ...this.horses, ...this.pedals);
+    for (const q of [...this.round.seats]) this.all.push(q); for (const q of this.train.seats) this.all.push(q); this.all.push(...this.swings, ...this.seesaw, ...this.horses, ...this.pedals); this.mill = new Mill(g, v.mill.mesh, v.mill); this.all.push(...this.mill.seats);
   }
-  private carts = new Map<Prop, Ride>(); private hopAt = [-9, -9];
+  readonly mill: Mill; private carts = new Map<Prop, Ride>(); private hopAt = [-9, -9];
   /** Land in a cart, on a skateboard or on an inflatable flamingo and you are riding it. */
   hopOn(p: Player): boolean {
     if (this.g.time - this.hopAt[p.slot] < 0.7) return false;
     for (const o of this.g.village.props) {
-      const k = SEATS[o.id]; if (!k || o.dead || (o.holder && o.def.kind !== 'drag') || p.dist(o.pos.x, o.pos.z) > k[2]) continue; const top = o.pos.y - o.half + k[0], dy = p.pos.y - top; if (dy > Math.max(0.32, o.half * 2 - k[0] + 0.2) || dy < -0.45) continue;
+      const k = SEATS[o.id]; if (!k || o.dead || (o.holder && o.def.kind !== 'drag') || p.dist(o.pos.x, o.pos.z) > k[2] * 1.35) continue; const top = o.pos.y - o.half + k[0], dy = p.pos.y - top; if (dy > Math.max(0.32, o.half * 2 - k[0] + 0.2) || dy < -0.45) continue;
       this.hopAt[p.slot] = this.g.time; return this.board(p, o);
     }
     return false;
+  }
+  /** Boards, bikes and hoppers are ridden, not carried. */
+  rideable(o: Prop) { return !!SEATS[o.id] && !SEATS[o.id]![1]; }
+  /** Jumping right beside a cart, a flamingo or a surfboard is as good as landing in it. */
+  climbIn(p: Player): boolean {
+    if (this.g.time < this.hopAt[p.slot]) return false; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best: Prop | null = null, bd = 0.75;
+    for (const o of this.g.village.props) { const k = SEATS[o.id]; if (!k || o.dead || this.carts.get(o)?.who || (o.holder && o.def.kind !== 'drag') || Math.abs(o.pos.y - p.pos.y - 0.3) > 0.9) continue; const dx = o.pos.x - p.pos.x, dz = o.pos.z - p.pos.z, d = Math.hypot(dx, dz), gap = d - o.radius; if (gap < bd && (d < 0.5 || (dx * s + dz * c) / d > 0.55)) { bd = gap; best = o; } }
+    if (!best) return false; this.hopAt[p.slot] = this.g.time; return this.board(p, best);
   }
   /** Sit or stand on a particular thing. */
   board(p: Player, o: Prop): boolean {
@@ -61,7 +69,7 @@ export class Toys {
     for (const [i, d] of v.doors.entries()) if (near(d.x, d.z)) out.push({ ...d, use: q => this.ding(i, q) });
     for (const [i, s] of v.scopes.entries()) if (near(s.position.x, s.position.z)) out.push({ x: s.position.x, y: 1.2, z: s.position.z - 0.3, use: q => this.look(i, q) });
     for (const c of this.guns) if (near(c.x, c.z)) out.push({ x: c.x, y: 0.7, z: c.z, r: 0.5, use: q => { if (c.load) this.fire(c, q); else { q.mount(c.seat); fx.say(q.rig.head, 0.6, '¡OLA! = 💥', { life: 2 }); } } });
-    if (near(STATUE.x, STATUE.z)) { if (p.hat && !this.king) out.push({ x: STATUE.x, y: 1, z: STATUE.z, r: 0.5, use: q => this.crown(q) }); }
+    if (near(STATUE.x, STATUE.z)) { if (p.hat && !this.king) out.push({ x: STATUE.x, y: 1, z: STATUE.z, r: 0.9, use: q => this.crown(q) }); }
     for (const a of v.wardrobe) if (near(a[0], a[1], 2)) out.push({ x: a[0], y: p.pos.y + 1, z: a[1], use: q => { q.rig.dress(); audio.whoosh(); fx.confetti(q.pos.x, q.pos.y + 0.8, q.pos.z, 14); this.g.tasks.done('dress', q.pos); const m = this.g.npcs.find(n => n.id === (Math.random() < 0.5 ? 'marta' : 'hektor')); if (m && !m.busy && m.dist(q.pos.x, q.pos.z) < 9) m.react([{ anim: 'clap', for: 1.3, say: '¡Qué guapo todo! 😍', voice: 'ola', face: q }]); } });
     return out;
   }
@@ -90,7 +98,7 @@ export class Toys {
   }
   private kv = new THREE.Vector3();
   fixed() {
-    const g = this.g, v = g.village; for (const s of this.swings) s.move(); for (const s of this.seesaw) s.move(); this.round.fixed(); for (const h of this.horses) h.move(); for (const t of this.traffic) { t.fixed(); t.move(); } for (const c of this.guns) c.recoil = Math.max(0, c.recoil - STEP * 1.6);
+    const g = this.g, v = g.village; for (const s of this.swings) s.move(); for (const s of this.seesaw) s.move(); this.round.fixed(); this.mill.fixed(); for (const h of this.horses) h.move(); for (const t of this.traffic) { t.fixed(); t.move(); } for (const c of this.guns) c.recoil = Math.max(0, c.recoil - STEP * 1.6);
     if (this.king) { const m = meta('statue').head ?? [0, 1.9, 0], q = this.king; if (q.holder !== NOBODY) this.king = null; else { q.body.setNextKinematicTranslation({ x: STATUE.x + m[0] * 1.12, y: m[1] * 1.12 + q.half * 0.5, z: STATUE.z + m[2] * 1.12 }); q.body.setNextKinematicRotation({ x: 0, y: 0, z: 0, w: 1 }); } }
     // The floor piano listens to every foot.
     this.keyDown.fill(0); const tread = (a: Actor) => { const u = (a.pos.x - PIANO.x) / PIANO.w + 0.5, i = u >= 0 && u < 1 && Math.abs(a.pos.z - PIANO.z) < PIANO.d / 2 && a.pos.y < 0.4 && a.grounded ? Math.floor(u * PIANO.keys) : -1; if (i >= 0) this.keyDown[i] = 1; if (i !== (this.keyLast.get(a) ?? -1)) { this.keyLast.set(a, i); if (i >= 0) this.strike(i, a.isPlayer); } };
@@ -127,13 +135,14 @@ export function hoopShot(x: number, y: number, z: number, yaw: number, charge: n
   return new THREE.Vector3(dx * k, up, dz * k);
 }
 /** Seat height, paddle speed (0 for boards) and reach. */
-const SEATS: Partial<Record<string, [number, number, number]>> = { wagon: [0.42, 3, 0.55], trolley: [0.55, 3, 0.45], barrow: [0.5, 2.4, 0.5], flamingo: [0.42, 3, 0.6], surfboard: [0.24, 3.4, 0.55], skateboard: [0.2, 0, 0.45], scooter: [0.2, 0, 0.45] };
+const SEATS: Partial<Record<string, [number, number, number]>> = { wagon: [0.42, 3, 0.55], trolley: [0.55, 3, 0.45], barrow: [0.5, 2.4, 0.5], flamingo: [0.42, 3, 0.6], surfboard: [0.24, 3.4, 0.55], skateboard: [0.2, 0, 0.45], scooter: [0.2, 0, 0.45], bici_a: [0.6, 0, 0.5], bici_b: [0.6, 0, 0.5], salta_a: [0.6, 0, 0.5], salta_b: [0.6, 0, 0.5] };
 /** Out of the cannon, over the sea, and home under a parasol. */
 class Flight implements Ride {
   who: Player | null = null; at: { x: number; y: number; z: number }; flying = false; private t = 0; private chute: THREE.Object3D | null = null;
   constructor(private x: number, private z: number, private ry: number) { this.at = { x, y: 0.9, z }; }
   start() { this.flying = false; this.t = 0; }
-  go() { this.flying = true; this.t = 0; audio.rise(); if (this.who) fx.say(this.who.rig.head, 0.6, '¡¡YUJUUU!!', { life: 1.8, size: 1.3 }); }
+  thrill() { return this.flying; }
+  go() { this.flying = true; this.t = 0; audio.rise(); if (this.who) this.who.cry('yuju', 0, '¡Vuelooo!', true); }
   tick(p: Player) {
     const s = Math.sin(this.ry), c = Math.cos(this.ry);
     if (!this.flying) { p.yaw = this.ry; p.rig.anim = 'cheer'; p.place(this.x + s * 0.5, 0.75, this.z + c * 0.5); return; }
