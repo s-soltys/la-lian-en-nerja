@@ -7,7 +7,7 @@ const PI = Math.PI;
 /** Joint targets. Arms and legs use "forward/up is positive" so poses read naturally. */
 const REST = {
   y: 0, lean: 0, roll: 0, twist: 0, counter: 0, shift: 0, tilt: 0, hx: 0, hy: 0, hz: 0,
-  lx: 0, lz: 0.12, le: 0.15, rx: 0, rz: 0.12, re: 0.15, Lx: 0, Lz: 0.03, Lk: 0, LF: 0, Rx: 0, Rz: 0.03, Rk: 0, RF: 0, mouth: 0
+  lx: 0, lz: 0.12, le: 0.15, rx: 0, rz: 0.12, re: 0.15, Lx: 0, Lz: 0.03, Lk: 0, LF: 0, Rx: 0, Rz: 0.03, Rk: 0, RF: 0, mouth: 0, breath: 0
 };
 type Pose = Partial<typeof REST>;
 export type Anim = 'idle' | 'carry' | 'ola' | 'wave' | 'throw' | 'windup' | 'kick' | 'sit' | 'fall' | 'lie' | 'sweep' | 'water' | 'read' | 'fish' | 'guitar' | 'dance' | 'tray'
@@ -15,7 +15,7 @@ export type Anim = 'idle' | 'carry' | 'ola' | 'wave' | 'throw' | 'windup' | 'kic
   | 'point' | 'clap' | 'cry' | 'paint' | 'drum' | 'photo' | 'whistle' | 'drive' | 'hug' | 'think' | 'crossed' | 'slip' | 'spin' | 'baby' | 'chat';
 
 const ANIM: Record<Anim, (t: number) => Pose> = {
-  idle: t => ({ y: Math.sin(t * 2) * 0.006 - 0.004, lean: Math.sin(t * 1.4) * 0.008, roll: Math.sin(t * 0.55) * 0.012, shift: Math.sin(t * 0.55) * 0.012, lz: 0.12 + Math.sin(t * 2) * 0.02, rz: 0.12 + Math.sin(t * 2) * 0.02, le: 0.15 + Math.sin(t * 1.4 + 0.4) * 0.03, re: 0.15 + Math.sin(t * 1.4) * 0.03, hy: Math.sin(t * 0.7) * 0.18, hz: Math.sin(t * 0.9) * 0.04 }),
+  idle: t => ({ y: Math.sin(t * 2) * 0.006 - 0.004, lean: Math.sin(t * 1.4) * 0.008, roll: Math.sin(t * 0.5) * 0.02, shift: Math.sin(t * 0.5) * 0.02, lz: 0.12 + Math.sin(t * 2) * 0.02, rz: 0.12 + Math.sin(t * 2) * 0.02, le: 0.15 + Math.sin(t * 1.4 + 0.4) * 0.03, re: 0.15 + Math.sin(t * 1.4) * 0.03, hy: Math.sin(t * 0.7) * 0.18, hz: Math.sin(t * 0.9) * 0.04 }),
   carry: t => ({ lx: 1.15 + Math.sin(t * 2) * 0.015, rx: 1.15 - Math.sin(t * 2) * 0.015, lz: -0.12, rz: -0.12, le: 0.45, re: 0.45, lean: -0.05, y: Math.sin(t * 2) * 0.004 }),
   ola: t => ({ lx: 2.2, rx: 2.2, lz: 0.75, rz: 0.75, le: 0.15, re: 0.15, lean: -0.2, hx: -0.28, y: Math.abs(Math.sin(t * 14)) * 0.05, mouth: 1 }),
   wave: t => ({ rx: 2.5, rz: 0.55 + Math.sin(t * 11) * 0.35, re: 0.3, lx: 0.1, hz: 0.12 + Math.sin(t * 11) * 0.03, roll: -0.025 + Math.sin(t * 11) * 0.012, mouth: 0.6 }),
@@ -92,6 +92,10 @@ export class Rig {
   look = { yaw: 0, pitch: 0 }; private lookNow = { yaw: 0, pitch: 0 }; private face = [0, 0, 0.75, 1]; private blink = 2; private hair = { x: 0, z: 0, vx: 0, vz: 0, yaw: NaN, sp: 0 }; scale = 1;
   onStep: () => void = () => {};
   private turnRate = 0; private accel = 0; private lastSpeed = 0; private wasAir = false; private airFall = 0; private landT = 0; private landK = 0; private striding = false;
+  /** Idle glances: the head turns to look at something now and then, then drifts back. */
+  private glance = { yaw: 0, to: 0, hold: 0, wait: 2 + Math.random() * 3 };
+  /** Standing still, weight settles onto one leg (stance -1 left, 1 right) and the sides swap now and then. */
+  private stance = 1; private stanceT = 3 + Math.random() * 4; private stanceV = 0;
   constructor(readonly id: LookId) {
     const m = PAK.people.meta[id] as Meta, g = PAK.people.models[id], j = m.joints;
     this.legLen = m.L; this.height = m.h;
@@ -127,7 +131,7 @@ export class Rig {
   snap() {
     const p = this.targetPose(0, false); this.cur = { ...REST, ...p };
     this.lookNow.yaw = this.look.yaw; this.lookNow.pitch = this.look.pitch;
-    this.hair.x = 0; this.hair.z = 0; this.hair.vx = 0; this.hair.vz = 0;
+    this.hair.x = 0; this.hair.z = 0; this.hair.vx = 0; this.hair.vz = 0; this.glance.yaw = 0; this.glance.to = 0; this.glance.hold = 0;
     this.applyPose(0);
     this.yawReset(); this.root.updateMatrixWorld(true);
   }
@@ -250,6 +254,11 @@ export class Rig {
       p.lx = (p.lx ?? 0) + st * 0.24; p.rx = (p.rx ?? 0) - st * 0.24;
       p.le = (p.le ?? 0) + Math.max(0, st) * 0.14; p.re = (p.re ?? 0) + Math.max(0, -st) * 0.14;
     }
+    // Talking: the head nods and the shoulders bob a little, in time with the words.
+    if (this.talk > 0) { const amt = clamp(this.talk * 2); p.hx = (p.hx ?? 0) + Math.sin(t * 5.4) * 0.03 * amt; p.lean = (p.lean ?? 0) + Math.sin(t * 2.7) * 0.012 * amt; }
+    // Breathing: a slow lift of the ribcage that quickens with effort.
+    const act = this.anim === 'drive' || this.anim === 'sit' || this.anim === 'lie' ? 0 : clamp(v / 5);
+    p.breath = (p.breath ?? 0) + Math.sin(t * (1.5 + act * 1.6)) * (0.016 + act * 0.024);
     if (this.talk > 0) p.mouth = Math.max(p.mouth ?? 0, 0.25 + Math.abs(Math.sin(t * 13) * Math.sin(t * 7.3)) * 0.75);
     return p;
   }
@@ -270,10 +279,27 @@ export class Rig {
     this.wasAir = this.air;
     if (this.landT > 0) this.landT = Math.max(0, this.landT - dt / 0.3);
     const p = this.targetPose(dt, true);
+    const still = this.anim === 'idle' && !this.striding && !this.air && this.speed < 0.25, g = this.glance, free = Math.abs(this.look.yaw) < 0.05 && this.talk <= 0;
+    // Glances only when nobody is asking for her attention, and never straight after moving.
+    if (still && free) {
+      if (g.hold > 0) { if ((g.hold -= dt) <= 0) g.to = 0; }
+      else if ((g.wait -= dt) <= 0) { g.to = (Math.random() * 2 - 1) * 0.42; g.hold = 1.2 + Math.random() * 0.8; g.wait = 2.5 + Math.random() * 4.5; }
+    } else { g.to = 0; g.hold = 0; g.wait = Math.max(g.wait, 1.5); }
+    g.yaw = damp(g.yaw, g.to, Math.abs(g.to) > Math.abs(g.yaw) ? 9 : 4, dt);
     if (this.talk > 0) this.talk -= dt;
+    // Standing still, the hips slide over the weight leg, the shoulders counter-tilt, and the free knee relaxes.
+    if (still && (this.stanceT -= dt) <= 0) { this.stance = -this.stance; this.stanceT = 4 + Math.random() * 5; }
+    this.stanceV = damp(this.stanceV, still ? this.stance : 0, 1.2, dt);
+    const sv = this.stanceV, a = Math.abs(sv);
+    if (a > 0.001) {
+      p.shift = (p.shift ?? 0) + sv * 0.022; p.roll = (p.roll ?? 0) + sv * 0.03;
+      if (sv > 0) { p.Rk = (p.Rk ?? 0) + a * 0.12; p.Rz = (p.Rz ?? 0) + a * 0.03; } else { p.Lk = (p.Lk ?? 0) + a * 0.12; p.Lz = (p.Lz ?? 0) + a * 0.03; }
+    }
     const c = this.cur, run = clamp((this.speed - 0.6) / 4.5);
     const k = this.striding ? 42 + run * 20 : this.landT > 0 ? 24 : ['startle', 'kick', 'throw', 'ola', 'slip'].includes(this.anim) ? 26 : 14;
-    for (const j in c) c[j as keyof Pose] = damp(c[j as keyof Pose], p[j as keyof Pose]!, k, dt);
+    // Idle: the arms settle a beat behind the body and the head a little behind the arms, so nothing moves in lockstep.
+    const lag = this.anim === 'idle' && !this.striding && !this.air;
+    for (const j in c) { const key = j as keyof Pose, kk = !lag ? k : /^[lr][xze]$/.test(j) ? k * 0.55 : j[0] === 'h' ? k * 0.75 : k; c[key] = damp(c[key], p[key]!, kk, dt); }
     this.applyPose(dt);
   }
   /** Put all the joint targets onto the bones, then hair, face and blinking. */
@@ -284,9 +310,9 @@ export class Rig {
     this.inner.rotation.x = c.tilt; this.inner.position.y = c.tilt < 0 ? -c.tilt * this.height * 0.07 : 0; this.inner.position.z = c.tilt < 0 ? -c.tilt * this.height * 0.3 : 0;
     // The back bends in two places; hips and shoulders twist against each other in a counter-swing.
     b[0].position.set(this.at[0].x + c.shift, this.at[0].y + drop, this.at[0].z);
-    b[0].rotation.set(c.lean * 0.35, c.twist * 0.25 - c.counter, c.roll * 0.5); b[1].rotation.set(c.lean * 0.65, c.twist * 0.75 + c.counter * 2, c.roll * 0.5);
+    b[0].rotation.set(c.lean * 0.35, c.twist * 0.25 - c.counter, c.roll * 0.5); b[1].rotation.set(c.lean * 0.65 + c.breath, c.twist * 0.75 + c.counter * 2, c.roll * 0.5);
     this.lookNow.yaw = damp(this.lookNow.yaw, this.look.yaw, 9, dt); this.lookNow.pitch = damp(this.lookNow.pitch, this.look.pitch, 9, dt);
-    b[2].rotation.set(c.hx - c.lean * 0.6 + this.lookNow.pitch, c.hy + this.lookNow.yaw - c.twist * 0.7 - c.counter * 0.7, c.hz - c.roll * 0.5);
+    b[2].rotation.set(c.hx - c.lean * 0.6 + this.lookNow.pitch - c.breath * 0.7, c.hy + this.lookNow.yaw + this.glance.yaw - c.twist * 0.7 - c.counter * 0.7, c.hz - c.roll * 0.5);
     b[3].rotation.set(-c.lx, 0, c.lz); b[6].rotation.set(-c.rx, 0, -c.rz); b[4].rotation.x = -c.le; b[7].rotation.x = -c.re;
     const lg = c.lean * 0.3; b[9].rotation.set(-c.Lx - lg, -c.twist * 0.2 + c.counter, c.Lz - c.roll * 0.4); b[12].rotation.set(-c.Rx - lg, -c.twist * 0.2 + c.counter, -c.Rz - c.roll * 0.4); b[10].rotation.x = c.Lk; b[13].rotation.x = c.Rk;
     // Ankles tilt so the soles land flat and roll off the toes.
@@ -296,7 +322,10 @@ export class Rig {
     const wx = clamp(v * 0.07 + acc * 0.008 - c.y * 0.5, -0.5, 0.6) + b[2].rotation.x * -0.4 + (v > 0.4 ? Math.sin(this.phase * 2) * 0.05 : 0), wz = clamp(turn * 0.05, -0.5, 0.5) - b[2].rotation.z * 0.6; const s = Math.min(dt, 0.033);
     h.vx += ((wx - h.x) * 130 - h.vx * 13) * s; h.vz += ((wz - h.z) * 130 - h.vz * 13) * s; h.x += h.vx * s; h.z += h.vz * s; b[15].rotation.set(clamp(h.x, -0.35, 0.7), 0, clamp(h.z, -0.5, 0.5));
     // Face.
-    const f = FACE[this.mood ?? (this.anger > 0.5 ? 'angry' : MOODS[this.anim] ?? 'calm')], q = this.face;
+    const f0 = FACE[this.mood ?? (this.anger > 0.5 ? 'angry' : MOODS[this.anim] ?? 'calm')], q = this.face;
+    // A resting face is never frozen: the smile and brows drift a little, as a real face does.
+    const calm = this.anim === 'idle' && !this.mood && this.anger <= 0.5 ? 1 : 0;
+    const f = [f0[0], f0[1] + calm * 0.008 * Math.sin(this.t * 0.8), f0[2] + calm * 0.06 * Math.sin(this.t * 0.45 + 1), f0[3]];
     if (dt <= 0) for (let i = 0; i < 4; i++) q[i] = f[i]; else for (let i = 0; i < 4; i++) q[i] = damp(q[i], f[i], 14, dt);
     this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3.6; const e = dt <= 0 ? q[3] : this.blink < 0 ? 0.1 : q[3]; b[16].scale.y = dt <= 0 ? e : damp(b[16].scale.y, e, 40, dt);
     b[17].rotation.z = q[0]; b[18].rotation.z = -q[0]; b[17].position.y = this.at[17].y + q[1]; b[18].position.y = this.at[18].y + q[1];

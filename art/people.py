@@ -34,9 +34,39 @@ def split(m, lim):
     return m
 
 
+def _cl(x): return 0.0 if x < 0 else 1.0 if x > 1 else x
+
+
+def hair_tone(s, c, out=None, seed=0.0, hi=.44, lo=.55, streak=.12):
+    """Per-corner hair colour: warm sheen on top, deeper roots and shadow underneath, subtle strand streaks."""
+    base = rgb(c); high = light(mix(base, 0xfff2d8, .42), .26); low = dark(mix(base, 0x2b1c1c, .34), .76)
+    def f(q, n):
+        x, y, z = q[0] / max(s.R, .05), (q[1] - s.hc) / max(s.R, .05), q[2] / max(s.R, .05)
+        dot = n[1] * .82 + .08
+        if out is not None: dot += .3 * (n[0] * out[0] + n[2] * out[2])
+        st = math.sin(x * 3.3 + z * 2.7 + y * 4.9 + seed) * .8
+        v = dot * .78 + st * streak
+        return mix(base, high, _cl(v * hi)) if v > 0 else mix(base, low, _cl(-v * lo))
+    return f
+
+
+def cloth_shade(m, fn):
+    """Multiply each corner colour by a small factor from (position, normal)."""
+    for i in range(len(m.p)):
+        c = m.c[i].copy()
+        for k in range(len(c)):
+            c[k] = np.clip(c[k] * fn(m.p[i][k], m.n[i][k]), 0, 1)
+        m.c[i] = c
+    return m
+
+
+def ring_pts(rx, rz, n=24, z=0.0, y=0.0):
+    return [(math.sin(i / n * 2 * PI) * rx, y, math.cos(i / n * 2 * PI) * rz + z) for i in range(n)]
+
+
 class Person(M):
     def __init__(s, h=1.75, R=.178, leg=.455, torso=.285, sh=.172, hip=.082, arm=.33, thick=1.0, skin='skin', girl=False, belly=0.0, chest=1.0, waist=1.0, jaw=1.0, kid=False, depth=1.0):
-        super().__init__(); R = R if kid else R * 1.09; s.h, s.R, s.skin, s.kid, s.girl = h, R, rgb(skin), kid, girl
+        super().__init__(); R = R if kid else R * 1.09; s.h, s.R, s.skin, s.kid, s.girl = h, R, rgb(skin), kid, girl; s.plain = False
         s.L, s.T = h * leg, h * torso; s.sh, s.hip, s.k = sh, hip, thick * h / 1.75 if not kid else thick * .8
         s.arm = h * arm; s.belly, s.jaw = belly, jaw; k = s.k
         s.neck = s.L + s.T; s.hc = s.neck + R * (.93 if kid else .98)       # head centre height
@@ -92,6 +122,13 @@ class Person(M):
         for i in range(n + 1):
             y = y0 + (y1 - y0) * i / n; q = at(y); out.append((y, q[1] + grow + (hem if i == 0 else hem * .4 if i == 1 else 0), q[2] + grow + (hem if i == 0 else hem * .4 if i == 1 else 0), q[3], q[4]))
         m = M().loft(out, c, seg=seg, curve=False, power=2.3)
+        if not s.plain:
+            cloth_shade(m, lambda p, n: (0.95 + 0.05 * _cl(n[1] * .5 + .5)) * (1 - .045 * _cl((math.hypot(p[0], p[2]) / max(s.sh * 1.02, .01)) - .55)))
+            if hi >= .94:
+                nr = .058 * s.k * (1.02 if s.girl else 1.0); skin_clear = s.neck + .004
+                m.torus(nr, .0085 * s.k, dark(c, .86), (0, s.neck + .004, 0), seg=22, sides=6, s=(1, 1, .96))
+                if stripes: tint(m, stripes)
+                return s.skin_on(m, s.wt_torso)
         if stripes: tint(m, stripes)
         return s.skin_on(m, s.wt_torso)
 
@@ -104,21 +141,31 @@ class Person(M):
         return s.skin_on(m.warp(f), s.wt_torso)
 
     def arms(s, sleeve=None, length=1.0, puff=1.0, cuff=None, skin=True, hand=None, glove=None, r=1.0):
-        """sleeve colour, length as a fraction of the whole arm."""
+        """sleeve colour, length as a fraction of the whole arm; shaped sleeves, cuffs and articulated hands."""
         k = s.k * r; r0, r1, r2 = .05 * k, .042 * k, .036 * k; hc = hand if hand is not None else s.skin
         for q, t in ((1, 'L'), (-1, 'R')):
             x = q * s.sh; w = s.wt_limb('arm' + t, 'fore' + t, s.ely, .055 * k)
             path = [(x, s.shy, 0), (x, s.shy - (s.shy - s.ely) * .5, 0), (x, s.ely + .03 * k, 0), (x, s.ely, -.002), (x, s.ely - .03 * k, 0), (x, s.ely - (s.ely - s.wry) * .5, .002), (x, s.wry, .004)]
-            if skin: s.skin_on(M().tube(path, [r0, r0 * .98, r1 * 1.02, r1, r1, r1 * .96, r2], s.skin, sides=10, steps=2, up=(0, 0, 1)), w)
+            if skin and not (sleeve is not None and length >= .98): s.skin_on(M().tube(path, [r0 * 1.02, r0 * .98, r1 * 1.04, r1, r1 * 1.01, r1 * .94, r2], s.skin, sides=10, steps=2, up=(0, 0, 1)), w)
             if sleeve is not None:
-                y1 = s.shy - (s.shy - s.wry) * length; a = r0 * 1.2 * puff ** .5; e = r2 * 1.42 * puff if length > .6 else r0 * 1.36 * puff; n = 9; pts, rad = [], []
-                for i in range(n + 1): u = i / n; y = s.shy + (y1 - s.shy) * u; pts.append((x, y, 0)); rad.append(a * (1 - u ** .8) + e * u ** .8)
-                sl = M().tube(pts, rad, sleeve, sides=14, curve=False, up=(0, 0, 1), caps=False); sl.ball(a * 1.03, sleeve, (x, s.shy, 0), (1, 1, 1), seg=14)
-                sl.torus(rad[-1] * .985, .0085 * s.k, cuff if cuff is not None else sleeve, (x, y1, 0), seg=14, sides=5)
+                y1 = s.shy - (s.shy - s.wry) * length; a = r0 * 1.2 * puff ** .5; e = r2 * 1.42 * puff if length > .6 else r0 * 1.36 * puff; n = 10; pts, rad = [], []
+                for i in range(n + 1):
+                    u = i / n; y = s.shy + (y1 - s.shy) * u; pts.append((x, y, 0))
+                    shp = a * (1 - u ** .8) + e * u ** .8; shp *= 1 + .045 * math.sin(PI * u) if length > .6 else 1
+                    rad.append(shp)
+                sl = M().tube(pts, rad, sleeve, sides=12, curve=False, up=(0, 0, 1), caps=False); sl.ball(a * 1.03, sleeve, (x, s.shy, 0), (1, 1, 1), seg=10)
+                cc = cuff if cuff is not None else sleeve; rb = rad[-1]
+                # Ribbed cuff band at the sleeve end with a soft shadow seam above it.
+                band = [(x, y1 + .025 * k, 0), (x, y1 + .019 * k, 0), (x, y1 + .006 * k, 0), (x, y1 - .002 * k, 0)]
+                sl.tube(band, [rb * 1.025, rb * 1.075, rb * 1.075, rb * 1.01], cc, sides=12, curve=False, up=(0, 0, 1), caps=False)
+                sl.torus(rb * 1.012, .0055 * s.k, dark(sleeve, .86), (x, y1 + .026 * k, 0), seg=12, sides=5)
+                if not s.plain: cloth_shade(sl, lambda p, n: 0.95 + 0.05 * _cl(n[1] * .5 + .5))
                 s.skin_on(sl, w)
-            # Mitten hand with a thumb.
-            hm = M(); g = glove if glove is not None else hc; hy = s.wry - .038 * k
-            hm.clay([('ball', .042 * k, (x, hy, .004), (.72, 1.12, .95)), ('ball', .034 * k, (x - q * .002, hy - .034 * k, .01), (.74, 1.05, .98)), ('tube', [(x, hy + .02 * k, .02 * k), (x - q * .006, hy + .002 * k, .044 * k), (x - q * .008, hy - .022 * k, .054 * k)], [.018 * k, .0165 * k, .014 * k]), ('ball', .034 * k, (x, s.wry, .003), (.9, 1, .9))], g, voxel=.0095 * k, smooth_iter=4, keep=.12)
+            # Stylised hand: palm, four slightly curled fingers and a thumb.
+            hm = M(); g = glove if glove is not None else hc; hy = s.wry - .034 * k
+            palm = [('ball', .041 * k, (x, hy, .004 * k), (.64, 1.15, .98)), ('ball', .034 * k, (x, s.wry + .002 * k, .003 * k), (.84, .9, .9)), ('ball', .03 * k, (x - q * .004 * k, hy - .045 * k, .006 * k), (.8, 1.7, .95))]
+            hm.clay(palm, g, voxel=.0085 * k, smooth_iter=3, keep=.16)
+            hm.tube([(x - q * .003 * k, hy + .006 * k, .032 * k), (x - q * .010 * k, hy - .014 * k, .052 * k), (x - q * .016 * k, hy - .038 * k, .06 * k)], [.0155 * k, .0135 * k, .0094 * k], g, sides=6, steps=2)
             s.skin_on(hm, 'hand' + t)
         return s
 
@@ -127,97 +174,236 @@ class Person(M):
         k = s.k * r; top = s.L - .02 * k; r0, r1, r2 = .074 * k, .053 * k, .041 * k
         for q, t in ((1, 'L'), (-1, 'R')):
             x = q * s.hip; w = s.wt_limb('leg' + t, 'shin' + t, s.kny, .06 * k)
-            ys = [top, top - (top - s.kny) * .5, s.kny + .03 * k, s.kny, s.kny - .03 * k, s.kny - (s.kny - s.any) * .45, s.any]
-            s.skin_on(M().tube([(x, y, .004 if i == 3 else 0) for i, y in enumerate(ys)], [r0, r0 * .92, r1 * 1.03, r1, r1, r1 * .98, r2], s.skin, sides=10, steps=2, up=(0, 0, 1)), w)
-            if sock is not None and sock_h > 0: s.skin_on(M().tube([(x, s.any + sock_h * (s.L - s.any) * (1 - i / 5), 0) for i in range(6)], [r1 * (1.08 if sock_h < .5 else 1.25) * (1 - i * .02) + (r0 - r1) * max(0, sock_h - .55) * 1.4 * (1 - i / 5) for i in range(6)], sock, sides=12, curve=False, up=(0, 0, 1)), w)
+            # Shaped bare leg: thigh, kneecap, calf and ankle.
+            ys = [top, top - (top - s.kny) * .55, s.kny + .045 * k, s.kny + .012 * k, s.kny - .012 * k, s.kny - (s.kny - s.any) * .34, s.kny - (s.kny - s.any) * .68, s.any]
+            if c is None or length < .98: s.skin_on(M().tube([(x, y, .004 if i == 4 else 0) for i, y in enumerate(ys)], [r0, r0 * .94, r1 * 1.05, r1 * 1.02, r1, r1 * 1.09, r1 * .94, r2], s.skin, sides=12, steps=2, up=(0, 0, 1)), w)
+            if sock is not None and sock_h > 0:
+                nn = 7; sp, sr = [], []
+                for i in range(nn):
+                    u = i / (nn - 1); y = s.any + sock_h * (s.L - s.any) * (1 - u)
+                    rr = r2 * (1.06 - .08 * u) + (r1 * 1.09 - r2) * min(1, u / max(.35, min(1, sock_h * 1.25))) ** 1.1
+                    if sock_h > .8: rr = rr * (1 - u) + (r0 * 1.08) * u
+                    sp.append((x, y, 0)); sr.append(rr)
+                sm = M().tube(sp, sr, sock, sides=14, curve=False, up=(0, 0, 1))
+                if sock_h < .75: sm.torus(sr[-1] * .99, .0065 * s.k, dark(sock, .86), (x, sp[-1][1], 0), seg=16, sides=5)
+                s.skin_on(sm, w)
             if c is not None:
-                y1 = top - (top - s.any * .9) * length; n = 14; pts, rad = [], []
-                for i in range(n + 1): u = i / n; y = top + .01 + (y1 - top - .01) * u; pts.append((x, y, 0)); base = r0 * 1.16 * (1 - u) + (r2 * 1.55 * flare if length > .7 else r0 * 1.22 * flare) * u; rad.append(base * wide)
-                m = M().tube(pts, rad, c, sides=14, curve=False, up=(0, 0, 1), caps=False).ball(rad[0], c, (x, top + .01, 0), seg=14).torus(rad[-1] * .985, .011 * s.k, cuff if cuff is not None else c, (x, y1, 0), seg=14, sides=6)
+                y1 = top - (top - s.any * .9) * length; n = 12; pts, rad = [], []
+                bot = r2 * 1.55 * flare if length > .7 else r0 * 1.22 * flare
+                for i in range(n + 1):
+                    u = i / n; y = top + .01 + (y1 - top - .01) * u; pts.append((x, y, 0))
+                    base = r0 * 1.17 * (1 - u) + bot * u
+                    if length > .7: base *= 1 + .035 * math.sin(PI * u * 1.6) * (1 - .7 * u)   # gentle knee fullness
+                    rad.append(base * wide)
+                m = M().tube(pts, rad, c, sides=12, curve=False, up=(0, 0, 1), caps=False).ball(rad[0], c, (x, top + .01, 0), seg=12)
+                cc = cuff if cuff is not None else c
+                rb = rad[-1]
+                m.tube([(x, y1 + .026 * s.k, 0), (x, y1 + .019 * s.k, 0), (x, y1 + .005 * s.k, 0), (x, y1 - .003 * s.k, 0)], [rb * 1.015, rb * 1.07, rb * 1.07, rb * 1.01], cc, sides=12, curve=False, up=(0, 0, 1), caps=False)
+                m.torus(rb * 1.012, .006 * s.k, dark(c, .84), (x, y1 + .027 * s.k, 0), seg=16, sides=5)
+                if not s.plain:
+                    cloth_shade(m, lambda p, n, q=q, x=x: (0.95 + 0.05 * _cl(n[1] * .5 + .5)) * (1 - .055 * _cl(((x - q * p[0]) * q + .0) / max(r0, .01) * .5)))
                 if stripes: tint(m, lambda p, x=x: stripes(p, x))
                 s.skin_on(m, w)
         return s
 
     def shoes(s, c, sole=WHITE, high=False, open_=False, lace=None, spots=None, size=1.0):
         k = s.k * size * (1.08 if s.kid else 1)
+        def uinfo(y):
+            """Half width/depth/offset of the shoe upper at height y (for placing spots)."""
+            R = [(.020, .045, .104, .033), (.040, .046, .100, .029), (.060, .043, .082, .017), (.080, .041, .060, .002), (.100, .040, .048, -.004), (.118 + (.04 if high else 0), .040, .043, -.005)]
+            for a_, b_ in zip(R, R[1:]):
+                if a_[0] <= y <= b_[0]:
+                    t_ = (y - a_[0]) / (b_[0] - a_[0]); return [a_[i] + (b_[i] - a_[i]) * t_ for i in (1, 2, 3)]
+            return list(R[-1][1:]) if y > R[-1][0] else list(R[0][1:])
         for q, t in ((1, 'L'), (-1, 'R')):
-            x = q * s.hip * 1.03; m = M(); y0 = 0
-            m.loft([(y0, .044 * k, .108 * k, 0, .034 * k), (y0 + .010 * k, .049 * k, .114 * k, 0, .035 * k), (y0 + .026 * k, .048 * k, .112 * k, 0, .034 * k)], sole, at=(x, 0, 0), seg=18, curve=False, power=2.4)
-            if open_:  # sandals: foot plus straps
-                m.loft([(.024 * k, .04 * k, .098 * k, 0, .034 * k), (.045 * k, .038 * k, .085 * k, 0, .024 * k), (.07 * k, .034 * k, .045 * k, 0, 0), (.1 * k, .034 * k, .036 * k)], s.skin, at=(x, 0, 0), seg=16)
-                m.torus(.04 * k, .011 * k, c, (x, .042 * k, .066 * k), (.35, 0, 0), s=(1, 1.4, .62), seg=16).torus(.037 * k, .009 * k, c, (x, .075 * k, .004), (.15, 0, 0), seg=16)
+            x = q * s.hip * 1.03; m = M()
+            # Outsole and midsole with a little toe spring.
+            m.loft([(0, .039 * k, .100 * k, 0, .035 * k), (.006 * k, .045 * k, .109 * k, 0, .036 * k), (.014 * k, .047 * k, .112 * k, 0, .036 * k)], dark(sole, .76), at=(x, 0, 0), seg=20, curve=False, power=2.5)
+            m.loft([(.008 * k, .046 * k, .111 * k, 0, .035 * k), (.020 * k, .049 * k, .116 * k, 0, .035 * k), (.029 * k, .047 * k, .112 * k, 0, .034 * k)], sole, at=(x, 0, 0), seg=20, curve=False, power=2.4)
+            if open_:  # sandals: shaped foot, toes, straps and a buckle
+                m.loft([(.024 * k, .039 * k, .099 * k, 0, .035 * k), (.036 * k, .041 * k, .103 * k, 0, .037 * k), (.048 * k, .039 * k, .088 * k, 0, .026 * k), (.064 * k, .035 * k, .060 * k, 0, .012 * k), (.086 * k, .034 * k, .043 * k, 0, .002 * k), (.112 * k, .035 * k, .039 * k, 0, -.002 * k)], s.skin, at=(x, 0, 0), seg=18, steps=2)
+                for off, rr, zz in ((.026, .0108, .131), (.014, .0092, .137), (.003, .0082, .139), (-.008, .0072, .137), (-.018, .0062, .133)):
+                    m.ball(rr * k, s.skin, (x - q * off * k, .032 * k, zz * k), (1, .82, 1.35), seg=8)
+                st = M().tube([(x - .043 * k, .034 * k, .073 * k), (x - .036 * k, .055 * k, .076 * k), (x, .066 * k, .078 * k), (x + .036 * k, .055 * k, .076 * k), (x + .043 * k, .034 * k, .073 * k)], [.007 * k, .009 * k, .011 * k, .009 * k, .007 * k], c, sides=8, steps=2, flat=.75, up=(0, 1, 0))
+                st.tube([(x - .041 * k, .033 * k, .108 * k), (x, .052 * k, .112 * k), (x + .041 * k, .033 * k, .108 * k)], [.008 * k, .010 * k, .008 * k], c, sides=8, steps=2, flat=.75, up=(0, 1, 0))
+                st.tube([(x + math.sin(a) * .037 * k, .088 * k + .003 * k * math.cos(a), .004 * k + math.cos(a) * .044 * k) for a in np.linspace(0, 2 * PI, 16)], .008 * k, c, closed=True, curve=False, sides=7)
+                st.tube([(x, .026 * k, -.052 * k), (x, .052 * k, -.05 * k), (x, .086 * k, -.042 * k)], .009 * k, c, sides=7, steps=2, flat=.8, up=(0, 0, -1))
+                st.box(.014 * k, .019 * k, .008 * k, 'gold', (x + q * .039 * k, .089 * k, .004 * k), bevel=.003 * k); m.put(st); s.skin_on(m, 'foot' + t); continue
+            # Upper: vamp, instep and ankle shaft.
+            top = .118 * k + (.04 * k if high else 0)
+            m.loft([(.020 * k, .045 * k, .104 * k, 0, .033 * k), (.040 * k, .046 * k, .100 * k, 0, .029 * k), (.060 * k, .043 * k, .082 * k, 0, .017 * k), (.080 * k, .041 * k, .060 * k, 0, .002 * k), (.100 * k, .040 * k, .048 * k, 0, -.004 * k), (top, .040 * k, .043 * k, 0, -.005 * k)], c, at=(x, 0, 0), seg=14, steps=2)
+            # Toe cap and heel counter.
+            m.dome(.045 * k, sole if lace is not None else dark(c, .9), (x, .022 * k, .094 * k), (1.0, .75, 1.05), seg=14)
+            m.ball(.041 * k, dark(c, .82), (x, .062 * k, -.032 * k), (.96, 1.0, .56), seg=10)
+            if not s.plain: cloth_shade(m, lambda p, n: 0.95 + 0.05 * _cl(n[1] * .5 + .5))
+            # Tongue rising in front of the laces.
+            ty = (.098 if not high else .132) * k; tz = (.031 if not high else .024) * k
+            tongue = M().box(.048 * k, (.06 if not high else .08) * k, .014 * k, dark(c, .86), (x, ty, tz), (-.32 if not high else -.16, 0, 0), bevel=.006 * k)
+            m.put(tongue)
+            if lace is not None:
+                rows = 5 if high else 4
+                y_a, z_a = .058 * k, .086 * k; y_b, z_b = ((.142 if high else .097) * k), ((.038 if high else .036) * k)
+                for i in range(rows):
+                    u = i / max(1, rows - 1); yy = y_a + (y_b - y_a) * u; zz = z_a + (z_b - z_a) * u
+                    m.tube([(x - .023 * k, yy, zz + .004 * k), (x, yy + .004 * k, zz + .001 * k), (x + .023 * k, yy + .002 * k, zz - .006 * k)], .0048 * k, lace, sides=5, steps=1)
+                    m.tube([(x + .023 * k, yy + .003 * k, zz + .004 * k), (x, yy + .007 * k, zz + .001 * k), (x - .023 * k, yy + .005 * k, zz - .006 * k)], .0048 * k, lace, sides=5, steps=1)
+                kx, ky, kz = x, y_b + .008 * k, z_b + .001 * k
+                m.ball(.009 * k, lace, (kx, ky, kz), seg=7)
+                for sd in (1, -1):
+                    m.tube([(kx, ky, kz), (kx + sd * .024 * k, ky + .022 * k, kz - .004 * k), (kx + sd * .036 * k, ky + .012 * k, kz - .014 * k), (kx + sd * .016 * k, ky + .004 * k, kz - .014 * k)], .0042 * k, lace, sides=5, steps=2)
+                    m.tube([(kx + sd * .004 * k, ky - .002 * k, kz), (kx + sd * .014 * k, ky - .014 * k, kz - .006 * k), (kx + sd * .02 * k, ky - .026 * k, kz - .012 * k)], .0038 * k, lace, sides=5, steps=1)
             else:
-                m.loft([(.02 * k, .045 * k, .105 * k, 0, .033 * k), (.045 * k, .046 * k, .1 * k, 0, .029 * k), (.068 * k, .043 * k, .078 * k, 0, .014 * k), (.09 * k, .041 * k, .052 * k, 0, -.001), (.118 * k + (.04 * k if high else 0), .043 * k, .046 * k, 0, -.004)], c, at=(x, 0, 0), seg=14, steps=2)
-                m.dome(.045 * k, sole if lace is not None else dark(c, .9), (x, .022 * k, .094 * k), (1.0, .75, 1.05), seg=14)
-                if lace is not None:
-                    for i in range(3): m.tube([(x - .024 * k, (.066 + i * .013) * k, (.074 - i * .019) * k), (x, (.074 + i * .013) * k, (.079 - i * .019) * k), (x + .024 * k, (.066 + i * .013) * k, (.074 - i * .019) * k)], .0055 * k, lace, sides=6, steps=2)
-                m.torus(.04 * k, .008 * k, sole if high else dark(c, .88), (x, (.118 + (.04 if high else 0)) * k, -.004), seg=14, sides=6)
-                if spots:
-                    import random; g = random.Random(5 + q)
-                    for i in range(11): a = g.uniform(0, 6.28); y = g.uniform(.05, .13) * k; rr = .044 * k; m.ball(.009 * k, spots, (x + math.sin(a) * rr * .96, y, math.cos(a) * rr * (1.05 if y > .09 * k else 1.9) + (.0 if y > .09 * k else .02 * k)), (1.1, 1, .8), seg=7)
+                # A simple stitched vamp seam for slip-ons and smart shoes.
+                m.tube([(x - .03 * k, .07 * k, .056 * k), (x, .08 * k, .062 * k), (x + .03 * k, .07 * k, .056 * k)], .004 * k, dark(c, .76), sides=5, steps=2)
+            # Padded collar and, on high tops, a strap.
+            m.torus(.04 * k, .0105 * k, sole if high else dark(c, .86), (x, top - .002 * k, -.004 * k), seg=14, sides=6)
+            if high: m.torus(.041 * k, .0075 * k, (lace or sole) if lace is not None else dark(c, .8), (x, .128 * k, -.006 * k), (-.05, 0, 0), seg=18, sides=6)
+            if spots:
+                import random; g = random.Random(5 + q)
+                for i in range(15):
+                    yy = g.uniform(.045, .135) * k; th = g.uniform(-1.55, 1.55) if i % 4 else g.uniform(1.7, 4.5)
+                    hx_, hz_, oz_ = uinfo(yy / k); rr = .0085 * k
+                    m.ball(rr, spots, (x + math.sin(th) * hx_ * .96 * k, yy, (oz_ + math.cos(th) * hz_ * .96) * k), (1.25, .85, .8), (0, th, 0), seg=5)
             s.skin_on(m, 'foot' + t)
         return s
 
     def skirt(s, c, top=.2, length=.5, flare=1.6, wave=.05, folds=9, hem=None, seg=36, trim=None, pattern=None, stiff=.75, grow=.008):
         """top: fraction of the torso where it starts; length in fractions of leg length; flare = hem width / hip width."""
-        y0 = s.L + s.T * top; y1 = s.L - s.L * length; n = 9; w = s.sh * .84 + grow; d = .108 * s.k + grow + s.belly * .5; v, f = [], []
+        y0 = s.L + s.T * top; y1 = s.L - s.L * length; n = 10; w = s.sh * .84 + grow; d = .108 * s.k + grow + s.belly * .5; v, f = [], []
+        hc_ = hem if hem is not None else c
         for i in range(n + 1):
             u = i / n; e = 1 + (flare - 1) * (u ** .8); y = y0 + (y1 - y0) * u
             for j in range(seg): a = j / seg * 2 * PI; q = 1 + math.cos(a * folds) * wave * u; v.append((math.sin(a) * w * e * q, y, math.cos(a) * d * (1 + (flare - 1) * 1.25 * (u ** .8)) * q + s.belly * .3 * (1 - u)))
         for i in range(n):
             for j in range(seg): l = (j + 1) % seg; f.append(((i + 1) * seg + j, (i + 1) * seg + l, i * seg + l, i * seg + j))
-        m = M().raw(v, f, c, 70)
-        inner = [tuple(np.array(q) * (.97, 1, .97)) for q in v]; m.raw(inner, [t[::-1] for t in f], dark(c, .72), 70)
-        rim = [v[n * seg + j] for j in range(seg)]; m.tube(rim, .0085, hem if hem is not None else c, closed=True, curve=False, sides=6)
+        if s.plain: cols = c
+        else:
+            cols = []
+            for i in range(n):
+                for j in range(3 + 0): pass
+            for _ in range(0): pass
+            cols = []
+            for i in range(n):
+                for j in range(seg):
+                    a = (j + .5) / seg * 2 * PI; u = (i + .5) / n; fold = math.cos(a * folds)
+                    if fold > 0: col = mix(c, light(c, .18), _cl(fold * wave * 2.4 * u))
+                    else: col = mix(c, dark(c, .78), _cl(-fold * wave * 3.4 * (.25 + .75 * u)))
+                    cols.append(col)
+        m = M().raw(v, f, cols, 70)
+        inner = [tuple(np.array(q) * (.97, 1, .97)) for q in v]; m.raw(inner, [t[::-1] for t in f], dark(c, .70), 70)
+        rim = [v[n * seg + j] for j in range(seg)]; m.tube(rim, .0095, hc_, closed=True, curve=False, sides=7)
+        wb = trim if trim is not None else (hem if (s.plain and hem is not None) else (c if s.plain else dark(c, .88)))
+        m.loft([(y0 - .014, w * 1.015, d * 1.025, 0, s.belly * .45), (y0 + .016, w * 1.015, d * 1.025, 0, s.belly * .45)], wb, seg=seg, curve=False, power=2.3)
         if pattern: tint(m, pattern)
         return s.skin_on(m, s.wt_skirt(y0, y1, stiff))
 
     # ---- head
     def head(s, nose=.17, nose_c=None, ears=True, blush=.5, chin=0.0, cheeks=1.0, wide=1.0, nose_len=1.0, long=1.0):
-        R, y, c = s.R, s.hc, s.skin; bl = mix(tuple(c), 0xec6a5a, .42); nc = rgb(nose_c) if nose_c else rgb(mix(tuple(c), 0xe0745c, .22)); k = s.kid
-        parts = [('ball', R, (0, y + R * .05, -R * .02), (.95 * wide, 1.0, .96)), ('ball', R * .74 * s.jaw, (0, y - R * (.36 * long), R * .13), (1.0 * wide, .86, .93)), ('ball', R * .34, (0, y - R * (.72 + chin) * long, R * .36), (1.1, .8, .9))]
-        for q in (1, -1): parts += [('ball', R * .4 * cheeks, (q * R * .44, y - R * .24, R * .46), (1, .9, .9))]
-        if ears:
-            for q in (1, -1): parts += [('ball', R * .235, (q * R * .95 * wide, y - R * .02, -R * .06), (.5, 1.1, .82), (0, q * .3, 0))]
-        parts += [('tube', [(0, s.neck - .05, -.004), (0, s.neck + R * .45, -.006)], [.056 * s.k * (.82 if s.girl else 1), .06 * s.k * (.85 if s.girl else 1)])]
-        parts += [('ball', R * nose, (0, y - R * .1, R * (.93 + nose * .35 * nose_len)), (.92, .88, 1.0 * nose_len))]
+        """Sculpted head: soft jaw, cheekbones, shaped nose, ears with an inner fold, painted warmth and shading."""
+        R, y, c = s.R, s.hc, s.skin; sk = tuple(c); bl = mix(sk, 0xec5a50, .42); nc = rgb(nose_c) if nose_c else rgb(mix(sk, 0xe0745c, .22)); shd = mix(sk, 0x984838, .25); hi = mix(sk, 0xfff1dd, .2)
+        long = long; k = s.kid
+        parts = [('ball', R, (0, y + R * .05, -R * .02), (.95 * wide, 1.0, .96)),
+                 ('ball', R * .76 * s.jaw, (0, y - R * .33 * long, R * .12), (1.0 * wide, .9, .94)),
+                 ('ball', R * .35, (0, y - R * (.70 + chin) * long, R * .36), (1.06, .82, .9))]
+        for q in (1, -1):
+            parts += [('ball', R * .41 * cheeks, (q * R * .44, y - R * .23, R * .45), (1, .88, .9)),
+                      ('ball', R * .17 * cheeks, (q * R * .39, y + R * .015, R * .62), (1, .78, .72))]
+            if ears: parts += [('ball', R * .23, (q * R * .96 * wide, y - R * .02, -R * .05), (.45, 1.12, .8), (0, q * .28, 0)),
+                               ('ball', R * .115, (q * R * 1.0 * wide, y - R * .055, -R * .015), (.35, 1.0, .72))]
+        parts += [('tube', [(0, s.neck - .06, -.004), (0, s.neck + R * .42, -.008), (0, s.neck + R * .72, -.01)], [.055 * s.k * (.82 if s.girl else 1), .058 * s.k * (.86 if s.girl else 1), .061 * s.k])]
+        # Nose: a soft bridge, a rounded tip and small wings, so it reads from the side as well as the front.
+        nb = R * nose * .72
+        parts += [('tube', [(0, y + R * .18, R * .835), (0, y + R * .04, R * (.885 + nose * .10)), (0, y - R * .09, R * (.90 + nose * .26 * nose_len))], [R * .05 * nose_len, R * .068 * nose_len, nb * .88]),
+                  ('ball', nb, (0, y - R * .11, R * (.90 + nose * .35 * nose_len)), (1.06, .86, .94 * nose_len)),
+                  ('ball', nb * .44, (R * .052 * nose, y - R * .14, R * (.88 + nose * .18)), (1, .9, .9)),
+                  ('ball', nb * .44, (-R * .052 * nose, y - R * .14, R * (.88 + nose * .18)), (1, .9, .9))]
         def paint(p, n):
-            if n[2] > .1:
-                for q in (1, -1):
-                    d = math.hypot((p[0] - q * R * .55) / 1.2, p[1] - (y - R * .26))
-                    if d < R * .24: return mix(tuple(c), bl, blush * (1 - (d / (R * .24)) ** 2) * 1.3)
-            if p[2] > R * (.97) and abs(p[1] - (y - R * .1)) < R * nose * 1.1 and abs(p[0]) < R * nose * 1.05: return tuple(nc)
-            return tuple(c)
-        m = M().clay(parts, paint, voxel=R * .058, smooth_iter=5, keep=.2); s.skin_on(m, lambda p: [('head', np.clip((p[:, 1] - (s.neck - .02)) / (R * .3), 0, 1)), ('spine', 1 - np.clip((p[:, 1] - (s.neck - .02)) / (R * .3), 0, 1))])
+            qx, qy, qz = p[0] / R, (p[1] - y) / R, p[2] / R; col = sk
+            if n[2] > -.25:
+                for sd in (1, -1):
+                    d = math.hypot((qx - sd * .53 * wide) / .34, (qy + .23) / .28)
+                    if d < 1: col = mix(col, bl, blush * (1 - d * d) ** 1.25 * 1.18)
+            if ears and abs(qx) > .82 * wide and abs(qy + .03) < .24 and qz < .2:
+                d = math.hypot((abs(qx) - .98 * wide) / .15, (qy + .035) / .17)
+                if d < 1: col = mix(col, shd, .55 * (1 - d * d))
+            if qy < -.5 and qz < .4: col = mix(col, shd, .3 * _cl((-qy - .5) / .45))
+            if abs(qx) > .66 and qz < .35: col = mix(col, shd, .2 * _cl((abs(qx) - .66) / .36))
+            dn = math.hypot(qx / (.085 + nose * .42), (qy + .10) / (.09 + nose * .28))
+            if qz > .78 and dn < 1: col = mix(col, nc, .5 * (1 - dn * dn) ** .7)
+            if qy > .32 and qz > .32: col = mix(col, hi, .34 * _cl((qy - .32) / .55))
+            if -.12 < qy < .1 and .18 < abs(qx) < .72 and n[2] > .25: col = mix(col, hi, .22)
+            return col
+        m = M().clay(parts, paint, voxel=R * .054, smooth_iter=5, keep=.19); s.skin_on(m, lambda p: [('head', np.clip((p[:, 1] - (s.neck - .02)) / (R * .3), 0, 1)), ('spine', 1 - np.clip((p[:, 1] - (s.neck - .02)) / (R * .3), 0, 1))])
         s.meta.update(hat=round(y + R * .56 - s.neck, 4)); return s
 
-    def face(s, eye=.1, brow=INK, brow_w=1.0, mouth=1.0, lids=None, lash=False, tall=1.35, gap=.36, eye_c=INK, eye_y=.06, brow_tilt=.0, lips=0xa84f48, freckles=False):
-        """Eyes, eyebrows, a smile line and an open mouth, each on its own little joint."""
+    def face(s, eye=.1, brow=INK, brow_w=1.0, mouth=1.0, lids=None, lash=False, tall=1.35, gap=.36, eye_c=INK, eye_y=.06, brow_tilt=.0, lips=0xa84f48, freckles=False, iris=None):
+        """Expressive eyes with sclera, iris, pupil and catchlights; shaped brows; soft lips and an open mouth."""
         R, y = s.R, s.hc; ey = y + R * eye_y; ez = R * .862; s.joints['eyes'] = (0, ey, ez)
+        ec = rgb(eye_c); ir = rgb(iris) if iris is not None else mix(ec, 0x8a5a38, .4); pu = dark(ec, .46)
+        lip = rgb(lips); lip_l = mix(lip, 0xf4b2a2, .38); lip_d = dark(lip, .66)
         m = M()
         for q in (1, -1):
-            x = q * R * gap; zz = ez - R * .015
-            m.ball(R * eye, eye_c, (x, ey, zz), (.86, tall, .55), (0, q * .33, 0), seg=14).ball(R * eye * .34, WHITE, (x + R * eye * .3, ey + R * eye * .55, zz + R * eye * .5), (1, 1, .5), seg=8)
-            if lash: m.tube([(x - q * R * eye * .95, ey + R * eye * 1.12, zz + R * .02), (x + q * R * eye * .05, ey + R * eye * 1.5, zz + R * .03), (x + q * R * eye * 1.05, ey + R * eye * 1.08, zz - R * .005), (x + q * R * eye * 1.5, ey + R * eye * 1.12, zz - R * .04)], [R * .014, R * .022, R * .022, R * .01], eye_c, sides=6, steps=3)
+            x = q * R * gap; zz = ez - R * .012; a = q * .32; fw = (math.sin(a), 0, math.cos(a)); rv = (math.cos(a), 0, -math.sin(a)); re = R * eye
+            def pt(lx, ly, lz, x=x, zz=zz, rv=rv, fw=fw): return (x + rv[0] * lx + fw[0] * lz, ey + ly, zz + rv[2] * lx + fw[2] * lz)
+            # Sclera, iris, pupil and two catchlights, all turning out slightly with the curve of the face.
+            m.ball(re, 0xfff5e8, (x, ey, zz), (.95, tall, .46), (0, a, 0), seg=12)
+            ix, iy, iz = pt(-q * re * .06, -re * .02, re * .27); m.ball(re * .73, ir, (ix, iy, iz), (.88, tall * 1.02, .42), (0, a, 0), seg=10)
+            px, py, pz = pt(-q * re * .06, -re * .02, re * .39); m.ball(re * .41, pu, (px, py, pz), (.92, tall * .96, .34), (0, a, 0), seg=8)
+            hx, hy, hz = pt(-re * .25, re * tall * .4, re * .46); m.ball(re * .23, WHITE, (hx, hy, hz), (1, 1.12, .5), (0, a, 0), seg=8)
+            hx, hy, hz = pt(re * .25, -re * tall * .35, re * .43); m.ball(re * .10, WHITE, (hx, hy, hz), (1, 1, .5), (0, a, 0), seg=6)
+            # Upper lid line; lashes sweep out at the corner.
+            lash_pts, lrad = [], []
+            for t in np.linspace(-1, 1, 7):
+                lx = q * t * re * .93; ly = re * tall * math.sqrt(max(0.0, 1 - t * t)) * .95 + re * .035
+                lash_pts.append(pt(lx, ly, re * (.34 + .25 * math.sqrt(max(0.0, 1 - t * t))))); lrad.append(R * (.009 + .004 * math.sqrt(max(0.0, 1 - t * t))))
+            if lash:
+                lash_pts += [pt(q * re * 1.12, re * tall * .62, re * .42), pt(q * re * 1.38, re * tall * .92, re * .2)]
+                lrad += [R * .016, R * .007]; m.tube(lash_pts, lrad, ec, sides=6, steps=2, caps=False)
+                lx0 = q * re * .72; m.tube([pt(lx0, re * tall * .66, re * .44), pt(lx0 + q * re * .36, re * tall * .8, re * .32)], [R * .011, R * .004], ec, sides=5, steps=1)
+            else: m.tube(lash_pts, lrad, ec, sides=5, steps=2, caps=False)
         s.skin_on(m, 'eyes')
         for q, t in ((1, 'L'), (-1, 'R')):
-            b = M().tube([(q * R * (gap - .15), y + R * (.425 + brow_tilt), R * .905), (q * R * (gap + .02), y + R * .455, R * .885), (q * R * (gap + .19), y + R * .375, R * .8)], [R * .032 * brow_w, R * .042 * brow_w, R * .022 * brow_w], brow, sides=7, steps=3); s.joints['brow' + t] = (q * R * gap, y + R * .39, R * .87); s.skin_on(b, 'brow' + t)
+            bp = [(q * R * (gap - .17), y + R * (.325 + brow_tilt), R * .885), (q * R * (gap - .05), y + R * (.363 + brow_tilt * .75), R * .905),
+                  (q * R * (gap + .08), y + R * (.372 + brow_tilt * .45), R * .885), (q * R * (gap + .20), y + R * (.34 + brow_tilt * .2), R * .825),
+                  (q * R * (gap + .28), y + R * (.295 + brow_tilt * .15), R * .75)]
+            b = M().tube(bp, [R * .016 * brow_w, R * .031 * brow_w, R * .036 * brow_w, R * .026 * brow_w, R * .009 * brow_w], brow, sides=7, steps=2)
+            s.joints['brow' + t] = (q * R * gap, y + R * .355, R * .885); s.skin_on(b, 'brow' + t)
         my, mz = y - R * .47, R * .862; w = R * .25 * mouth; s.joints['smile'] = (0, my, mz); s.joints['open'] = (0, my, mz - R * .02)
-        s.skin_on(M().tube([(-w, my + R * .055, mz - R * .075), (-w * .55, my - R * .025, mz + R * .0), (0, my - R * .052, mz + R * .028), (w * .55, my - R * .025, mz + R * .0), (w, my + R * .055, mz - R * .075)], [R * .016, R * .026, R * .029, R * .026, R * .016], lips, sides=7, steps=3), 'smile')
-        o = M().ball(R * .23 * mouth, 0x7a2e35, (0, my - R * .02, mz - R * .03), (1, .92, .42), seg=16).ball(R * .15 * mouth, 0xe07a78, (0, my - R * .12, mz + R * .015), (1, .55, .35), seg=10).box(R * .24 * mouth, R * .062, R * .05, WHITE, (0, my + R * .125, mz + R * .02), bevel=R * .02); s.skin_on(o, 'open')
+        # Lips: a crease line, a soft upper lip and a fuller lower lip.
+        sm = M()
+        line = [(-w, my + R * .05, mz - R * .082), (-w * .62, my + R * .01, mz - R * .038), (0, my - R * .025, mz + R * .016), (w * .62, my + R * .01, mz - R * .038), (w, my + R * .05, mz - R * .082)]
+        sm.tube(line, [R * .009, R * .014, R * .017, R * .014, R * .009], lip_d, sides=6, steps=3)
+        ul = [(-w * .9, my + R * .056, mz - R * .072), (-w * .5, my + R * .034, mz - R * .024), (-w * .14, my + R * .02, mz + R * .002), (0, my + R * .012, mz + R * .008), (w * .14, my + R * .02, mz + R * .002), (w * .5, my + R * .034, mz - R * .024), (w * .9, my + R * .056, mz - R * .072)]
+        sm.tube(ul, [R * .007, R * .013, R * .019, R * .02, R * .019, R * .013, R * .007], lip, sides=6, steps=2)
+        ll = [(-w * .76, my + R * .032, mz - R * .058), (-w * .4, my - R * .012, mz - R * .004), (0, my - R * .032, mz + R * .022), (w * .4, my - R * .012, mz - R * .004), (w * .76, my + R * .032, mz - R * .058)]
+        sm.tube(ll, [R * .006, R * .015, R * .025, R * .015, R * .006], lip_l, sides=6, steps=2)
+        s.skin_on(sm, 'smile')
+        # Open mouth: dark interior, upper teeth, tongue and a lip rim, all scaling from its little joint.
+        o = M(); rx, ry = R * .245 * mouth, R * .18 * mouth; cy = my - R * .018; cz = mz - R * .022
+        lip_ring = []
+        for k in range(14):
+            a = k / 14 * 2 * PI; lip_ring.append((math.cos(a) * rx * 1.02, cy + math.sin(a) * ry * 1.06, cz + R * .014 + math.cos(a) * R * .008 - abs(math.sin(a)) * 0))
+        o.tube(lip_ring, [R * .016 * mouth * (.8 if k in (0, 13) else .95) for k in range(14)], lip, closed=True, curve=False, sides=6)
+        o.ball(rx, 0x6e282f, (0, cy, cz), (1, .94, .42), seg=10)
+        o.ball(rx * .84, 0xe27b77, (0, cy - ry * .38, cz + R * .016), (1, .52, .3), seg=10)
+        o.tube([(-rx * .76, cy + ry * .5, cz + R * .028), (-rx * .38, cy + ry * .64, cz + R * .036), (0, cy + ry * .68, cz + R * .038), (rx * .38, cy + ry * .64, cz + R * .036), (rx * .76, cy + ry * .5, cz + R * .028)], [R * .008, R * .013, R * .016, R * .013, R * .008], 0xfffbf2, sides=6, steps=2, flat=.5)
+        s.skin_on(o, 'open')
         if freckles:
             f = M()
             for q in (1, -1):
-                for a, b in ((.42, -.18), (.52, -.24), (.6, -.15), (.47, -.3)): f.ball(R * .019, mix(tuple(s.skin), 0xa65a35, .55), (q * R * a, y + R * b, R * (.9 - (a - .3) * .75)), (1, 1, .5), seg=6)
+                for a, b in ((.4, -.16), (.5, -.225), (.59, -.145), (.46, -.29)):
+                    zz = R * (.905 - (a - .34) ** 2 * .55 - (b + .2) ** 2 * .35)
+                    f.ball(R * .018, mix(s.skin, 0xa65a35, .55), (q * R * a, y + R * b, zz), (1, 1, .42), seg=6)
             s.skin_on(f, 'head')
         return s
 
     def cap_hair(s, c, front=.42, low=-.25, grow=1.06, back=1.0, side=.0, tone=None, voxel=.075):
-        """Close-fitting hair: a shell that leaves the face free. front = hairline height, low = how far down the back."""
+        """Close-fitting hair: a shell that leaves the face free, with a soft rolled hairline and subtle strand sheen."""
         R, y = s.R, s.hc
+        tf = tone if callable(tone) else (hair_tone(s, tone, seed=front * 2.1 + low) if tone is not None else hair_tone(s, c, seed=front * 2.1 + low))
         def keep(p):
             q = (p - np.array([0, y, 0])) / R; line = front - (1 - np.clip((q[:, 2] + .25) / 1.0, 0, 1)) * (front - low) - side * np.clip(np.abs(q[:, 0]) - .5, 0, 1) * np.clip(q[:, 2] + .4, 0, 1); return q[:, 1] > line
-        n, m2 = 30, 18; v, f = [], []; h = M()
+        n, m2 = 32, 20; v, f = [], []; h = M()
         for j in range(m2 + 1):
             for i in range(n):
                 a, b = i / n * 2 * PI, j / m2 * PI; v.append((math.sin(b) * math.sin(a) * .97, math.cos(b) * 1.03 + .05, math.sin(b) * math.cos(a) * (.97 if math.cos(a) > 0 else .99 * back) - .03))
@@ -226,31 +412,34 @@ class Person(M):
             for i in range(n):
                 k = (i + 1) % n; q = (j * n + i, (j + 1) * n + i, (j + 1) * n + k, j * n + k)
                 if keep(v[list(q)].mean(0)[None])[0]: f.append(q)
-        h.raw(v, f, c, 80); 
-        # Round off the hairline with a soft rim.
+        h.raw(v, f, tf, 80)
+        # Round off the hairline with a soft rolled edge.
         edges = {}
         for q in f:
             for a, b in zip(q, q[1:] + q[:1]): edges[(min(a, b), max(a, b))] = edges.get((min(a, b), max(a, b)), 0) + 1
         rim = [e for e, k in edges.items() if k == 1]
         for a, b in rim:
-            pa, pb = v[a] * .965 + np.array([0, y, 0]) * .035, v[b] * .965 + np.array([0, y, 0]) * .035
-            if np.linalg.norm(pa - pb) > 1e-4: h.tube([pa, pb], R * .045, c, sides=4, curve=False, caps=False)
+            pa, pb = v[a] * .963 + np.array([0, y, 0]) * .037, v[b] * .963 + np.array([0, y, 0]) * .037
+            if np.linalg.norm(pa - pb) > 1e-4: h.tube([pa, pb], R * .046, tf, sides=4, curve=False, caps=False)
         s.skin_on(h, 'head'); return s
 
     def lock(s, pts, r, c, joint='head', flat=.6, sides=6, steps=2):
-        """A strand of hair through points given in head units (R, from the head centre)."""
+        """A strand of hair through points given in head units (R, from the head centre), shaded root to tip."""
         P = [(a * s.R, s.hc + b * s.R, d * s.R) for a, b, d in pts]; n = len(P)
         r = list(r[:-1]) + [r[-1] * .45] if hasattr(r, '__len__') else r; rad = [q * s.R for q in r] if hasattr(r, '__len__') else [r * s.R * q for q in ([.75, 1.0, .35] if n == 3 else [.7, 1.0, .9, .3] if n == 4 else np.interp(np.linspace(0, 1, n), [0, .35, .7, 1], [.7, 1, .85, .25]))]
         out = np.array([P[n // 2][0], 0, P[n // 2][2]]); out = out / (np.linalg.norm(out) or 1)
-        s.skin_on(M().tube(P, rad, c, sides=sides, steps=steps, flat=flat, up=out, caps=False), joint); return s
+        col = c if callable(c) else hair_tone(s, c, out=out, seed=math.sin(pts[0][0] * 3.1 + pts[-1][2] * 2.7 + float(np.sum(rad)) * 9.0) * 4.0)
+        s.skin_on(M().tube(P, rad, col, sides=sides, steps=steps, flat=flat, up=out, caps=False), joint); return s
 
     def curl(s, a, top, bottom, rad, c, thick=.12, turns=2.4, coil=.13, joint='head', phase=0.0, tilt=1.12, lift=0.0):
         """A corkscrew curl hanging at angle a (0 = front, positive = her left) at distance rad from the head axis."""
         n = max(6, int(turns * 7)); pts, r = [], []
         for i in range(n + 1):
-            u = i / n; q = rad * (1 + (tilt - 1) * u) ; w = coil * (.6 + .5 * math.sin(PI * min(1, u * 1.1))); t = phase + u * turns * 2 * PI
+            u = i / n; q = rad * (1 + (tilt - 1) * u); w = coil * (.6 + .5 * math.sin(PI * min(1, u * 1.1))); t = phase + u * turns * 2 * PI
             cx, cz = math.sin(a) * q, math.cos(a) * q; pts.append((cx + math.cos(t) * w * math.cos(a), top + (bottom - top) * u + lift * math.sin(PI * u), cz - math.cos(t) * w * math.sin(a) * 1.0 + math.sin(t) * w * math.cos(a) * .9 - .04)); r.append(thick * (.7 + .45 * math.sin(PI * min(1, .15 + u))) * (1 if u < .8 else .6 if u < .97 else .15))
-        P = [(x * s.R, s.hc + y * s.R, z * s.R) for x, y, z in pts]; s.skin_on(M().tube(P, [q * s.R for q in r], c, sides=5, steps=1, caps=False), joint); return s
+        P = [(x * s.R, s.hc + y * s.R, z * s.R) for x, y, z in pts]
+        col = c if callable(c) else hair_tone(s, c, seed=math.sin(a * 2.3 + phase * .7 + rad * 5) * 4)
+        s.skin_on(M().tube(P, [q * s.R for q in r], col, sides=6, steps=1, caps=False), joint); return s
 
     def on_head(s, m, joint='head'):
         """Accessory modelled in head units around the head centre."""
@@ -262,97 +451,261 @@ class Person(M):
 
 # ================================================================ shared bits
 def glasses(p, c=INK, r=.215, sun=None):
-    m = M()
+    """Frames with hinges, nose pads, a twin bridge and (for sunglasses) tinted lenses with a glint."""
+    m = M(); cc = rgb(c); hi = light(cc, .34); dk = dark(cc, .72)
     for q in (1, -1):
-        m.torus(r, .032, c, (q * .36, .06, .97), (PI / 2, 0, -q * .28), seg=20, sides=6)
-        if sun is not None: m.cyl(r, r, .03, sun, (q * .36, .06, .965), (PI / 2, 0, -q * .28), seg=18, bevel=0)
-        m.tube([(q * .57, .08, .9), (q * .93, .1, .4), (q * .97, .05, -.1)], .022, c, sides=5, steps=2)
-    m.tube([(-.15, .08, 1.02), (0, .11, 1.05), (.15, .08, 1.02)], .026, c, sides=6, steps=2); return p.on_head(m)
-
-def moustache(p, c, w=1.0):
-    m = M()
-    for q in (1, -1): m.tube([(0, -.26, 1.04), (q * .2 * w, -.27, 1.0), (q * .38 * w, -.34, .86), (q * .47 * w, -.28, .76)], [.075, .1, .065, .02], c, sides=8)
+        m.torus(r, .03, c, (q * .36, .06, .97), (PI / 2, 0, -q * .28), seg=22, sides=6)
+        m.box(.055, .05, .034, dk, (q * (.36 + r * .99), .065, .955), (0, -q * .28, 0), bevel=.012)
+        m.ball(.03, 0xf2ddc8, (q * .155, .012, .995), (.72, 1.05, .55), seg=8)
+        if sun is not None:
+            m.cyl(r * .965, r * .965, .026, sun, (q * .36, .06, .96), (PI / 2, 0, -q * .28), seg=20, bevel=0)
+            m.tube([(q * .36 - r * .5, .06 + r * .28, .984), (q * .36 - r * .02, .06 + r * .6, .966)], [.013, .004], light(sun, .42), sides=5, steps=1, flat=.5)
+            m.tube([(q * .36 - r * .36, .06 + r * .08, .988), (q * .36 + r * .12, .06 + r * .42, .972)], [.008, .003], light(sun, .32), sides=5, steps=1, flat=.5)
+        else:
+            m.tube([(q * .36 - r * .62, .06 + r * .58, 1.012), (q * .36 - r * .34, .06 + r * .84, 1.008)], [.008, .003], hi, sides=5, steps=1, flat=.5)
+        m.tube([(q * .56, .075, .93), (q * .72, .085, .66), (q * .9, .08, .34), (q * .955, .05, .02), (q * .94, -.02, -.14)], [.024, .022, .021, .021, .028], c, sides=5, steps=2)
+    m.tube([(-.16, .08, 1.025), (0, .115, 1.055), (.16, .08, 1.025)], .026, c, sides=6, steps=2)
+    m.tube([(-.13, .025, 1.005), (0, .045, 1.028), (.13, .025, 1.005)], .018, dk, sides=5, steps=2)
     return p.on_head(m)
 
+
+def moustache(p, c, w=1.0):
+    """Full waxed moustache: clay-sculpted with swept tips and strand shading."""
+    cm = rgb(c); hi = mix(cm, 0xfff3df, .42); lo = dark(cm, .68); parts = []
+    for q in (1, -1):
+        parts += [('tube', [(0, -.255, 1.045), (q * .11 * w, -.262, 1.035), (q * .25 * w, -.285, .985), (q * .37 * w, -.33, .90), (q * .455 * w, -.33, .80), (q * .505 * w, -.275, .73)], [.042, .06, .068, .058, .038, .012]),
+                  ('ball', .06, (q * .08 * w, -.255, .995), (1.25, .78, .72))]
+    def col(q, n):
+        st = math.sin(q[0] * 58 + q[1] * 17) * .55 + math.sin(q[2] * 47 - q[1] * 29 + 1.2) * .45
+        return mix(cm, hi, .4 * _cl(st)) if st > .08 else mix(cm, lo, .46 * _cl(-st * 1.6))
+    return p.on_head(M().clay(parts, col, voxel=.026, smooth_iter=2, keep=.2))
+
+
 def beard(p, c, full=1.0, c2=None, long=0.0, stubble=False):
-    """Clay beard along the jaw with a free mouth."""
-    if stubble:  # a thin shadow of a beard that follows the jaw
+    """Clay beard along the jaw with a free mouth; stubble adds a shadowed jaw and sideburns."""
+    cc = rgb(c); c22 = rgb(c2) if c2 is not None else light(cc, .18)
+    if stubble:
         m = M()
-        for i in range(21): a = -1.35 + i / 20 * 2.7; t = abs(a) / 1.35; col = c2 if c2 is not None and i % 3 == 1 else c; m.tube([(math.sin(a) * .93 * p.jaw ** .5, -.36 + .3 * t ** 2, math.cos(a) * .82 + .12), (math.sin(a) * .83, -.66 + .22 * t ** 2, math.cos(a) * .78 + .13), (math.sin(a) * .55, -.93 + .2 * t ** 2, math.cos(a) * .56 + .15)] if t > .3 else [(math.sin(a) * .8, -.72, math.cos(a) * .8 + .15), (math.sin(a) * .72, -.86, math.cos(a) * .72 + .16), (math.sin(a) * .5, -1.0, math.cos(a) * .52 + .15)], [.085, .11, .07], col, sides=6, steps=2)
-        for q in (1, -1): m.tube([(0, -.285, 1.0), (q * .2, -.3, .97), (q * .36, -.42, .87), (q * .4, -.62, .8)], [.035, .05, .055, .06], c, sides=6, steps=2)
+        for i in range(23):
+            a = -1.35 + i / 22 * 2.7; t = abs(a) / 1.35; col = c22 if c2 is not None and i % 3 == 1 else mix(cc, dark(cc, .7), .22 * (i % 2))
+            pts = [(math.sin(a) * .93 * p.jaw ** .5, -.36 + .3 * t ** 2, math.cos(a) * .82 + .12), (math.sin(a) * .83, -.66 + .22 * t ** 2, math.cos(a) * .78 + .13), (math.sin(a) * .55, -.93 + .2 * t ** 2, math.cos(a) * .56 + .15)] if t > .3 else [(math.sin(a) * .8, -.72, math.cos(a) * .8 + .15), (math.sin(a) * .72, -.86, math.cos(a) * .72 + .16), (math.sin(a) * .5, -1.0, math.cos(a) * .52 + .15)]
+            m.tube(pts, [.078, .102, .064], col, sides=6, steps=2, flat=.65)
+        for q in (1, -1):
+            m.tube([(0, -.285, 1.0), (q * .2, -.3, .97), (q * .36, -.42, .87), (q * .4, -.62, .8)], [.035, .05, .055, .06], cc, sides=6, steps=2)
+            m.tube([(q * .86, -.08, .1), (q * .88, -.34, .27), (q * .78, -.58, .55)], [.072, .098, .108], mix(cc, c22, .3), sides=6, steps=2, flat=.7)
         return p.on_head(m)
     g = .07; b = []
     for i in range(13):
         a = -1.5 + i / 12 * 3.0; t = abs(a) / 1.5; r = (.2 + .1 * (1 - t)) * full
         b.append(('ball', r, (math.sin(a) * (.80 + g) * p.jaw ** .5, -.62 + .52 * t ** 1.7 - long * (1 - t) * .3, math.cos(a) * (.72 + g) + .1), (1, 1.05 + long * (1 - t), .8)))
         if t < .55: b.append(('ball', r * .95, (math.sin(a) * .62, -.82 - long * .55 * (1 - t), math.cos(a) * .52 + .22), (1, 1 + long, .9)))
-    for q in (1, -1): b.append(('tube', [(0, -.27, 1.0), (q * .2, -.29, .97), (q * .36, -.42, .85), (q * .42, -.6, .72)], [.05, .075, .08, .1]))
-    m = M().clay(b, lambda q, n: (c2 if c2 is not None and (math.sin(q[0] * 23) + math.sin(q[1] * 19 + 1) + math.sin(q[2] * 21)) > .9 else c), voxel=.06, smooth_iter=3, keep=.25); return p.on_head(m)
+    for q in (1, -1):
+        b += [('tube', [(0, -.27, 1.0), (q * .2, -.29, .97), (q * .36, -.42, .85), (q * .42, -.6, .72)], [.05, .075, .08, .1]),
+              ('tube', [(q * .84, -.1, .08), (q * .88, -.36, .26), (q * .8, -.6, .52), (q * .66, -.7, .6)], [.075, .11, .14, .13])]
+    def col(q, n):
+        st = math.sin(q[0] * 12 + q[1] * 4 + q[2] * 3) * .6 + math.sin(q[0] * 7 - q[1] * 9 + q[2] * 8 + .7) * .4
+        base = mix(cc, c22, _cl(st * .45 + .2))
+        return mix(base, light(base, .25), .32 * _cl((n[1] + .2) * .7)) if n[1] > 0 else mix(base, dark(base, .74), .38 * _cl(-n[1]))
+    return p.on_head(M().clay(b, col, voxel=.055, smooth_iter=3, keep=.26))
+
 
 def fringe(p, c, n=6, y=.95, low=.42, w=.62, r=.16, part=0.0, c2=None):
+    """Layered bangs: a main row, a shorter under-layer and two face-framing wisps."""
+    def cc(i): return c2 if c2 is not None and i % 2 else c
     for i in range(n):
-        u = i / (n - 1) * 2 - 1; x = u * w; p.lock([(part + (x - part) * .35, y + .06, .45), (x * .85, y * .86, .86), (x * 1.08, low + abs(u) * .06 + (i % 2) * .05, .97 - abs(u) * .24)], [r * .8, r, r * .3], c2 if c2 is not None and i % 2 else c)
+        u = i / (n - 1) * 2 - 1; x = u * w; xr = part + (x - part) * .3; xm = part + (x - part) * .72
+        jit = [0, .06, .03, .09, .045][i % 5]
+        p.lock([(xr, y + .07, .22), (xm, y + .05, .66), (x * .95, low + .3 + abs(u) * .06, .95 - abs(u) * .2), (x * 1.03, low + abs(u) * .06 + jit, .97 - abs(u) * .24)], [r * .55, r * .85, r * .78, r * .3], cc(i))
+    for i in range(max(3, n - 1)):
+        u = (i + .5) / (n - 1) * 2 - 1; x = u * w; xr = part + (x - part) * .32; xm = part + (x - part) * .76
+        p.lock([(xr, y + .04, .3), (xm, y, .72), (x * .97, low + .15 + abs(u) * .06 + ((i + 1) % 2) * .04, .94 - abs(u) * .2)], [r * .46, r * .66, r * .16], cc(i + 1))
+    for q in (1, -1):
+        p.lock([(q * w * .76, y + .02, .22), (q * w * 1.0, y * .74, .58), (q * w * 1.12, low + .34, .62), (q * w * 1.06, low - .16, .54)], [r * .44, r * .62, r * .54, r * .14], cc(0 if q > 0 else 1), flat=.45)
     return p
+
 
 def short_hair(p, c, front=.5, low=-.2, top=True, c2=None, swirl=1, side=.12):
+    """Close-cropped hair, sideburns and a layered side-swept quiff."""
     p.cap_hair(c, front, low, side=side)
+    def cc(i): return c2 if c2 is not None and i % 2 else c
+    for q in (1, -1):
+        p.lock([(q * .93, .3, .16), (q * 1.0, .07, .19), (q * .96, -.14, .2)], [.085, .07, .028], cc(0), flat=.5)
     if top:
+        sw = swirl
         for i in range(7):
-            u = i / 6 * 2 - 1; p.lock([(u * .5 - .1 * swirl, .98 - abs(u) * .18, -.25), (u * .62 + .04 * swirl, 1.12 - abs(u) * .2, .35), (u * .72 + .14 * swirl, .78 - abs(u) * .12, .86 - abs(u) * .15)], [.17, .2, .07], c2 if c2 is not None and i % 2 else c)
+            u = i / 6 * 2 - 1
+            p.lock([(u * .42 - .16 * sw, .96 - abs(u) * .15, -.3), (u * .58 - .02 * sw, 1.12 - abs(u) * .2, .16), (u * .7 + .1 * sw, 1.0 - abs(u) * .16, .6 - abs(u) * .12), (u * .78 + .2 * sw, .76 - abs(u) * .1, .86 - abs(u) * .18)], [.11, .17, .16, .055], cc(i))
+        for i in range(4):
+            u = (i + .5) / 4 * 2 - 1
+            p.lock([(u * .34, 1.0, -.08), (u * .56 + .04 * sw, .96, .38), (u * .68 + .08 * sw, .78, .78 - abs(u) * .12)], [.1, .145, .05], cc(i + 1))
+        for i in range(5):
+            u = i / 4 * 2 - 1; x = u * .66 + .04 * sw
+            p.lock([(u * .3 + .03 * sw, 1.0 - abs(u) * .08, .12), (u * .52 + .05 * sw, .9 - abs(u) * .1, .56), (x * .92, .62 - abs(u) * .07 + (i % 2) * .03, .89 - abs(u) * .12), (x * 1.03, .47 + abs(u) * .06 + (i % 2) * .04, .92 - abs(u) * .22)], [.1, .14, .115, .032], cc(i))
     return p
+
 
 def bun(p, c, c2=None, at=(0, 1.02, -.62), r=.42):
-    p.cap_hair(c, .52, -.35, side=.2); m = M().ball(r, c, at, (1, .92, 1))
-    for i in range(4): m.torus(r * .7, r * .3, (c2 or c) if i % 2 else c, at, (i * .8, i * 1.3, 0), seg=16, sides=7)
-    return p.on_head(m, 'hair')
-
-def ponytail(p, c, c2=None, at=(0, .55, -1.0), length=1.2, tie='pink'):
-    p.on_head(M().torus(.14, .07, tie, at, (1.1, 0, 0), seg=14), 'hair'); x, y, z = at
-    for i in range(5): u = (i - 2) * .1; p.lock([(x + u * .5, y + .05, z), (x + u * 1.8, y - length * .3, z - .34), (x + u * 2.2, y - length * .7, z - .3), (x + u * 1.2, y - length, z - .12)], [.12, .19, .17, .05], (c2 or c) if i % 2 else c, 'hair')
+    """A full coiled bun with a wrapped band and loose wisps."""
+    p.cap_hair(c, .52, -.35, side=.2); x, y, z = at; c2 = c2 if c2 is not None else light(c, .16); m = M()
+    m.ball(r, c, at, (1.0, .92, .98))
+    for i in range(3):
+        pts, rad = [], []
+        for k in range(17):
+            u = k / 16; th = i * 2.1 + u * 3.6; ph = -.95 + u * 1.9
+            pts.append((x + math.cos(ph) * math.sin(th) * r * .97, y + math.sin(ph) * r * .86, z + math.cos(ph) * math.cos(th) * r * .95))
+            rad.append(r * .24 * (.62 + .46 * math.sin(PI * u)))
+        m.tube(pts, rad, c2 if i % 2 else c, sides=6, steps=1)
+    m.torus(r * .55, r * .13, dark(c, .74), (x, y - r * .34, z + r * .46), (.9, 0, 0), seg=16, sides=6)
+    p.on_head(m, 'hair')
+    for q in (1, -1):
+        p.lock([(q * .9, .18, .04), (q * .99, -.08, -.02), (q * .94, -.34 - .04 * q, -.06)], [.08, .07, .028], c2, flat=.5)
     return p
 
+
+def ponytail(p, c, c2=None, at=(0, .55, -1.0), length=1.2, tie='pink'):
+    """Gathered ponytail: a wrapped tie, fan of layered locks and face-framing wisps."""
+    x, y, z = at; c2 = c2 if c2 is not None else light(c, .16); sw = M()
+    sw.torus(.155, .07, tie, at, (1.1, 0, 0), seg=18, sides=7)
+    sw.ball(.1, tie, (x, y, z), (1.25, .85, 1.0))
+    for i in range(5):
+        u = (i - 2) / 2
+        sw.tube([(u * .22, 1.02 - abs(u) * .1, -.26), (u * .3, .8, -.7), (x + u * .06, y + .03, z - .04)], [.13, .16, .085], c2 if i % 2 else c, sides=6, steps=2, flat=.7)
+    p.on_head(sw, 'hair')
+    for i in range(9):
+        u = (i - 4) / 4; w = 1 - .24 * abs(u)
+        p.lock([(x + u * .05, y + .02, z - .02), (x + u * .17, y - length * .16, z - .24), (x + u * .27 + .045 * math.sin(i * 1.7), y - length * .46, z - .38), (x + u * .22 - .04 * math.sin(i * 1.3), y - length * .78, z - .27), (x + u * .1 + .055 * math.sin(i * 2.1), y - length * (1 - .07 * abs(u)), z - .06)], [.125 * w, .2 * w, .215 * w, .16 * w, .045], c2 if i % 2 else c, 'hair')
+    for q in (1, -1):
+        p.lock([(q * .86, .3, .26), (q * .98, .04, .28), (q * .96, -.22, .24), (q * .88, -.44, .16)], [.07, .088, .075, .028], c2, flat=.45)
+    return p
+
+
 def apron(p, c, bib=True, length=.42, trim=None, skirt=None):
-    k = p.k; m = M(); y0 = p.L + p.T * .22; y1 = p.L - p.L * length; n, sg = 8, 12; v, f = [], []
+    """Apron with a shaded, softly folded skirt, tucked pocket, trimmed bib and a bow at the back."""
+    k = p.k; m = M(); y0 = p.L + p.T * .22; y1 = p.L - p.L * length; n, sg = 10, 14; v, f = [], []; tr = trim if trim is not None else dark(c, .84)
+    def sheet_pt(a, u, lift=0.0):
+        if skirt:
+            top, ln, fl = skirt; ya_, yb_ = p.L + p.T * top, p.L - p.L * ln; t = max(0, (ya_ - (y0 + (y1 - y0) * u)) / (ya_ - yb_)) ** .8
+            w = (p.sh / .94 * .84 + .008) * (1 + (fl - 1) * t) * 1.045 + .014
+            d = (.108 * k + .008 + p.belly * .5) * (1 + (fl - 1) * 1.25 * t) * 1.045 + .014
+            o_ = p.belly * .3 * (1 - t)
+        else:
+            w = (p.sh * .9 + .02) * (1 + .14 * u); d = (.108 * k + p.belly * .8 + .022) * (1 + .22 * u); o_ = p.belly * .28 * (1 - u)
+        fold = 1 + .016 * math.cos(a * 6.0 + u * .7) * (.35 + .65 * u)
+        return (math.sin(a) * (w * fold + lift), y0 + (y1 - y0) * u, (math.cos(a) * d * fold + o_) + lift * max(0.0, math.cos(a)))
     for i in range(n + 1):
-        u = i / n; y = y0 + (y1 - y0) * u
+        u = i / n
         for j in range(sg + 1):
-            a = (j / sg - .5) * 2.35; w = (p.sh * .9 + .02) * (1 + .14 * u); d = (.108 * k + p.belly * .8 + .022) * (1 + .22 * u); o_ = p.belly * .28 * (1 - u)
-            if skirt: top, ln, fl = skirt; ya_, yb_ = p.L + p.T * top, p.L - p.L * ln; t = max(0, (ya_ - y) / (ya_ - yb_)) ** .8; w = (p.sh / .94 * .84 + .008) * (1 + (fl - 1) * t) * 1.045 + .014; d = (.108 * k + .008 + p.belly * .5) * (1 + (fl - 1) * 1.25 * t) * 1.045 + .014; o_ = p.belly * .3 * (1 - t)
-            v.append((math.sin(a) * w, y, math.cos(a) * d + o_))
+            a = (j / sg - .5) * 2.35; v.append(sheet_pt(a, u))
     for i in range(n):
         for j in range(sg): q = i * (sg + 1) + j; f.append((q + sg + 1, q + sg + 2, q + 1, q))
-    m.raw(v, f, c, 70); m.raw([(a * .97, b, d * .96) for a, b, d in v], [t[::-1] for t in f], dark(c, .8), 70); p.skin_on(m, p.wt_skirt(y0, y1, .6))
-    if trim is not None: p.skin_on(M().tube([v[n * (sg + 1) + j] for j in range(sg + 1)], .008, trim, curve=False, sides=6), p.wt_skirt(y0, y1, .6))
-    b = M()
+    m.raw(v, f, c, 70); m.raw([(a * .97, b, d * .96) for a, b, d in v], [t[::-1] for t in f], dark(c, .76), 70)
+    if not p.plain:
+        cloth_shade(m, lambda q, nn: 0.93 + 0.07 * _cl(nn[1] * .45 + .55) * (0.95 + .05 * _cl((q[1] - y1) / max(y0 - y1, .01))))
+    m.tube([v[n * (sg + 1) + j] for j in range(sg + 1)], (.0085 if trim is not None else .007) * k, tr, curve=False, sides=6)
+    # Curved patch pocket on the front of the skirt.
+    pw0, pw1, pu0, pu1 = -.42, .42, .27, .64; pr, pc = 4, 5; pv = []
+    for i in range(pr):
+        u = pu0 + (pu1 - pu0) * i / (pr - 1)
+        for j in range(pc):
+            a = pw0 + (pw1 - pw0) * j / (pc - 1); pv.append(sheet_pt(a, u, .007))
+    pf = [((i + 1) * pc + j, (i + 1) * pc + j + 1, i * pc + j + 1, i * pc + j) for i in range(pr - 1) for j in range(pc - 1)]
+    m.raw(pv, pf, light(c, .06), 75)
+    m.tube([pv[(pr - 1) * pc + j] for j in range(pc)], .006 * k, tr, sides=6, steps=1)
+    p.skin_on(m, p.wt_skirt(y0, y1, .6))
     if bib:
-        w = p.sh * .5; ya, yb = p.L + p.T * .2, p.L + p.T * .74; g = []; r = 8
+        b = M(); w = p.sh * .5; ya, yb = p.L + p.T * .2, p.L + p.T * .74; g = []; r = 8
         for i in range(r + 1):
-            for j in range(r + 1): y = ya + (yb - ya) * i / r; x = (j / r * 2 - 1) * w * (1.25 - .25 * i / r); g.append((x, y, p.surf(y, x, .02)))
-        b.raw(g, [(i * (r + 1) + j, i * (r + 1) + j + 1, (i + 1) * (r + 1) + j + 1, (i + 1) * (r + 1) + j) for i in range(r) for j in range(r)], c, 70)
-        for q in (1, -1): b.tube([(q * w, yb, p.surf(yb, w, .018)), (q * w * .95, p.L + p.T * .93, .06 * k), (q * w * .75, p.L + p.T * .98, -.03 * k)], .013 * k, c, sides=6)
-    b.torus(1, .012 * k, trim if trim is not None else dark(c, .85), (0, y0, p.belly * .4), s=(p.sh * .82 + .022 + p.belly * .36, 1, .108 * k + .022 + p.belly * .55), seg=26, sides=6); return p.skin_on(b, p.wt_torso)
+            for j in range(r + 1):
+                y = ya + (yb - ya) * i / r; x = (j / r * 2 - 1) * w * (1.25 - .25 * i / r); g.append((x, y, p.surf(y, x, .02)))
+        bf = [(i * (r + 1) + j, i * (r + 1) + j + 1, (i + 1) * (r + 1) + j + 1, (i + 1) * (r + 1) + j) for i in range(r) for j in range(r)]
+        b.raw(g, bf, c, 70)
+        if not p.plain:
+            cloth_shade(b, lambda q, nn: 0.94 + 0.06 * _cl(nn[1] * .45 + .55))
+        b.tube([g[r * (r + 1) + j] for j in range(r + 1)], .0075 * k, tr, curve=False, sides=6)
+        for q in (1, -1):
+            b.tube([(q * w, yb, p.surf(yb, w, .018)), (q * w * .95, p.L + p.T * .93, .06 * k), (q * w * .75, p.L + p.T * .98, -.03 * k)], .014 * k, c, sides=6, steps=2)
+            bx, by = q * w * .86, yb - .018 * k
+            b.cyl(.011 * k, .011 * k, .007 * k, tr, (bx, by, p.surf(by, bx, .028)), (PI / 2, 0, 0), seg=10, bevel=.002 * k)
+        p.skin_on(b, p.wt_torso)
+    bw = p.sh * .82 + .022 + p.belly * .36; bd = .108 * k + .022 + p.belly * .55
+    wb = M().loft([(y0 - .017 * k, bw, bd, 0, p.belly * .4), (y0, bw + .002, bd + .002, 0, p.belly * .4), (y0 + .017 * k, bw, bd, 0, p.belly * .4)], c, seg=28, curve=False, power=2.3)
+    zb = p.belly * .4 - bd - .012; tie_c = trim if trim is not None else dark(c, .88)
+    wb.ball(.03 * k, tie_c, (0, y0, zb), (.9, 1.0, .62), seg=10)
+    for q in (1, -1):
+        wb.tube([(q * .022 * k, y0, zb), (q * .085 * k, y0 + .048 * k, zb - .022), (q * .125 * k, y0 + .012 * k, zb - .026), (q * .105 * k, y0 - .028 * k, zb - .02), (q * .032 * k, y0 - .012 * k, zb)], [.016 * k, .026 * k, .03 * k, .024 * k, .012 * k], tie_c, sides=7, steps=2, flat=.42, up=(0, 0, -1))
+        wb.tube([(q * .012 * k, y0 - .018 * k, zb - .004), (q * .04 * k, y0 - .095 * k, zb - .014), (q * .058 * k, y0 - .17 * k, zb - .022)], [.016 * k, .022 * k, .028 * k], tie_c, sides=6, steps=2, flat=.4, up=(0, 0, -1))
+        wb.tube([(q * .018 * k, y0, zb - .008), (q * .07 * k, y0 + .014 * k, zb - .016), (q * .115 * k, y0, zb - .022)], [.006 * k, .005 * k, .003 * k], light(tie_c, .25), sides=5, steps=1)
+    return p.skin_on(wb, p.wt_torso)
+
 
 def collar(p, c, open_=.5):
-    k = p.k; m = M(); y = p.L + p.T * .965
-    for q in (1, -1): m.tube([(0 + q * .004, y - .05 * k * open_ - .02 * k, p.surf(y - .045 * k, 0, .012)), (q * .045 * k, y - .005 * k, .062 * k), (q * .062 * k, y + .018 * k, 0), (0, y + .024 * k, -.062 * k)], [.012 * k, .02 * k, .018 * k, .016 * k], c, sides=7, flat=.55)
+    """Soft neckband with folded collar points, edge highlight and a button on each tip."""
+    k = p.k; m = M(); y = p.L + p.T * .965; cc = rgb(c); hi = light(cc, .24)
+    m.torus(.06 * k, .012 * k, dark(cc, .86), (0, y + .022 * k, .002), seg=22, sides=6, s=(1.06, 1, .98))
+    for q in (1, -1):
+        yf = y - .05 * k * open_ - .02 * k
+        pts = [(q * .006, yf, p.surf(yf, 0, .012)), (q * .048 * k, y - .008 * k, .062 * k), (q * .068 * k, y + .02 * k, .012 * k), (q * .012 * k, y + .028 * k, -.064 * k)]
+        m.tube(pts, [.011 * k, .021 * k, .019 * k, .014 * k], c, sides=8, steps=3, flat=.5)
+        m.tube([(q * .008, yf + .006 * k, p.surf(yf, 0, .018)), (q * .038 * k, y - .013 * k, .062 * k + .012 * k), (q * .052 * k, y + .008 * k, .022 * k)], [.004 * k, .006 * k, .004 * k], hi, sides=5, steps=2, flat=.5)
+        m.ball(.0085 * k, hi, (q * .052 * k, y - .004 * k, .068 * k), (1, 1, .55), seg=7)
     return p.skin_on(m, 'spine')
 
+
 def buttons(p, c, n=4, lo=.2, hi=.8):
-    m = M()
-    for i in range(n): y = p.L + p.T * (lo + (hi - lo) * i / max(1, n - 1)); m.ball(.0095 * p.k, c, (0, y, p.surf(y, 0, .009)), (1, 1, .6), seg=8)
+    """Rimmed buttons with a recessed ring and a little glint."""
+    m = M(); cc = rgb(c)
+    for i in range(n):
+        y = p.L + p.T * (lo + (hi - lo) * i / max(1, n - 1)); z = p.surf(y, 0, 0) + .0115; r = .0105 * p.k
+        m.cyl(r, r * 1.04, .007, c, (0, y, z), (PI / 2, 0, 0), seg=12, bevel=.002)
+        m.torus(r * .6, .0026 * p.k, dark(cc, .78), (0, y, z + .0042), (PI / 2, 0, 0), seg=12, sides=5)
+        m.ball(.0028 * p.k, light(cc, .3), (0, y, z + .0046), seg=6)
     return p.skin_on(m, p.wt_torso)
+
 
 def belt(p, c, y=.1, buckle='gold', grow=.012):
-    yy = p.L + p.T * y; r = [q for q in p.rings]; k = p.k; w = p.sh * .84 + p.belly * .3 + grow; d = .108 * k * 1.02 + p.belly * .45 + grow
-    m = M().loft([(yy - .018 * k, w, d, 0, p.belly * .35), (yy + .018 * k, w, d, 0, p.belly * .35)], c, seg=24, curve=False, power=2.3)
-    if buckle: m.box(.05 * k, .044 * k, .014, buckle, (0, yy, d + p.belly * .35 + .003), bevel=.004)
+    """Leather belt with piped edges, loops, a framed buckle, prong and tip."""
+    yy = p.L + p.T * y; k = p.k; w = p.sh * .84 + p.belly * .3 + grow; d = .108 * k * 1.02 + p.belly * .45 + grow; cc = rgb(c); dk = dark(cc, .8)
+    m = M().loft([(yy - .019 * k, w, d, 0, p.belly * .35), (yy, w + .0015, d + .0015, 0, p.belly * .35), (yy + .019 * k, w, d, 0, p.belly * .35)], c, seg=26, curve=False, power=2.3)
+    for dy in (-.014 * k, .014 * k):
+        ring = [(math.sin(a) * w * 1.006, yy + dy, math.cos(a) * d * 1.006 + p.belly * .35) for a in np.linspace(0, 2 * PI, 30)[:-1]]
+        m.tube(ring, .0036 * k, dk, closed=True, curve=False, sides=5)
+    for a in (-1.3, -.78, -.3, .3, .78, 1.3, 2.45, -2.45):
+        x = math.sin(a) * (w + .003); z = math.cos(a) * (d + .003) + p.belly * .35
+        m.box(.016 * k, .056 * k, .011, dark(cc, .84), (x, yy, z), (0, a, 0), bevel=.003 * k)
+    if buckle:
+        zf = d + p.belly * .35 + .006; bw, bh = .058 * k, .05 * k
+        m.box(bw, bh, .015, buckle, (0, yy, zf), bevel=.006 * k)
+        m.box(bw * .6, bh * .56, .008, c, (0, yy, zf + .007), bevel=.0025 * k)
+        m.box(bw * .12, bh * .74, .010, light(buckle, .2), (.006 * k, yy, zf + .013), bevel=.002 * k)
+        m.box(.052 * k, .026 * k, .009, c, (.062 * k, yy - .001 * k, zf - .004), (0, 0, -.06), bevel=.003 * k)
+        m.box(.014 * k, .026 * k, .01, buckle, (.09 * k, yy - .003 * k, zf - .004), (0, 0, -.06), bevel=.0025 * k)
     return p.skin_on(m, p.wt_torso)
 
+
 def scarf(p, c, c2, tail=True):
-    k = p.k; y = p.L + p.T * .97; m = M(); n = 10
-    m.torus(.075 * k, .036 * k, c, (0, y + .012, .004), (.12, 0, 0), seg=20, sides=9, s=(1.05, 1, 1))
+    """Chunky knitted scarf with two wraps, a knot, fringed tails and knit ribbing."""
+    k = p.k; y = p.L + p.T * .97; m = M(); cc = rgb(c); cc2 = rgb(c2)
+    m.torus(.078 * k, .038 * k, c, (0, y + .008 * k, .006), (.12, 0, .03), seg=20, sides=8, s=(1.05, 1, .96))
+    m.torus(.084 * k, .034 * k, c, (0, y - .026 * k, .008), (-.06, 0, -.04), seg=20, sides=8, s=(1.04, 1, .92))
+    kx, ky, kz = .03 * k, y - .034 * k, .09 * k
+    m.ball(.04 * k, c, (kx, ky, kz), (1.0, .95, .82), seg=12)
     if tail:
-        for q, l in ((.5, .2), (-.35, .15)): m.tube([(q * .07 * k, y - .01, .085 * k), (q * .1 * k, y - l * .5 * k, p.surf(y - l * .5 * k, 0, .02)), (q * .12 * k, y - l * k, p.surf(y - l * k, 0, .022))], [.03 * k, .036 * k, .034 * k], c2, sides=8, flat=.45)
+        for q, l, wid in ((.62, .21, 1.0), (-.3, .16, .88)):
+            x0 = kx + q * .026 * k; endy = ky - l * k; pts, rad = [], []
+            for i in range(5):
+                u = i / 4; yy_ = ky + (endy - ky) * u; xx = x0 + q * .03 * k * u + .006 * k * math.sin(u * 4.2 + q)
+                zz = max(p.surf(yy_, min(abs(xx), p.sh * .6), .016 + .014 * u), .02); pts.append((xx, yy_, zz))
+            m.tube(pts, [.03 * k * wid, .036 * k * wid, .038 * k * wid, .04 * k * wid, .036 * k * wid], c2, sides=8, steps=2, flat=.42, up=(0, 0, 1))
+            ex, ey, ez = pts[-1]
+            for f in range(5):
+                fx = ex + (f - 2) * .015 * k * wid; fz = ez - abs(f - 2) * .006 * k
+                m.tube([(fx, ey, fz), (fx + .004 * k * (f - 2), ey - .028 * k, fz - .004 * k)], [.0045 * k, .002 * k], cc2 if f % 2 else cc, sides=5, steps=1)
+    def knit(q, n, col):
+        base = rgb(col); a = math.atan2(q[0], q[2] - .006); w = math.sin(a * 30 + q[1] * 46)
+        if w > .35: return mix(base, mix(base, 0xfff6e6, .32), .5)
+        if w < -.35: return mix(base, dark(base, .74), .48)
+        return col
+    m.paint(knit)
     return p.skin_on(m, 'spine')
 
 
@@ -364,9 +717,9 @@ def cast(f): CAST[f.__name__] = f; return f
 @cast
 def gaia():
     """Honey curls, star headband, navy dress full of little stars, pink watch, white tights, leopard high-tops."""
-    p = Person(1.24, R=.183, leg=.37, torso=.262, sh=.116, hip=.056, arm=.325, thick=.94, skin=0xf0ba92, girl=True, kid=True, jaw=1.03); navy = 0x3a3c74; c = [0xc98f49, 0xdba75d, 0xb87c3a, 0xe6b96f]; R, L, T = p.R, p.L, p.T
+    p = Person(1.24, R=.183, leg=.37, torso=.262, sh=.116, hip=.056, arm=.325, thick=.94, skin=0xf0ba92, girl=True, kid=True, jaw=1.03); p.plain = True; navy = 0x3a3c74; c = [0xc98f49, 0xdba75d, 0xb87c3a, 0xe6b96f]; R, L, T = p.R, p.L, p.T
     p.legs(None, sock=0xfaf4ea, sock_h=1.0); p.shoes(0xdca65a, WHITE, high=True, lace=WHITE, spots=0x5a3b27)
-    p.body(navy, -.12, 1.0, .006); p.skirt(navy, .24, .5, 1.85, .06, 9, hem=0x5457a0); p.arms(navy, .3, 1.16, cuff=0x5457a0)
+    p.body(navy, -.12, 1.0, .006); p.skirt(navy, .24, .5, 1.85, .06, 9, hem=0x5457a0, trim=dark(navy, .88)); p.arms(navy, .3, 1.16, cuff=0x5457a0)
     import random; g = random.Random(3)
     for i in range(15): y = L + T * g.uniform(.2, .86); x = g.uniform(-.078, .078); p.decal(M().star(g.uniform(.0085, .0145), .004, 0xf7dd62 if i % 3 else WHITE), x, y, .0105)
     st = M()
@@ -375,7 +728,7 @@ def gaia():
         st.star(g.uniform(.01, .017), .004, 0xf7dd62 if i % 3 else WHITE, (math.sin(a) * (w + .002), y0 + (y1 - y0) * u, math.cos(a) * (d + .002)), (0, a, 0))
     p.skin_on(st, p.wt_skirt(L + T * .24, L - L * .5))
     x = -p.sh; y = p.wry + .02; p.skin_on(M().torus(.034 * p.k, .011, 0xee5ea2, (x, y, .003), seg=16).box(.012, .03, .034, 0xee5ea2, (x - .037 * p.k, y, .003)).box(.006, .02, .024, WHITE, (x - .044 * p.k, y, .003)), 'foreR')
-    p.head(nose=.12, cheeks=1.1, blush=.75); p.face(eye=.125, brow=0x9a6a35, brow_w=.85, mouth=1.05, lash=True, lips=0xb4524d, eye_y=.03, freckles=True)
+    p.head(nose=.12, cheeks=1.1, blush=.75); p.face(eye=.125, brow=0x9a6a35, brow_w=.85, mouth=1.05, lash=True, lips=0xb4524d, eye_y=.03)
     # Hair: a full base, then corkscrew curls all round.
     p.cap_hair(c[0], .56, -.5, 1.07, side=.35)
     for i in range(17): a = .72 + i / 16 * (2 * PI - 1.44); p.curl(a, .62 + .12 * math.sin(i * 2), -.72 - .2 * abs(math.sin(i * 1.7)), .98, c[i % 4], thick=.125, coil=.14, turns=2.3, phase=i * 1.3, tilt=1.16)
@@ -390,7 +743,7 @@ def gaia():
 @cast
 def elian():
     """Pale blond hair down to the shoulders with a fringe, wave t-shirt, red and white striped shorts, turquoise trainers."""
-    p = Person(1.12, R=.184, leg=.355, torso=.262, sh=.116, hip=.056, arm=.32, thick=.95, skin=0xf4c4a0, kid=True, jaw=1.05); tee, c = 0x57555f, [0xf0d58c, 0xf8e4a8, 0xe3c274]; L, T = p.L, p.T
+    p = Person(1.12, R=.184, leg=.355, torso=.262, sh=.116, hip=.056, arm=.32, thick=.95, skin=0xf4c4a0, kid=True, jaw=1.05); p.plain = True; tee, c = 0x57555f, [0xf0d58c, 0xf8e4a8, 0xe3c274]; L, T = p.L, p.T
     p.legs(0xd6483f, .46, 1.12, cuff=WHITE, sock=WHITE, sock_h=.2, stripes=lambda q, x: (0xd6483f if int((math.atan2(q[0] - x, q[2]) + PI) / (2 * PI) * 14) % 2 else WHITE), flare=1.1)
     p.body(0xd6483f, -.14, .12, .006, seg=28, stripes=lambda q: (0xd6483f if int((q[0] + 1) / .021) % 2 else WHITE)); p.shoes(0x35b5ab, WHITE, lace=WHITE); p.body(tee, .04, 1.0, .011, .007); p.arms(tee, .4, 1.22, cuff=0x46444e)
     # A big turquoise wave on the chest.
