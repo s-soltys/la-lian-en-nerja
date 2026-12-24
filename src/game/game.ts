@@ -82,6 +82,8 @@ export class Game {
   /** A loud bang or alarm: birds leave and people turn round. */
   noise(x: number, z: number, r: number) { for (const b of this.birds) b.scare(x, z, r); for (const n of this.npcs) if (n.dist(x, z) < r) n.startled(x, z); }
   alarm(x: number, y: number, z: number) { fx.ring(x, y, z, 4, 0xf5a94e); for (const b of this.birds) b.scare(x, z, 9); this.npcs.find(n => n.id === 'agente')?.inspect(x, z + 3); }
+  /** People watch their step for a while after falling over something nobody put there on purpose. */
+  private slipped = new WeakMap<object, number>();
   /** Recent mischief, for people to gossip about. */
   readonly news: News[] = []; sweepTill = 0;
   tell(kind: 'steal' | 'smash' | 'fall' | 'bang', x: number, z: number, o: { slot?: number; who?: Npc; pic?: string } = {}) {
@@ -194,7 +196,7 @@ export class Game {
       // Brothers and sisters are fair game too.
       if ((p.def.splash || p.def.messy || p.def.paint) && !p.flungBy && t - p.thrownAt < 1.4 && p.speed > 2.4) for (const q of this.players) if (q.active && q.slot !== p.touchedBy && q.dist(x, z) < 0.5 + p.radius && y > q.pos.y && y < q.pos.y + 1.4) { if (p.def.paint) { q.rig.coat(p.def.paint, 14); this.mischief.messy(q, p.touchedBy, '🎨'); p.thrownAt = -99; } else this.smash(p); break; }
       if (p.dead) return;
-      if (p.def.slip && !p.pinned) for (const a of [...this.players, ...this.npcs]) if ((!a.isPlayer || (a as Player).active) && !a.ghost && a.rig.speed > 1 && a.dist(x, z) < 0.4 && Math.abs(a.pos.y - y) < 0.4) { p.body.setLinvel({ x: Math.sin(a.yaw) * 4, y: 3, z: Math.cos(a.yaw) * 4 }, true); (a as Player | Npc).slip(); if (a.isPlayer || p.touchedBy >= 0 || p.temp) T.done('slip', a.pos); if (!a.isPlayer) for (const q of this.players) if (q.active && q.dist(x, z) < 9) q.cry('risa', 5); break; }
+      if (p.def.slip && !p.pinned) for (const a of [...this.players, ...this.npcs]) if ((!a.isPlayer || (a as Player).active) && !a.ghost && a.rig.speed > 1 && a.dist(x, z) < 0.4 && Math.abs(a.pos.y - y) < 0.4 && (a.isPlayer || p.touchedBy >= 0 || p.temp || t - (this.slipped.get(a) ?? -99) > 80)) { this.slipped.set(a, t); p.body.setLinvel({ x: Math.sin(a.yaw) * 4, y: 3, z: Math.cos(a.yaw) * 4 }, true); (a as Player | Npc).slip(); if (a.isPlayer || p.touchedBy >= 0 || p.temp) T.done('slip', a.pos); if (!a.isPlayer) for (const q of this.players) if (q.active && q.dist(x, z) < 9) q.cry('risa', 5); break; }
       if (p.def.paint && p.speed > 2 && !p.pinned && Math.random() < 0.3) fx.splat(x, z, p.def.paint, 0.35);
       if (p.def.ball && t - this.goalAt > 3 && x > GOAL.x + p.radius * 0.6 && x < GOAL.x + 1.2 && Math.abs(z - GOAL.z) < GOAL.w / 2 && y < 3.5 && y > 1) { this.goalAt = t; audio.whistle(); this.players[p.touchedBy as 0 | 1]?.cry('gol', 0, '¡Goool!', true); fx.confetti(x, y + 0.5, z, 60); if (p.touchedBy >= 0) T.done('goal'); p.idle = 0; this.back = p; for (const n of this.npcs) if (n.dist(x, z) < 14 && !n.busy) n.react([{ anim: 'cheer', for: 1.6, say: '¡GOOOL!', voice: 'ola' }]); }
     }

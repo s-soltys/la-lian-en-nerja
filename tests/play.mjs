@@ -70,7 +70,7 @@ try {
   await put(0, -28, 16.4); await give(0, 'soap'); await wait(120); await press(page, L.throw); await wait(140); await press(page, L.throw, false); await check('foam'); await wait(1200); await page.screenshot({ path: '.shots/foam.png' });
   await npc('luis', '(n.stand(), n.at = 1, n.teleport(-21.6, 0.1, 12), 1)'); await put(0, -23.6, 13.6); await wait(2400); await shout(L.ola); await check('tray');
   // Ramón: take the chair away while he feeds the pigeons.
-  await npc('ramon', '(n.stand(), n.quest = null, n.errand = null, n.at = 1, n.teleport(-18.6, 0.1, 14), 1)'); await ev(() => { const c = ola.game.village.props.find(q => q.id === 'chair' && Math.abs(q.home.p.x + 16.58) < 0.1 && Math.abs(q.home.p.z - 11.6) < 0.1); c.body.setTranslation({ x: -12, y: 0.6, z: 16 }, true); }); await npc('ramon', '(n.at = 0, n.arrived = false, 1)'); await check('chair', 20000);
+  await npc('ramon', '(n.stand(), n.quest = null, n.errand = null, n.at = 1, n.teleport(-18.6, 0.1, 14), 1)'); await ev(() => { const c = ola.game.village.props.find(q => q.id === 'chair' && Math.abs(q.home.p.x + 16.58) < 0.1 && Math.abs(q.home.p.z - 11.6) < 0.1); c.body.setTranslation({ x: -12, y: 0.6, z: 16 }, true); c.touchedBy = 0; }); await npc('ramon', '(n.at = 0, n.arrived = false, 1)'); await check('chair', 20000);
   for (let k = 0; k < 3; k++) { await put(0, -36.6 + k * 0.6, 17); await give(0, ['giftBlue', 'giftRed', 'giftPink'][k], 'q.home.p.z > 20'); await wait(100); await tap(page, L.grab); await wait(400); } await check('tree');
   // Balcón de Europa.
   await put(0, -18.6, 22.4, Math.PI / 2); await wait(200); await stick('L', 1, 0); await wait(2400); await stick('L', 0, 0); await check('piano');

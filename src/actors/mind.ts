@@ -81,7 +81,7 @@ export class Mind {
     const d = n.dist(x, z), sees = d < 3 || Math.abs(angDiff(n.yaw, Math.atan2(x - n.pos.x, z - n.pos.z))) < 1.4; if (!sees) return false; const kid = slot >= 0 ? g.players[slot as 0 | 1] : undefined;
     if (kind === 'steal' && d < 8 && Math.random() < (N.strict ?? 0)) { if (slot >= 0) this.feel(slot, -0.3); n.react([{ anim: 'point', for: 1.3, say: `¡${KID[slot] ?? ''}${o.pic ?? '❗'}!`, voice: 'oye', face: kid }]); if (o.who && !o.who.busy && !o.who.quest) o.who.warned(slot); return true; }
     if (kind === 'fall' && d < 9 && o.who) {
-      if (Math.random() < (N.kind ?? 0)) { const w = o.who; n.go(w.pos.x + 0.7, w.pos.z + 0.4, 3, 7, () => { n.react([{ anim: 'reach', for: 1.1, say: '🥺', voice: 'caer', face: w }, { anim: 'idle', for: 0.6, face: w }]); if (!w.quest) w.react([{ anim: 'shrug', for: 0.9, say: '😅', voice: 'gracias', face: n }]); }); return true; }
+      if (Math.random() < (N.kind ?? 0)) { const w = o.who; n.go(w.pos.x + 0.7, w.pos.z + 0.4, 3, 7, () => { n.react([{ anim: 'reach', for: 1.1, say: '🥺', voice: 'bien', face: w }, { anim: 'idle', for: 0.6, face: w }]); if (!w.quest) w.react([{ anim: 'shrug', for: 0.9, say: '😅', voice: 'gracias', face: n }]); }); return true; }
       if (Math.random() < (N.funny ?? 0)) { n.react([{ anim: 'laugh', for: 1.8, say: '😂', voice: 'hoho', face: o.who }]); if (slot >= 0) this.feel(slot, 0.3); return true; }
     }
     if (kind === 'smash' && d < 9) {

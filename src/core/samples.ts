@@ -14,7 +14,7 @@ export const STATION: Record<Song, string> = { rumba: '🎸 Rumba', salsa: '🎺
 /** Recorded voices, sounds and songs. Everything is optional: until a file has arrived the synthesised sound plays instead. */
 export class Samples {
   private lines: Record<string, Line[]> = {}; private marks: Record<string, [number, number]> = {}; private packed = new Map<string, Promise<ArrayBuffer>>(); private open = new Map<string, AudioBuffer>(); private busy = new Set<string>();
-  private last = new Map<string, string>(); private mouth = new Map<string, { g: GainNode; s: AudioBufferSourceNode; until: number }>(); private callAt = 0;
+  private last = new Map<string, string>(); private mouth = new Map<string, { g: GainNode; s: AudioBufferSourceNode; until: number }>(); private callAt = 0; private hmAt = 0;
   private ctx?: AudioContext; private out!: AudioNode; private loops = new Map<string, GainNode>();
   /** The index files are tiny and come with the game, so bubbles always show what will be said. */
   async index() {
@@ -38,12 +38,12 @@ export class Samples {
   private find(who: string, text: string, kind?: string, alone = false): Line | null {
     const L = this.lines[who]; if (!L) return null; const w = plain(text);
     if (w) { const f = L.find(l => plain(l[1]) === w) ?? L.find(l => plain(l[1]).startsWith(w)) ?? (w.length > 3 ? L.find(l => l[0] === 'own' && plain(l[1]).split(' ')[0] === w.split(' ')[0] && w.split(' ')[0].length > 3) : undefined); if (f) return f; }
-    if (!kind) return null; const all = L.filter(l => l[0] === kind && !(alone && NAMES.test(l[1]))); if (!all.length) return null; const now = performance.now(), fresh = all.filter(l => l[1] !== this.last.get(who + kind) && now - (this.said.get(l[1]) ?? -9e9) > 5000); const l = pick(fresh.length ? fresh : all); this.last.set(who + kind, l[1]); this.said.set(l[1], now); return l;
+    if (!kind) return null; let all = L.filter(l => l[0] === kind && !(alone && NAMES.test(l[1]))); if (!all.length && kind.startsWith('ola')) all = L.filter(l => l[0] === 'ola'); if (!all.length) return null; const now = performance.now(), fresh = all.filter(l => l[1] !== this.last.get(who + kind) && now - (this.said.get(l[1]) ?? -9e9) > 5000); const l = pick(fresh.length ? fresh : all); this.last.set(who + kind, l[1]); this.said.set(l[1], now); return l;
   }
   /** Speak. Gives back the words for the bubble, or null if there is no recording. */
   say(who: string, text: string, kind: string | undefined, vol: number, pan: number, ambient = false, alone = false): Said | null {
     const l = this.find(who, text, kind, alone); if (!l) return null; const pics = LETTERS.test(text) ? text.replace(/[\p{L}¡!¿?.,…'’\s]+/gu, ' ').trim() : text, said = { text: `${l[1]} ${pics}`.trim(), len: l[3] };
-    if (!this.ctx || vol < 0.03) return said; const t = this.ctx.currentTime; if (ambient) { if (t < this.callAt) return null; this.callAt = t + 3.2; }
+    if (!this.ctx || vol < 0.03) return said; const t = this.ctx.currentTime; if (kind === 'hm' && !ambient) { if (t < this.hmAt) return null; this.hmAt = t + 9; } else if (ambient || kind === 'chat') { if (t < this.callAt) return null; this.callAt = t + 4; } // people talk to themselves in turns
     const b = this.need('voz/' + who); if (!b) return said; const old = this.mouth.get(who); if (old && old.until > t) { old.g.gain.setTargetAtTime(0, t, 0.03); old.s.stop(t + 0.15); }
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); s.buffer = b; g.gain.value = vol; p.pan.value = clamp(pan, -0.7, 0.7); s.connect(g).connect(p).connect(this.out); s.start(t, l[2] - 0.02, l[3] + 0.06); this.mouth.set(who, { g, s, until: t + l[3] }); return said;
   }

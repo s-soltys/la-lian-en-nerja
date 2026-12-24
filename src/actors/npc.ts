@@ -56,7 +56,7 @@ export class Npc extends Actor {
     if (id === this.toolId) return; if (this.tool) { this.rig.hold.remove(this.tool); this.tool = null; } this.toolId = id; if (!id) return;
     this.tool = part(id); const t = (DEFS[id] as { turn?: number[] }).turn; if (t) this.tool.rotation.set(t[0], t[1], t[2]); this.rig.hold.add(this.tool);
   }
-  stand() { this.setTool(); if (this.seated) { this.seated.unpin(); this.seated = null; } if (this.ghost && !this.script) { this.setGhost(false); const [x, z] = this.steps[this.at].at, ok = walkable(this.pos.x, this.pos.z); this.teleport(ok ? this.pos.x : x, Math.max(this.pos.y, floorAt(ok ? this.pos.x : x, ok ? this.pos.z : z, -9)) + 0.03, ok ? this.pos.z : z); } this.arrived = false; this.settled = false; }
+  stand() { this.setTool(); if (this.seated) { this.seated.unpin(); this.seated.touchedBy = -1; this.seated = null; } if (this.ghost && !this.script) { this.setGhost(false); const [x, z] = this.steps[this.at].at, ok = walkable(this.pos.x, this.pos.z); this.teleport(ok ? this.pos.x : x, Math.max(this.pos.y, floorAt(ok ? this.pos.x : x, ok ? this.pos.z : z, -9)) + 0.03, ok ? this.pos.z : z); } this.arrived = false; this.settled = false; }
 
   /** Walk towards a spot. True once there. */
   goTo(x: number, z: number, speed: number, near = 0.35): boolean {
@@ -109,6 +109,7 @@ export class Npc extends Actor {
   private sitOn(c: Prop): boolean {
     if (!this.seated && !this.settled) {
       this.settled = true;
+      if (c.touchedBy < 0 && !c.holder && c.away > 0.05) c.goHome(); // he nudged it himself, getting up
       if (c.holder || c.away > 0.5 || c.speed > 1.5) { this.turn(c.home.q.y > 0 ? Math.PI / 2 : -Math.PI / 2, 99); this.game.tasks.done('chair', this.pos); this.tumble(c); return false; }
       this.seated = c; c.body.setTranslation(c.home.p, true); c.body.setRotation(c.home.q, true); c.snap(); c.pin(); this.setGhost(true);
       this.yaw = 2 * Math.atan2(c.home.q.y, c.home.q.w); this.teleport(c.home.p.x, c.home.p.y - c.half + SEAT - this.rig.legLen * 0.56, c.home.p.z); this.game.mischief.sat(this);

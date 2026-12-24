@@ -20,6 +20,8 @@ const SWEETS: PropId[] = ['lollipop', 'cupcake', 'candyfloss', 'turron', 'lollip
 /** Slapstick: everything that squirts, spills, pops, topples or makes a rude noise. */
 export class Mischief {
   private spills: { x: number; y: number; z: number; till: number; mesh: THREE.Object3D }[] = []; private jets: { x: number; y: number; z: number; till: number; wash: number }[] = []; private rockets = new Map<Prop, number>(); private kegs = new Map<Prop, number>(); private shaken = new WeakMap<Prop, number>(); private toots = new WeakMap<Prop, number>(); private rakes = new Map<Prop, { t: number; yaw: number; x: number; z: number; y: number }>();
+  /** Grown-ups learn from a rake, for a while. */
+  private struck = new WeakMap<Actor, number>(); private trod = new WeakMap<Actor, number>();
   constructor(private g: Game) {}
   private get v() { return this.g.village; }
   private *people(): Generator<Player | Npc> { for (const p of this.g.players) if (p.active) yield p; yield* this.g.npcs; }
@@ -104,8 +106,8 @@ export class Mischief {
     }
     // Rakes, cushions and spilt marbles under people's feet.
     for (const o of this.v.props) {
-      if (o.id === 'whoopee' && !o.holder) { for (const a of this.people()) if (!a.ghost && a.grounded && a.rig.speed > 0.7 && a.dist(o.pos.x, o.pos.z) < (a.isPlayer ? 0.36 : 0.62) && Math.abs(a.pos.y - o.pos.y) < 0.5) { this.embarrass(o, a); break; } }
-      else if (o.id === 'rake' && !o.holder && !this.rakes.has(o)) { const q = o.body.rotation(); Q.set(q.x, q.y, q.z, q.w); V.set(0.62, 0, 0).applyQuaternion(Q); const hx = o.pos.x + V.x, hz = o.pos.z + V.z; for (const a of this.people()) if (!a.ghost && a.grounded && a.rig.speed > 0.7 && a.dist(hx, hz) < (a.isPlayer ? 0.36 : 0.6) && Math.abs(a.pos.y - o.pos.y) < 0.5) { this.rakes.set(o, { t: 0, yaw: Math.atan2(-V.z, V.x), x: hx, z: hz, y: o.pos.y }); o.take(NOBODY); audio.rec.fx('rake', 0.9 * this.loud(hx, hz)); this.pop(a, { t: 0 }); if (!a.isPlayer) g.tasks.done('slip', a.pos); break; } }
+      if (o.id === 'whoopee' && !o.holder) { for (const a of this.people()) if (!a.ghost && a.grounded && a.rig.speed > 0.7 && a.dist(o.pos.x, o.pos.z) < (a.isPlayer ? 0.36 : 0.62) && Math.abs(a.pos.y - o.pos.y) < 0.5 && (a.isPlayer || t - (this.trod.get(a) ?? -99) > 25)) { this.trod.set(a, t); this.embarrass(o, a); break; } }
+      else if (o.id === 'rake' && !o.holder && !this.rakes.has(o)) { const q = o.body.rotation(); Q.set(q.x, q.y, q.z, q.w); V.set(0.62, 0, 0).applyQuaternion(Q); const hx = o.pos.x + V.x, hz = o.pos.z + V.z; for (const a of this.people()) if (!a.ghost && a.grounded && a.rig.speed > 0.7 && t - (this.struck.get(a) ?? -99) > (a.isPlayer ? 1.2 : 30) && a.dist(hx, hz) < (a.isPlayer ? 0.36 : 0.6) && Math.abs(a.pos.y - o.pos.y) < 0.5) { this.struck.set(a, t); this.rakes.set(o, { t: 0, yaw: Math.atan2(-V.z, V.x), x: hx, z: hz, y: o.pos.y }); o.take(NOBODY); audio.rec.fx('rake', 0.9 * this.loud(hx, hz)); this.pop(a, { t: 0 }); if (!a.isPlayer && o.touchedBy >= 0) g.tasks.done('slip', a.pos); break; } }
       else if (o.knock > 0) {
         const k = o.knock; o.knock = 0; if (o.touchedBy < 0) continue;
         if (o.id === 'fizz' && k > 3 && !this.rockets.has(o)) this.launch(o, 1.8); else if (o.id === 'keg' && k > 3.4 && !(this.kegs.get(o)! > 0)) { this.kegs.set(o, 3); audio.rec.fx('clang', 0.7); audio.rec.fx('foam', 0.6); } else if (o.id === 'pillow' && k > 3) this.feathers(o.pos.x, o.pos.y, o.pos.z);
