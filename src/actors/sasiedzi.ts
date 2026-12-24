@@ -3,7 +3,7 @@ import { rand } from '../core/model';
 import type { Game } from '../game/game';
 import { fx } from '../game/fx';
 import { COOP, LOFT, PICNIC, SLEIGH, TREE } from '../world/map';
-import { HILL, RINK } from '../world/ziemia';
+import { HILL, RINK, indoors } from '../world/ziemia';
 import type { Cast, Npc, Step } from './npc';
 
 const N = Math.PI, S = 0, E = Math.PI / 2, W = -Math.PI / 2;
@@ -22,7 +22,9 @@ function player(g: Game, f: Pitch) {
 const beside = (g: Game, id: string, off: number) => (n: Npc) => { const a = g.npcs.find(q => q.id === id)!, x = a.pos.x + Math.cos(a.yaw) * off, z = a.pos.z - Math.sin(a.yaw) * off, d = n.dist(x, z); if (d > 0.7) { n.goTo(x, z, d > 3 ? 3 : 2.1, 0.5); n.rig.anim = 'idle'; } else { n.turn(a.yaw, 4); n.rig.anim = a.rig.anim; } return true; };
 /** Everybody in the winter level. */
 export function neighbours(g: Game): Cast[] {
-  const chairs = g.village.props.filter(p => p.id === 'chair'), chair = (x: number, z: number) => chairs.find(c => Math.hypot(c.home.p.x - x, c.home.p.z - z) < 0.3)!;
+  /** A step inside the house, by its plan. */
+  const home = (x: number, z: number, face: number, s: Omit<Step, 'at' | 'face'>): Step => ({ ...s, at: indoors(x, z), face });
+  const chairs = g.village.props.filter(p => p.id === 'chair'), seat = (x: number, z: number) => chair(...indoors(x, z)), chair = (x: number, z: number) => chairs.find(c => Math.hypot(c.home.p.x - x, c.home.p.z - z) < 0.3)!;
   const grain = (n: Npc) => { if (Math.random() < 0.08) fx.bit(n.pos.x, n.pos.y + 0.8, n.pos.z + 0.4, rand(-1, 1), 1, 1.5, 0xf0c457, 0.03, 0.8); };
   const snow = (n: Npc) => { if (Math.random() < 0.1) fx.bit(n.pos.x + Math.sin(n.yaw) * 0.7, n.pos.y + 0.3, n.pos.z + Math.cos(n.yaw) * 0.7, rand(-1.4, 1.4), 2, rand(-1, 1), 0xfafcff, 0.06, 0.8); };
   const shovel = (x: number, z: number, face: number, t = 9): Step => ({ at: [x, z], face, do: 'sweep', for: t, tool: 'lopata', tick: snow, say: '❄️' });
@@ -30,22 +32,22 @@ export function neighbours(g: Game): Cast[] {
     // The household.
     { id: 'dziadek', look: 'dziadek', voice: [112, 0.94], at: [6.6, 34], speed: 0.95, steps: [
       { at: [LOFT.x - 1.4, LOFT.z + 2.8], face: N, do: 'reach', for: 9, say: 'Gołąbki moje! 🕊️', tick: grain }, { at: [6.2, 35], chair: chair(5.6, 34.4), do: 'read', for: 14, tool: 'newspaper' }, { at: [COOP.x + 0.4, COOP.z + 2.6], face: S, do: 'reach', for: 8, say: 'Cip, cip, cip! 🐔', tick: grain },
-      { at: [-9.5, 16.5], chair: chair(-10.4, 16.45), do: 'read', for: 16, tool: 'newspaper', say: '📰' }, { at: [9, 27], face: S, do: 'think', for: 6, say: '🔧❓' }] },
-    { id: 'babcia', look: 'babcia', voice: [205, 1.05], at: [-6.2, 14.6], speed: 0.95, steps: [
-      { at: [-6, 14.2], face: E, do: 'cook', for: 13, say: 'Pierogi! 🥟' }, { at: [-8.8, 13.4], face: W, do: 'call', for: 6, say: 'Obiad na stole! 🍲' }, { at: [-6, 16.2], face: E, do: 'cook', for: 9, say: '🍩' }, { at: [-5.2, 5.3], face: E, do: 'knit', for: 14, seat: 0.55, say: '🧶' }, { at: [2.2, 13.6], face: E, do: 'sweep', for: 8, tool: 'broom' }, { at: [0.6, 19.2], face: S, do: 'call', for: 6, say: 'Czapki na głowy! 🧤' }] },
-    { id: 'szymon', look: 'szymon', voice: [135, 1], at: [-9.4, 4], steps: [
-      { at: [-7.15, 2], face: S, do: 'guitar', for: 18, seat: 0.52, tool: 'guitar', say: '🎶' }, { at: [-9.9, 2.4], face: N, do: 'think', for: 7, say: '💡' }, { at: [5.2, 4.9], face: E, do: 'clap', for: 7, say: '👏' }, shovel(-9.4, 20.8, W), { at: [-6.6, 27.4], face: E, do: 'cheer', for: 6, say: 'Bitwa na śnieżki! ❄️' }, { at: [-15.4, 22.6], face: W, do: 'cheer', for: 5, say: '🏀' }] },
-    { id: 'hektor', look: 'hektor', voice: [115, 0.98], at: [7.6, 5], steps: [
-      { at: [4.2, 5.2], face: S, do: 'cook', for: 11, say: 'Budujemy wieżę! 🧱' }, { at: [11.2, 5.1], face: W, do: 'read', for: 14, seat: 0.55, tool: 'book', say: '📖' }, { at: [8, 3.8], face: W, do: 'laugh', for: 7, say: '🦖' }, { at: [6.5, 5.7], face: N, do: 'clap', for: 7, say: '🚂' }, { at: [7.4, 2.4], face: S, do: 'dance', for: 6, say: '🎶' }] },
-    { id: 'marta', look: 'marta', voice: [212, 1.06], at: [9.2, 4.4], steps: [{ at: [9.8, 4], face: W, do: 'baby', for: 11, say: '👶💤' }, { at: [6.2, 12.75], face: S, do: 'baby', for: 16, seat: 0.55, say: '💛' }, { at: [0.8, 14.4], face: E, do: 'baby', for: 7, say: '🎄' }, { at: [2.4, 4.4], face: E, do: 'baby', for: 8 }],
+      home(-9.5, 16.5, S, { chair: seat(-10.4, 16.45), do: 'read', for: 16, tool: 'newspaper', say: '📰' }), { at: [9, 27], face: S, do: 'think', for: 6, say: '🔧❓' }] },
+    { id: 'babcia', look: 'babcia', voice: [205, 1.05], at: indoors(-6.2, 14.6), speed: 0.95, steps: [
+      home(-6, 14.2, E, { do: 'cook', for: 13, say: 'Pierogi! 🥟' }), home(-8.8, 13.4, W, { do: 'call', for: 6, say: 'Obiad na stole! 🍲' }), home(-6, 16.2, E, { do: 'cook', for: 9, say: '🍩' }), home(-5.2, 5.3, E, { do: 'knit', for: 14, seat: 0.55, say: '🧶' }), home(2.2, 13.6, E, { do: 'sweep', for: 8, tool: 'broom' }), { at: [-11.6, 9.2], face: W, do: 'call', for: 6, say: 'Czapki na głowy! 🧤' }] },
+    { id: 'szymon', look: 'szymon', voice: [135, 1], at: indoors(-9.4, 4), steps: [
+      home(-7.15, 2, S, { do: 'guitar', for: 18, seat: 0.52, tool: 'guitar', say: '🎶' }), home(-9.9, 2.4, N, { do: 'think', for: 7, say: '💡' }), home(5.2, 4.9, E, { do: 'clap', for: 7, say: '👏' }), shovel(-13.4, 14, N), { at: [-6.6, 27.4], face: E, do: 'cheer', for: 6, say: 'Bitwa na śnieżki! ❄️' }, { at: [-15.4, 22.6], face: W, do: 'cheer', for: 5, say: '🏀' }] },
+    { id: 'hektor', look: 'hektor', voice: [115, 0.98], at: indoors(7.6, 5), steps: [
+      home(4.2, 5.2, S, { do: 'cook', for: 11, say: 'Budujemy wieżę! 🧱' }), home(11.2, 5.1, W, { do: 'read', for: 14, seat: 0.55, tool: 'book', say: '📖' }), home(8, 3.8, W, { do: 'laugh', for: 7, say: '🦖' }), home(6.5, 5.7, N, { do: 'clap', for: 7, say: '🚂' }), home(7.4, 2.4, S, { do: 'dance', for: 6, say: '🎶' })] },
+    { id: 'marta', look: 'marta', voice: [212, 1.06], at: indoors(9.2, 4.4), steps: [home(9.8, 4, W, { do: 'baby', for: 11, say: '👶💤' }), home(6.2, 12.75, S, { do: 'baby', for: 16, seat: 0.55, say: '💛' }), home(0.8, 14.4, E, { do: 'baby', for: 7, say: '🎄' }), home(2.4, 4.4, E, { do: 'baby', for: 8 })],
       onOla: (n, p, d, mega) => { if (d < (mega ? 9 : 5)) { g.coo(!mega, n.pos); if (!mega && !n.busy) { n.react([{ anim: 'baby', for: 1.8, say: '¡Mira, Dafne! 💛', voice: 'ola', face: p }]); return true; } } return false; } },
     // Visitors, in and out of the house all day.
-    { id: 'tomek', look: 'tomek', voice: [108, 0.95], at: [2.4, 14.2], steps: [
-      { at: [2, 14.7], chair: chair(2.8, 15.5), do: 'laugh', for: 10, say: '😄' }, { at: [2, 14.7], chair: chair(2.8, 15.5), do: 'chat', for: 8, say: '💬' }, { at: [1.6, 23.4], face: S, do: 'idle', for: 7, say: 'Ale mróz! 🥶' }, shovel(3, 25.4, S), { at: [8.5, 15.6], face: E, do: 'idle', for: 8, say: '📺' }, { at: [-5.4, -2.6], face: N, do: 'crossed', for: 7, say: '🏠' }] },
-    { id: 'sylwia', look: 'sylwia', voice: [202, 1.04], at: [1.4, 13.6], steps: [
-      { at: [1.6, 14.4], chair: chair(4, 15.5), do: 'chat', for: 12, say: '☕' }, { at: [-7.6, 14.8], face: W, do: 'clap', for: 7, say: '🥟😋' }, { at: [-4.6, 24.6], face: S + 0.6, do: 'photo', for: 7, say: '📸' }, { at: [5, 35.6], face: E, do: 'cheer', for: 6, say: '🐔' }, { at: [9.4, 16.8], face: N, do: 'cheer', for: 7, say: '🎄' }] },
-    { id: 'natalia', look: 'natalia', voice: [210, 1.06], at: [-3, 8.2], speed: 1.15, steps: [
-      { at: [7, 3.2], face: S, do: 'cheer', for: 8, say: 'Pobawimy się? 🧸' }, { at: [-14.6, 31], face: W, do: 'photo', for: 7, say: '📸' }, { at: [-5.6, 34.2], face: S, do: 'dance', for: 8, say: '🎶' }, { at: [-1, 24], face: S, do: 'cheer', for: 6, say: 'Lepimy bałwana! ⛄' }, { at: [4.6, 14.4], face: E, do: 'chat', for: 8, say: '💬' }] },
+    { id: 'tomek', look: 'tomek', voice: [108, 0.95], at: indoors(2.4, 14.2), steps: [
+      home(2, 14.7, S, { chair: seat(2.8, 15.5), do: 'laugh', for: 10, say: '😄' }), home(2, 14.7, S, { chair: seat(2.8, 15.5), do: 'chat', for: 8, say: '💬' }), { at: [-13.4, 7.4], face: W, do: 'idle', for: 7, say: 'Ale mróz! 🥶' }, shovel(3, 25.4, S), home(8.5, 15.6, E, { do: 'idle', for: 8, say: '📺' }), { at: [-5.4, -2.6], face: N, do: 'crossed', for: 7, say: '🏠' }] },
+    { id: 'sylwia', look: 'sylwia', voice: [202, 1.04], at: indoors(1.4, 13.6), steps: [
+      home(1.6, 14.4, S, { chair: seat(4, 15.5), do: 'chat', for: 12, say: '☕' }), home(-7.6, 14.8, W, { do: 'clap', for: 7, say: '🥟😋' }), { at: [-4.6, 24.6], face: S + 0.6, do: 'photo', for: 7, say: '📸' }, { at: [5, 35.6], face: E, do: 'cheer', for: 6, say: '🐔' }, home(9.4, 16.8, N, { do: 'cheer', for: 7, say: '🎄' })] },
+    { id: 'natalia', look: 'natalia', voice: [210, 1.06], at: indoors(-3, 8.2), speed: 1.15, steps: [
+      home(7, 3.2, S, { do: 'cheer', for: 8, say: 'Pobawimy się? 🧸' }), { at: [-14.6, 31], face: W, do: 'photo', for: 7, say: '📸' }, { at: [-5.6, 34.2], face: S, do: 'dance', for: 8, say: '🎶' }, { at: [-1, 24], face: S, do: 'cheer', for: 6, say: 'Lepimy bałwana! ⛄' }, home(4.6, 14.4, E, { do: 'chat', for: 8, say: '💬' })] },
     // Neighbours.
     { id: 'halina', look: 'halina', voice: [208, 1.05], at: [-30.4, 11], calm: true, steps: [{ at: [-30.4, 10.9], face: S, do: 'call', for: 10, say: 'Pączki, gorące pączki! 🍩' }, { at: [-36, 10.9], face: S, do: 'call', for: 9, say: 'Bombki, świeczki! 🎄' }, { at: [-33.4, 15.4], face: E, do: 'chat', for: 7, say: '💬' }] },
     { id: 'zbyszek', look: 'zbyszek', voice: [116, 0.97], at: [20, -2.9], speed: 0.95, steps: [shovel(21, -3, E, 11), shovel(25, -3, W, 9), { at: [13.6, -3], face: W, do: 'chat', for: 8, say: '💬' }, { at: [36, -3], face: N, do: 'crossed', for: 7, say: '🤔' }] },

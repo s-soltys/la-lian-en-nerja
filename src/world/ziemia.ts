@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { clamp, smooth } from '../core/model';
 
 /** The lie of the land of the winter level: heights, and what covers the ground, all worked out from a few shapes. */
-export const HOUSE = { x0: -12, x1: 12, z0: 0, z1: 18, y: 0.6 };
+export const HOUSE = { x0: -10.5, x1: 13.5, z0: 0, z1: 18, y: 0.6 };
+/** The rooms are laid out as on the plan of the house, x -12..12 and z 0..18 with the front door on the left. This puts a spot of the plan where it stands in the village. */
+export const indoors = (x: number, z: number): [number, number] => [x + 1.5, z];
+/** In front of the door: a landing from z0 to z1, then steps down to z2. Street to the right, pigeons and hens to the left. */
+export const STEPS = { x0: -12.45, x1: -10.65, z0: 6.6, z1: 9.8, z2: 12.3 };
 export const ROAD = { z0: -11, z1: -4.5 }, OVAL = { x: 12, z: -38, half: 18, r: 17.5, lane: 5 }, HILL = { x: -51, z: -43, r: 14.5, h: 4.7 }, RINK = { x: -46, z: 27, rx: 11.5, rz: 7.5 };
 
 // Distances in metres, positive inside.
@@ -12,9 +16,9 @@ const pill = (x: number, z: number, r: number) => r - Math.hypot(Math.max(0, Mat
 const hash = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
 const vn = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 
-const asphalt = (x: number, z: number) => Math.max(box(x, z, -200, 200, ROAD.z0, ROAD.z1), box(x, z, -17.4, -13.2, -5, 27), box(x, z, -49.2, -45, -17.4, -10));
+const asphalt = (x: number, z: number) => Math.max(box(x, z, -200, 200, ROAD.z0, ROAD.z1), box(x, z, -20.6, -16.4, -5, 27), box(x, z, -49.2, -45, -17.4, -10));
 const garage = (x: number, z: number) => box(x, z, 5.4, 11.6, 18, 28.4);
-const paving = (x: number, z: number) => Math.max(box(x, z, -200, 200, -13.5, -1.5), box(x, z, -13.6, -4.4, 18, 21.4), box(x, z, -4.6, 5.2, 18, 22.6), box(x, z, 4.8, 6.9, 22, 31), box(x, z, 5.2, 11.8, 17.4, 30.2), box(x, z, -42, -24.5, -2, 13.6), box(x, z, -42, -25, -17, -13), box(x, z, -3.4, 3.4, -21, -13), box(x, z, 24, 30, -21, -13));
+const paving = (x: number, z: number) => Math.max(box(x, z, -200, 200, -13.5, -1.5), box(x, z, -14.2, -12.6, -2, 13), box(x, z, -14.2, -10.4, 12, 14.8), box(x, z, -12.6, -10.7, 14, 21), box(x, z, -16.8, 5.4, 19.4, 21.4), box(x, z, 4.8, 6.9, 21, 31), box(x, z, 5.2, 11.8, 17.4, 30.2), box(x, z, -42, -24.5, -2, 13.6), box(x, z, -42, -25, -17, -13), box(x, z, -3.4, 3.4, -21, -13), box(x, z, 24, 30, -21, -13));
 const track = (x: number, z: number) => Math.min(pill(x, z, OVAL.r), -pill(x, z, OVAL.r - OVAL.lane));
 const turf = (x: number, z: number) => box(x, z, -8, 32, -48.5, -27.5);
 const forest = (x: number, z: number) => Math.max(box(x, z, -200, -28.5, -200, -27), box(x, z, -200, -50, -200, -15.4)) + (vn(x * 0.35, z * 0.35) - 0.5) * 2;
@@ -23,7 +27,7 @@ const ice = (x: number, z: number) => oval(x, z, RINK.x, RINK.z, RINK.rx, RINK.r
 
 /** How deep into a patch of snow a spot is. Swept ground keeps little of it, the forest keeps most. */
 function snow(x: number, z: number) {
-  const house = Math.max(box(x, z, HOUSE.x0, HOUSE.x1, HOUSE.z0, HOUSE.z1), garage(x, z), box(x, z, -2.4, 4.3, 18, 20.4)); if (house > 0.1) return -1;
+  const house = Math.max(box(x, z, HOUSE.x0, HOUSE.x1, HOUSE.z0, HOUSE.z1), garage(x, z), box(x, z, STEPS.x0, STEPS.x1, STEPS.z0, STEPS.z2)); if (house > 0.1) return -1;
   let k = 0.5; const mix = (d: number, to: number, w = 1) => { k += (to - k) * clamp(d / w + 0.5); };
   mix(forest(x, z), 0.4, 3); mix(box(x, z, -200, 200, -15.4, -13.5), 0.34); mix(pill(x, z, OVAL.r), 0.56); mix(turf(x, z), 0.54); mix(track(x, z), 0.65); mix(paving(x, z), 0.62); mix(asphalt(x, z), 0.72); mix(ice(x, z), 0.69); mix(soil(x, z), 0.52); mix(HILL.r - 2 - Math.hypot(x - HILL.x, z - HILL.z), 0.24, 3);
   if (x > 60 || x < -70 || z > 48 || z < -62) k = Math.min(k, 0.42);
@@ -34,7 +38,7 @@ export const onIce = (x: number, z: number) => ice(x, z) > 0.2;
 export const inWoods = (x: number, z: number) => forest(x, z) > 0;
 
 function height(x: number, z: number, edge: number): number {
-  if (x >= -11.5 && x <= 11.5 && z >= 0.5 && z <= 17.5) return HOUSE.y;
+  if (x >= HOUSE.x0 + 0.5 && x <= HOUSE.x1 - 0.5 && z >= HOUSE.z0 + 0.5 && z <= HOUSE.z1 - 0.5) return HOUSE.y;
   if (x >= 5.5 && x <= 11.5 && z >= 18.5 && z <= 28.5) return -0.42 * clamp((28.5 - z) / 3.5);
   let y = 0; const f = clamp(forest(x, z) / 3) * clamp(edge / 4); if (f > 0) y += (vn(x * 0.22, z * 0.22) - 0.25) * 0.7 * f;
   const d = Math.hypot(x - HILL.x, z - HILL.z); y += HILL.h * smooth(HILL.r, 2, d) * clamp(edge / 4);

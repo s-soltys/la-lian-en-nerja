@@ -11,6 +11,7 @@ import { PIER, SLEIGH } from '../world/map';
 import { geo, meta, part, repaint } from '../world/assets';
 import { MAT } from '../core/look';
 import { POND, SEA, heightAt } from '../world/terrain';
+import { STEPS } from '../world/ziemia';
 import type { Controls } from '../core/input';
 import type { Player } from './player';
 import type { Ride } from './rides';
@@ -41,7 +42,7 @@ abstract class Beast {
     this.vel.x = damp(this.vel.x, wx, 8, STEP); this.vel.y = damp(this.vel.y, wz, 8, STEP); return d <= near;
   }
   protected move(turn = 9) {
-    this.pos.x += this.vel.x * STEP; this.pos.z += this.vel.y * STEP; this.pos.y = heightAt(this.pos.x, this.pos.z); if (PL && this.pos.z > 17.4 && this.pos.z < 20.4 && this.pos.x > -5 && this.pos.x < 4.4) this.pos.y = Math.max(this.pos.y, Math.min(0.62, (this.pos.x + 4.6) * 0.24)); if (Math.abs(this.pos.x - PIER.x) < PIER.w / 2 && this.pos.z > PIER.z0) this.pos.y = Math.max(this.pos.y, PIER.y);
+    this.pos.x += this.vel.x * STEP; this.pos.z += this.vel.y * STEP; this.pos.y = heightAt(this.pos.x, this.pos.z); if (PL && this.pos.x > STEPS.x0 && this.pos.x < -9.9 && this.pos.z > STEPS.z0 && this.pos.z < STEPS.z2) this.pos.y = Math.max(this.pos.y, Math.min(0.62, (STEPS.z2 - this.pos.z) * 0.24)); if (Math.abs(this.pos.x - PIER.x) < PIER.w / 2 && this.pos.z > PIER.z0) this.pos.y = Math.max(this.pos.y, PIER.y);
     if (this.vel.length() > 0.3) this.yaw += clamp(angDiff(this.yaw, Math.atan2(this.vel.x, this.vel.y)), -turn * STEP, turn * STEP); this.hop = Math.max(0, this.hop - STEP);
   }
   frame(dt: number, wag = 1) { const r = this.q.root; r.visible = this.g.seen(this.pos); if (!r.visible) return; r.position.lerp(V.set(this.pos.x, this.pos.y + Math.sin(this.hop * 12.5) * 0.18, this.pos.z), r.position.distanceTo(this.pos) > 4 ? 1 : Math.min(1, dt * 30)); r.rotation.y = this.yaw; this.q.pose(dt, this.vel.length(), wag); r.updateMatrixWorld(true); }

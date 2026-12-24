@@ -531,15 +531,17 @@ def bramka():
     return m
 
 
-# ================================================================ the house, in its own place: x -12..12, z 0..18, floor at y .6
+# ================================================================ the house, drawn as on its plan: x -12..12, z 0..18, floor at y .6, front door at the left end of the hall.
+# Then it moves EAST metres to leave room for the yard in front of the door; `indoors` in src/world/ziemia.ts does the same.
+EAST = 1.5
 F, LOW, TOP = .6, .95, 2.85
 # (x0, z0, x1, z1, kind, [(from, to, 'door'|'win'|'open')...]) distances along the wall
-WALLS = [(-12, 0, 12, 0, 'out', [(2, 4, 'win'), (7.5, 9.5, 'win'), (16, 18, 'win'), (20, 22, 'win')]), (-12, 18, 12, 18, 'out', [(1.8, 3.8, 'win'), (5, 6.6, 'win'), (12.4, 14.2, 'door'), (15.6, 17.6, 'win'), (19.4, 21.4, 'win')]),
-         (-12, 0, -12, 18, 'out', [(2.4, 4.4, 'win'), (13.6, 15.6, 'win')]), (12, 0, 12, 18, 'out', [(2.4, 4.4, 'win'), (8.6, 9.8, 'win'), (14, 16, 'win')]),
+WALLS = [(-12, 0, 12, 0, 'out', [(2, 4, 'win'), (7.5, 9.5, 'win'), (16, 18, 'win'), (20, 22, 'win')]), (-12, 18, 12, 18, 'out', [(1.8, 3.8, 'win'), (5, 6.6, 'win'), (12, 14, 'win'), (15.6, 17.6, 'win'), (19.4, 21.4, 'win')]),
+         (-12, 0, -12, 18, 'out', [(2.4, 4.4, 'win'), (7.3, 9.1, 'door'), (13.6, 15.6, 'win')]), (12, 0, 12, 18, 'out', [(2.4, 4.4, 'win'), (8.6, 9.8, 'win'), (14, 16, 'win')]),
          (-12, 7, 12, 7, 'in', [(2.6, 4.4, 'door'), (8.2, 10, 'door'), (14.2, 16, 'door')]), (-6, 0, -6, 7, 'in', []), (1, 0, 1, 7, 'in', []),
-         (-12, 9.4, 4.6, 9.4, 'in', [(.6, 2.3, 'door'), (2.8, 4.8, 'open'), (5.2, 7.8, 'open'), (9.4, 11.2, 'door'), (12.75, 16.45, 'open')]), (-9.4, 9.4, -9.4, 12, 'in', []), (-7, 9.4, -7, 12, 'in', []), (-4, 9.4, -4, 12, 'in', []), (.6, 9.4, .6, 12, 'in', []),
+         (-12, 9.4, 4.6, 9.4, 'in', [(.2, 4.8, 'open'), (5.2, 7.8, 'open'), (9.4, 11.2, 'door'), (12.75, 16.45, 'open')]), (-7, 9.4, -7, 12, 'in', []), (-4, 9.4, -4, 12, 'in', []), (.6, 9.4, .6, 12, 'in', []),
          (4.6, 7, 4.6, 12, 'in', [(.3, 2.1, 'door')]), (-12, 12, 12, 12, 'in', [(2.75, 4.85, 'open'), (12.75, 16.45, 'open')]), (-4, 12, -4, 18, 'in', [])]
-ROOMS = [(-12, 0, -6, 7, 'planks', 0xc79a6c, 0xbb8d60), (-6, 0, 1, 7, 'planks', 0xd9a98e, 0xcf9d82), (1, 0, 12, 7, 'planks', 0xe2b880, 0xd9ac72), (-12, 7, 4.6, 9.4, 'planks', 0xb58455, 0xa97849), (-12, 9.4, -9.4, 12, 'tiles', 0xd9cfbd, 0xc9bda8), (-9.4, 9.4, -7, 12, 'planks', 0xb58455, 0xa97849), (-7, 9.4, -4, 12, 'planks', 0xb58455, 0xa97849), (-4, 9.4, .6, 12, 'tiles', 0xbcd8dc, 0xf4f0e6), (.6, 9.4, 4.6, 12, 'planks', 0xb58455, 0xa97849), (4.6, 7, 12, 12, 'tiles', 0x9fcbd3, 0xf4f0e6), (-12, 12, -4, 18, 'tiles', 0xf1e6cf, 0xd98a62), (-4, 12, 12, 18, 'planks', 0xb98a5a, 0xae7f50)]
+ROOMS = [(-12, 0, -6, 7, 'planks', 0xc79a6c, 0xbb8d60), (-6, 0, 1, 7, 'planks', 0xd9a98e, 0xcf9d82), (1, 0, 12, 7, 'planks', 0xe2b880, 0xd9ac72), (-12, 7, 4.6, 9.4, 'planks', 0xb58455, 0xa97849), (-12, 9.4, -7, 12, 'planks', 0xb58455, 0xa97849), (-7, 9.4, -4, 12, 'planks', 0xb58455, 0xa97849), (-4, 9.4, .6, 12, 'tiles', 0xbcd8dc, 0xf4f0e6), (.6, 9.4, 4.6, 12, 'planks', 0xb58455, 0xa97849), (4.6, 7, 12, 12, 'tiles', 0x9fcbd3, 0xf4f0e6), (-12, 12, -4, 18, 'tiles', 0xf1e6cf, 0xd98a62), (-4, 12, 12, 18, 'planks', 0xb98a5a, 0xae7f50)]
 SOLIDS = []
 def build_house():
     lo, hi, fl = M(), M(), M(); plaster, plinth = 0xf3e3bd, 0x9d8f86
@@ -589,12 +591,17 @@ def build_house():
     for q in (1, -1):
         for i in range(75): hi.cyl(.035, .0, .18 + .16 * abs(math.sin(i * 2.7)), 0xdff1fb, (-12.5 + i * .338, E - .06, 9 + q * (half - .06)), seg=5, bevel=0) if i % 3 else None
     for i in range(48): hi.ball(.06, [0xffd75e, 0xff6a5a, 0x6fe08a, 0x6cc5ff][i % 4], (-12.4 + i * .528, E - .1 - .13 * abs(math.sin(i * .8)), 9 + half + .06), seg=6)
-    # landing and steps behind the house, door on hinges held open
-    st = lo; st.box(6.2, .6, 2.0, plinth, (1.0, .3, 19.18), bevel=.02).box(6.2, .06, 2.0, 0xc9beb0, (1.0, .6, 19.18), bevel=.015)
-    for i in range(5): h = .1 + i * .1; st.box(.5, h, 2.0, [0xc9beb0, 0xbcb0a1][i % 2], (-4.35 + i * .5, h / 2, 19.18), bevel=.015)
-    lo.box(.08, LOW - .1, .9, 0x7d4a3a, (.3, F + LOW / 2, 18.55), bevel=.02); hi.box(.08, 1.1, .9, 0x7d4a3a, (.3, F + 1.45, 18.55), bevel=.02).torus(.2, .06, 'greenDark', (.36, F + 1.5, 18.55), Z90, seg=16)
-    for x in (-1.4, 0, 1.4, 2.8): st.cyl(.03, .03, .85, INK, (x + 1.2, 1.03, 20.12), seg=7)
-    st.tube([(-.3, 1.45, 20.12), (4.05, 1.45, 20.12), (4.05, 1.45, 18.3)], .04, INK, sides=6, curve=False)
+    # plaster gables with a round window each
+    for q in (1, -1): hi.prism([(-half + 1.1, 0), (half - 1.1, 0), (0, rise - .2)], .08, plaster, (q * 12.8, E + .06, 9), (0, PI / 2, 0)).cyl(.36, .36, .06, 0xffe6a8, (q * 12.84, E + .72, 9), Z90, seg=20).torus(.36, .06, WHITE, (q * 12.86, E + .72, 9), Z90, seg=20).box(.06, .72, .05, WHITE, (q * 12.88, E + .72, 9), bevel=0).box(.06, .05, .72, WHITE, (q * 12.88, E + .72, 9), bevel=0)
+    # landing and steps at the front door, which stands open
+    lo.box(1.8, .6, 3.2, plinth, (-13.05, .3, 8.2), bevel=.02).box(1.8, .06, 3.2, 0xc9beb0, (-13.05, .6, 8.2), bevel=.015).box(1.1, .03, 1.3, 'brick', (-12.8, .645, 8.2), bevel=.01)
+    for i in range(5): h = .5 - i * .1; lo.box(1.8, h, .5, [0xc9beb0, 0xbcb0a1][i % 2], (-13.05, h / 2, 10.05 + i * .5), bevel=.015)
+    lo.box(.9, LOW - .1, .08, 0x7d4a3a, (-12.62, F + LOW / 2, 7.2), bevel=.02); hi.box(.9, 1.1, .08, 0x7d4a3a, (-12.62, F + 1.45, 7.2), bevel=.02).torus(.2, .06, 'greenDark', (-12.62, F + 1.5, 7.26), X90, seg=16)
+    for z in (6.7, 7.7, 8.7, 9.7): lo.cyl(.03, .03, .85, INK, (-13.88, 1.03, z), seg=7)
+    lo.tube([(-13.88, 1.45, 9.75), (-13.88, 1.45, 6.68), (-12.2, 1.45, 6.68)], .04, INK, sides=6, curve=False)
+    hi.box(1.5, .12, 2.6, 0xb4583f, (-12.9, F + 2.5, 8.2), (0, 0, .14), bevel=.02).box(1.4, .12, 2.4, SNOW, (-12.9, F + 2.61, 8.2), (0, 0, .14), bevel=.05)
+    for q in SOLIDS: q[0] = round(q[0] + EAST, 3)
+    lo, hi, fl = [M().put(m, (EAST, 0, 0)) for m in (lo, hi, fl)]
     # garage behind the living room
     gx0, gx1, gz0, gz1 = 5, 12, 18.2, 24.6
     for x, z, w, d in (((gx0, (gz0 + gz1) / 2, .3, gz1 - gz0)), ((gx1, (gz0 + gz1) / 2, .3, gz1 - gz0)), ((gx0 + .8, gz1, 1.6, .3)), ((gx1 - .8, gz1, 1.6, .3))): lo.box(w, 1.9, d, 0xd8cbb4, (x, .55, z), bevel=0).box(w + .05, .06, d + .05, 0xb0785a, (x, 1.5, z), bevel=.012); hi.box(w, 1.1, d, 0xd8cbb4, (x, 2.05, z), bevel=0); SOLIDS.append([x, 1, z, w, 3.6, d, 0])

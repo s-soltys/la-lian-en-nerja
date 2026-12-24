@@ -12,7 +12,7 @@ import { BALCON, FOUNTAIN, POND, SEA, heightAt } from './terrain';
 const PI = Math.PI;
 /** Where a level puts the things it does not have. */
 const AWAY = 9999;
-export const TREE = PL ? { x: 10.7, z: 13.1 } : { x: -38, z: 13.8 };
+export const TREE = PL ? { x: 12.2, z: 13.1 } : { x: -38, z: 13.8 };
 /** The pigeon loft. */
 export const LOFT = { x: 9.5, z: 31.6 };
 export const LAIR = PL ? { x: AWAY, z: AWAY } : { x: 26.5, z: 17.2 };

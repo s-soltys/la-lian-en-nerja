@@ -26,7 +26,7 @@ import { Radios } from './radios';
 import { Toys, hoopShot, type Use } from './toys';
 
 /** Outside the children's own front gate, or in their own room. */
-export const START: [number, number][] = PL ? [[5, 5.6], [6.6, 6]] : [[0.6, -44.9], [2.6, -44.6]];
+export const START: [number, number][] = PL ? [[6.5, 5.6], [8.1, 6]] : [[0.6, -44.9], [2.6, -44.6]];
 /** Where everybody gathers for the party. */
 const HUB = PL ? { x: -8, z: 25.6 } : TREE;
 const V = new THREE.Vector3();
@@ -42,7 +42,7 @@ export class Game {
     this.sleighGifts = props.filter(p => p.def.gift && Math.hypot(p.home.p.x - SLEIGH.x, p.home.p.z - SLEIGH.z) < 2); this.cans = props.filter(p => p.id === 'can');
     buildNav(); this.tasks.onCheer = () => { const p = this.players.filter(q => q.active); if (p.length) setTimeout(() => p[Math.floor(rand(p.length))].cry('bien', 7), 900); };
     this.players = [new Player(this, 0, ...START[0]), new Player(this, 1, ...START[1])]; this.dolphins = new Dolphins(this); this.toys = new Toys(this, has);
-    for (const c of villagers(this)) this.npcs.push(new Npc(this, c)); this.dogs = DOGS.map(d => new Dog(this, d)); this.dog = this.dogs[0]; this.cats = PL ? [new Cat(this, [3, 9.4], 'Frózia', [[3, 9.4], [-1, 15], [-2.6, 4.4], [6, 4.6], [-8, 14.4], [-8, 27], [19, 36.6], [22, 40], [1, 35]]), new Cat(this, [-31, 10])] : [[-23, 16], [43.4, 24.6], [-3, -20]].map(([x, z]) => new Cat(this, [x, z])); this.donkeys = PL ? [] : [new Donkey(this, [-66.5, -45.2]), new Donkey(this, [71.6, -54.6])]; this.toys.all.push(...this.donkeys); this.deer = new Reindeer(this);
+    for (const c of villagers(this)) this.npcs.push(new Npc(this, c)); this.dogs = DOGS.map(d => new Dog(this, d)); this.dog = this.dogs[0]; this.cats = PL ? [new Cat(this, [4.5, 9.4], 'Frózia', [[4.5, 9.4], [0.5, 15], [-1.1, 4.4], [7.5, 4.6], [-6.5, 14.4], [-14.6, 10], [-8, 27], [19, 36.6], [22, 40], [1, 35]]), new Cat(this, [-31, 10])] : [[-23, 16], [43.4, 24.6], [-3, -20]].map(([x, z]) => new Cat(this, [x, z])); this.donkeys = PL ? [] : [new Donkey(this, [-66.5, -45.2]), new Donkey(this, [71.6, -54.6])]; this.toys.all.push(...this.donkeys); this.deer = new Reindeer(this);
     // Marta carries the baby everywhere.
     const arms = this.npcs.find(n => n.id === 'marta')!.rig.crook; this.baby.anim = 'sit'; this.baby.root.position.set(-0.03, -0.12, 0.1); this.baby.root.rotation.set(-0.12, -0.5, 0.12); arms.add(this.baby.root);
     const flock = (kind: 'pigeon' | 'gull' | 'duck' | 'hen', n: number, x: number, z: number, rx: number, rz: number) => { for (let i = 0; i < n; i++) this.birds.push(new Bird(this, kind, x + rand(-rx, rx), z + rand(-rz, rz))); };

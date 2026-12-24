@@ -40,7 +40,7 @@ export class Toys {
   }
   /** Cars, a tractor with a string of sledges, and pedal cars on the running track. */
   private winter(cars: string[]) {
-    const g = this.g; let n = 2; for (const [x, z, ry] of [[-15.3, 4.6, Math.PI], [-15.3, 10.4, Math.PI], [10.5, 21.3, 0], [-27, 1.2, Math.PI / 2], [-27, 4.2, Math.PI / 2], [-27, 7.2, -Math.PI / 2], [-47.2, -13.6, 0]]) { this.parked.add(cars[(n * 7) % cars.length], x, z, ry, PAINTS[(n * 3) % 10]); n++; }
+    const g = this.g; let n = 2; for (const [x, z, ry] of [[-18.5, 4.6, Math.PI], [-18.5, 10.4, Math.PI], [10.5, 21.3, 0], [-27, 1.2, Math.PI / 2], [-27, 4.2, Math.PI / 2], [-27, 7.2, -Math.PI / 2], [-47.2, -13.6, 0]]) { this.parked.add(cars[(n * 7) % cars.length], x, z, ry, PAINTS[(n * 3) % 10]); n++; }
     this.road.add('car_round', 0, 3.4, 1.7, 1.4, 0xeebf45); this.train.add('traktor', 0, 2.5, 1.5, 1.7); for (let i = 0; i < 2; i++) { this.train.add('kulig', 2.9 + i * 2.8, 2.4, 1.2, 0.5); this.train.bench(i + 1, [[-0.32, 0.66, 0.45], [0.32, 0.66, 0.45], [-0.32, 0.66, -0.55], [0.32, 0.66, -0.55]]); }
     const seat = (id: string, x: number, y: number, z: number, root: THREE.Object3D) => { const r = new Rig(id); r.anim = 'drive'; r.root.position.set(x, y - r.legLen * 0.52, z); root.add(r.root); this.drivers.push(r); }; seat('conductor', 0.36, 0.62, -0.1, this.road.units[0].root); seat('traktorzysta', 0, 1, -0.5, this.train.units[0].root);
     this.train.stopsAt = [4, 62]; this.traffic.push(this.road, this.train); for (const [x, id] of [[10, 'pedalcar_red'], [13, 'pedalcar_blue'], [16, 'pedalcar_red']] as const) this.pedals.push(new PedalCar(g, id, x, -23, Math.PI / 2));
@@ -137,7 +137,7 @@ export class Toys {
     if (this.foam > 0 && g.nearness(this.kv.set(FOUNTAIN.x, 0, FOUNTAIN.z)) > 0.02) for (let i = 0; i < 5; i++) { const a = rand(6.3), r = rand(0.6, 2.8), u = clamp(this.foam / 4); fx.bit(FOUNTAIN.x + Math.cos(a) * r, 0.75 + rand(0.5), FOUNTAIN.z + Math.sin(a) * r, Math.cos(a) * 0.4, rand(0.2, 1), Math.sin(a) * 0.4, i % 4 ? 0xffffff : 0xd9f2f4, rand(0.1, 0.3) * u, rand(1.4, 2.4), 0.5); }
   }
 }
-const HOOP = PL ? { x: -17.25, z: 21.4, y: 0 } : { x: 53.35, z: -18.8, y: 1.5 };
+const HOOP = PL ? { x: -16.55, z: 23.6, y: 0 } : { x: 53.35, z: -18.8, y: 1.5 };
 /** Help a small child aim: a ball thrown roughly at the hoop is nudged onto a path that can score. */
 export function hoopShot(x: number, y: number, z: number, yaw: number, charge: number): THREE.Vector3 | null {
   const dx = HOOP.x - x, dz = HOOP.z - z, d = Math.hypot(dx, dz); if (d > 6.5 || d < 0.9 || (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d < 0.82) return null;
