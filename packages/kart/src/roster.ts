@@ -84,38 +84,38 @@ export const KARTS: KartDef[] = [
     id: 'moped', icon: '🛵',
     name: { es: 'Vespa Playa', pl: 'Skuter Plażowy', en: 'Beach Scooter' },
     model: 'moped', scale: 1.0,
-    seat: [0, 0.65, -0.18], stats: { speed: 3, turn: 5, boost: 5 }
+    seat: [0, 0.50, -0.22], stats: { speed: 3, turn: 5, boost: 5 }
   },
   {
     id: 'sleigh', icon: '🛷',
     name: { es: 'Trineo Noel', pl: 'Sanie Mikołaja', en: 'Santa Sleigh' },
     model: 'sleigh', scale: 0.64, ry: -Math.PI / 2,
-    seat: [0, 0.38, -0.34], stats: { speed: 5, turn: 3, boost: 5 }
+    seat: [0, 0.30, -0.32], stats: { speed: 5, turn: 3, boost: 5 }
   },
   {
     id: 'traktor', icon: '🚜',
     name: { es: 'Tractor Rojo', pl: 'Czerwony Traktor', en: 'Red Tractor' },
     model: 'traktor', scale: 0.72,
-    seat: [0, 0.68, -0.38], stats: { speed: 5, turn: 3, boost: 3 }
+    seat: [0, 0.78, -0.42], stats: { speed: 5, turn: 3, boost: 3 }
   },
   {
     id: 'plane', icon: '✈️',
     name: { es: 'Avioneta Turbo', pl: 'Samolot Turbo', en: 'Turbo Biplane' },
     model: 'samolot', propeller: [0, 0, 1.2], scale: 0.7, yOff: 0.56,
-    seat: [0, 0.68, -0.08], stats: { speed: 5, turn: 4, boost: 5 }
+    seat: [0, 0.54, -0.14], stats: { speed: 5, turn: 4, boost: 5 }
   },
   {
     id: 'train', icon: '🚂',
     name: { es: 'Tren Madera', pl: 'Drewniana Ciuchcia', en: 'Wooden Loco' },
     model: 'loko_z', wheel: 'kolo_z', scale: 0.68,
-    seat: [0, 0.56, -0.5], stats: { speed: 4, turn: 3, boost: 4 }
+    seat: [0, 0.78, -0.48], stats: { speed: 4, turn: 3, boost: 4 }
   },
   {
     id: 'flamingo', icon: '🦩',
     name: { es: 'Flamenco Veloz', pl: 'Szybki Flaming', en: 'Speed Flamingo' },
     model: 'flamingo', scale: 1.04, yOff: 0.54,
     customWheels: [[0.44, 0.17, 0.42], [-0.44, 0.17, 0.42], [0.44, 0.17, -0.42], [-0.44, 0.17, -0.42]],
-    seat: [0, 0.46, -0.02], stats: { speed: 3, turn: 5, boost: 5 }
+    seat: [0, 0.44, -0.02], stats: { speed: 3, turn: 5, boost: 5 }
   },
   {
     id: 'eurovan', icon: '🚐',
@@ -148,13 +148,13 @@ function buildEurovanT4(chassis: THREE.Group) {
   };
 
   // Main boxy lower body (VW T4 Eurovan proportions, facing +Z)
-  box(1.76, 0.78, 3.22, blue, 0, 0.68, -0.06);
+  box(1.76, 0.74, 3.22, blue, 0, 0.72, -0.06);
   // Signature early-2000s T4 sloped facelift hood
-  box(1.7, 0.44, 0.92, blue, 0, 0.88, 1.38, 0.24);
+  box(1.7, 0.44, 0.92, blue, 0, 0.90, 1.38, 0.24);
   // Front & rear black wrap-around T4 bumpers + lower side molding strip
-  box(1.84, 0.26, 0.34, bumper, 0, 0.38, 1.72);
-  box(1.84, 0.26, 0.3, bumper, 0, 0.38, -1.68);
-  for (const s of [-1, 1]) box(0.06, 0.14, 2.75, bumper, s * 0.88, 0.48, 0.02);
+  box(1.84, 0.24, 0.34, bumper, 0, 0.38, 1.72);
+  box(1.84, 0.24, 0.3, bumper, 0, 0.38, -1.68);
+  for (const s of [-1, 1]) box(0.06, 0.12, 1.48, bumper, s * 0.88, 0.46, 0.02);
 
   // Rear cabin box (behind the open front sunroof cockpit so driver pokes out clearly!)
   box(1.72, 0.9, 1.74, blue, 0, 1.48, -0.78);
@@ -180,11 +180,11 @@ function buildEurovanT4(chassis: THREE.Group) {
   // Rear tailgate window & license plate + chrome trim
   box(1.36, 0.54, 0.05, glass, 0, 1.52, -1.65);
   box(0.54, 0.16, 0.05, chrome, 0, 0.7, -1.68);
-  // Dark solid underbody floor pan + wheel arch flares + twin roof crossbars
-  box(1.68, 0.14, 3.22, bumper, 0, 0.24, -0.02);
+  // Dark solid underbody floor pan + raised wheel arch trim + twin roof crossbars (keeps wheels fully visible!)
+  box(1.52, 0.12, 2.9, bumper, 0, 0.34, -0.02);
   for (const s of [-1, 1]) {
-    box(0.14, 0.24, 0.78, bumper, s * 0.86, 0.42, 1.08);
-    box(0.14, 0.24, 0.78, bumper, s * 0.86, 0.42, -1.04);
+    box(0.10, 0.12, 0.74, blueDark, s * 0.87, 0.64, 1.08);
+    box(0.10, 0.12, 0.74, blueDark, s * 0.87, 0.64, -1.04);
     box(0.05, 0.05, 1.5, chrome, s * 0.87, 1.2, -0.78);
     // Lower front door sills & solid dashboard so seated driver legs never peek through glass or side cutouts
     box(0.18, 0.72, 1.38, blue, s * 0.83, 0.96, 0.36);
@@ -294,13 +294,13 @@ export function buildKartMesh(driver: DriverDef, kart: KartDef): KartMesh {
   if (kart.ry) chassis.rotation.y = kart.ry;
   tilt.add(chassis);
 
-  // Dark solid underbody floor pan so jumps and angled views never reveal hollow undersides
-  if (!kart.customChassis && kart.id !== 'moped') {
+  // Dark solid underbody floor pan ONLY for wheeled pedal cars so flamingo, biplane, scooter & sleigh never get bisected!
+  if (kart.id.startsWith('pedal_')) {
     const pan = new THREE.Mesh(
-      new THREE.BoxGeometry(0.92, 0.1, 1.52),
+      new THREE.BoxGeometry(0.86, 0.08, 1.44),
       toon({ color: 0x262933 })
     );
-    pan.position.set(0, 0.14, -0.04);
+    pan.position.set(0, 0.16, -0.04);
     pan.castShadow = true;
     chassis.add(pan);
   }

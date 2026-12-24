@@ -832,6 +832,10 @@ export class RaceTrack {
       star.scale.setScalar(0.85);
       star.position.set(side * (hw + 1.25), 7.9, 0);
       g.add(star);
+      this.anims.push(t => {
+        star.rotation.y = t * 1.4 + (side > 0 ? 1.5 : 0);
+        star.position.y = 7.9 + Math.sin(t * 2.4 + side) * 0.16;
+      });
     }
     const bar = new THREE.Mesh(topGeo, topMat);
     bar.position.set(0, 6.95, 0);

@@ -60,6 +60,10 @@ export async function bootKart() {
     if (world.phase !== 'lobby') return;
     world.loadStage(ui.stageIdx, ui.buildPreviewConfigs(), false);
     view.snap();
+    if ((ui.step === 'driver' || ui.step === 'kart') && world.racers[0]) {
+      const p = world.racers[0];
+      world.burstConfetti(p.x, p.y + 1.6, p.z, 10);
+    }
   };
 
   const startRace = (stageIdx: number) => {
