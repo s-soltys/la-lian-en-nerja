@@ -1303,7 +1303,7 @@ export class RaceTrack {
         rig.mood = 'happy';
         rig.root.position.set(x, y, z);
         rig.root.rotation.y = yaw;
-        rig.update(Math.random() * 2);
+        rig.snap();
         self.group.add(rig.root);
         self.spectators.push(rig);
       } catch {

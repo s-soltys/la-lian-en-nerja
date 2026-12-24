@@ -59,6 +59,7 @@ export abstract class Actor {
     }
     const w = waterAt(this.pos.x, this.pos.z, t); this.wading = w === null ? 0 : Math.max(0, w - this.pos.y);
     this.rig.speed = this.ghost ? 0 : Math.hypot(this.vel.x, this.vel.z); this.rig.air = !this.grounded && !this.ghost;
+    this.rig.vy = this.rig.air ? this.vel.y : 0;
     this.carry();
   }
   private hp = new THREE.Vector3(); private hq = new THREE.Quaternion(); private e = new THREE.Euler();

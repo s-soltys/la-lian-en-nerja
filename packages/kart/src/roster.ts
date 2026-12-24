@@ -368,6 +368,7 @@ export function buildKartMesh(driver: DriverDef, kart: KartDef): KartMesh {
     kart.seat[1] - rig.legLen * 0.52 * driver.seatScale,
     kart.seat[2]
   );
+  rig.snap();
   tilt.add(rig.root);
 
   // Boost exhaust glow cone

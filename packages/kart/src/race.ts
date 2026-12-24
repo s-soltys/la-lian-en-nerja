@@ -413,6 +413,8 @@ export class RaceWorld {
       r.mesh.shadowBlob.scale.setScalar(0.95);
       r.mesh.rig.anim = idx === 0 ? 'cheer' : idx < 3 ? 'wave' : 'clap';
       r.mesh.rig.mood = 'happy';
+      r.mesh.rig.speed = 0; r.mesh.rig.steer = 0; r.mesh.rig.look.yaw = 0; r.mesh.rig.air = false; r.mesh.rig.vy = 0;
+      r.mesh.rig.snap();
     });
     audio.raceMusic('tema', 0.5);
     this.sound?.finishFanfare(1);
@@ -515,6 +517,8 @@ export class RaceWorld {
         const revving = c ? (c.jump || c.ola ? 1 : 0) : 0;
         r.revAmount = damp(r.revAmount, revving, 10, STEP);
         r.mesh.rig.anim = revving ? 'cheer' : 'drive';
+        r.mesh.rig.speed = Math.abs(r.speed); r.mesh.rig.steer = clamp(r.steer, -1, 1);
+        r.mesh.rig.update(STEP);
         r.mesh.tilt.rotation.x = damp(r.mesh.tilt.rotation.x, -r.revAmount * 0.04, 12, STEP);
         if (Math.random() < (revving ? 0.38 : 0.08)) {
           this.spawnPuff(
@@ -970,6 +974,7 @@ export class RaceWorld {
       r.mesh.rig.mood = 'calm';
     }
     r.mesh.rig.look.yaw = clamp(r.steer * 0.45, -0.5, 0.5);
+    r.mesh.rig.speed = Math.abs(r.speed); r.mesh.rig.steer = clamp(r.steer, -1, 1);
     r.mesh.rig.update(STEP);
   }
 
