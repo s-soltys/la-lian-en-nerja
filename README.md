@@ -36,7 +36,7 @@ A small, playful version of the streets between Calle Huertos and the Balcón de
 | Balcón de Europa | A piano you play with your feet, two cannons (children fit), telescopes, a painter, a king who needs a hat |
 | Carabeo and the beach | Santa's camper van and sleigh, a pier with a fisherman, a cave with somebody grumpy in it, a sandcastle contest |
 
-Forty-two villagers live here with their own voices and daily routines. They notice when their things go missing, chase, tidy up, answer the door, jump at loud noises, slip on banana skins, get covered in cream, and are pleased with a present. There are also three dogs who fetch, three cats, two donkeys, hens, Canela the reindeer, pigeons, gulls, ducks and dolphins.
+Forty-seven villagers live here with their own voices and daily routines. They notice when their things go missing, chase, tidy up, answer the door, jump at loud noises, slip on banana skins, get covered in cream, and are pleased with a present. There are also three dogs who fetch, three cats, two donkeys, hens, Canela the reindeer, pigeons, gulls, ducks and dolphins.
 
 ## Code
 

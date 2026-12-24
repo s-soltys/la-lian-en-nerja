@@ -32,11 +32,13 @@ export class Samples {
   /** Somebody is close enough that they may soon speak. */
   prime(who: string) { if (this.lines[who]) this.need('voz/' + who); }
   has(who: string) { return !!this.lines[who]; }
+  /** When a line was last heard from anybody, so two people never say the same thing at once. */
+  private said = new Map<string, number>();
   /** Find what this villager says for a bubble: their own words first, then something of the right kind. */
   private find(who: string, text: string, kind?: string, alone = false): Line | null {
     const L = this.lines[who]; if (!L) return null; const w = plain(text);
     if (w) { const f = L.find(l => plain(l[1]) === w) ?? L.find(l => plain(l[1]).startsWith(w)) ?? (w.length > 3 ? L.find(l => l[0] === 'own' && plain(l[1]).split(' ')[0] === w.split(' ')[0] && w.split(' ')[0].length > 3) : undefined); if (f) return f; }
-    if (!kind) return null; const all = L.filter(l => l[0] === kind && !(alone && NAMES.test(l[1]))); if (!all.length) return null; const fresh = all.filter(l => l[1] !== this.last.get(who + kind)); const l = pick(fresh.length ? fresh : all); this.last.set(who + kind, l[1]); return l;
+    if (!kind) return null; const all = L.filter(l => l[0] === kind && !(alone && NAMES.test(l[1]))); if (!all.length) return null; const now = performance.now(), fresh = all.filter(l => l[1] !== this.last.get(who + kind) && now - (this.said.get(l[1]) ?? -9e9) > 5000); const l = pick(fresh.length ? fresh : all); this.last.set(who + kind, l[1]); this.said.set(l[1], now); return l;
   }
   /** Speak. Gives back the words for the bubble, or null if there is no recording. */
   say(who: string, text: string, kind: string | undefined, vol: number, pan: number, ambient = false, alone = false): Said | null {

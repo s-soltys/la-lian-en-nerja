@@ -715,6 +715,14 @@ def mateo():
     return p.on_head(h).done(kid=1)
 
 
+# Neighbours of Calle Huertos: two friends who chat on a bench all day, a jogger, a shopper and a boy with a ball.
+walker('fina', girl=True, h=1.55, skin='skin', top=0xdd5a93, bottom=0x5a4a78, skirt=.72, flare=1.45, sleeve=.62, hair=0xcbbfd8, style='bun', specs=0xd64a40, belly=.06, cheeks=1.2, blush=1.1, shoe=0x5a4a78, sole=WHITE)
+walker('merche', girl=True, h=1.6, skin='skinTan', top=0x3f7a4a, bottom=0xf7f1e4, skirt=.7, flare=1.5, sleeve=.55, hair=0x9a3d28, style='bob', belly=.07, scarf=(0xf4c645, 0xf4c645), cheeks=1.15, blush=.9, sandal=True, shoe='woodDark')
+walker('borja', h=1.8, skin='skinTan', top=0xf08f35, stripe=0xf4c645, bottom=0x33303a, leg=.45, sleeve=.3, hair=0x4a3226, swirl=1, beard=0x4a3226, cheeks=1.0, blush=1.2, shoe=0x3cb3a6, lace=0xf4c645, sole=WHITE)
+walker('lupe', girl=True, h=1.66, skin='skinDark', top=0xf7f1e4, stripe=0x4a86bd, bottom=0xd64a40, wide=1.2, sleeve=.6, hair=0x2b2028, style='pony', scarf=(0x3cb3a6, 0x3cb3a6), cheeks=1.08, blush=.6, shoe=0xf4c645, sole=WHITE)
+walker('kiko', h=1.2, skin='skin', top=0x8562a5, stripe=WHITE, bottom=0x34406b, leg=.55, wide=1.1, sleeve=.45, hair=0xc9722f, swirl=-1, cheeks=1.15, blush=1.1, shoe=0xd64a40, lace=WHITE, sole=WHITE)
+
+
 # Folk at the edges of the village: a birthday party, the windmill, the bowling alley and the skate ramps.
 walker('rosario', girl=True, h=1.63, skin='skin', top=0x3cb3a6, bottom=0xf4c645, skirt=.62, flare=1.7, sleeve=.4, hair=0x5a3426, style='pony', scarf=(0xdd5a93, 0xdd5a93), cheeks=1.1, blush=.9, sandal=True, shoe='woodDark')
 walker('genaro', h=1.68, skin='skinTan', top=0x4a86bd, stripe=0xd6e2ea, bottom=0x7a5a3c, vest=0x5a4a3a, sleeve=.5, hair=0xcfc8bc, style='bald', beard=0xe6e0d4, belly=.07, nose=.27, cheeks=1.12, blush=1.0, shoe=0x5a4030, sole=0x33303a)

@@ -15,8 +15,9 @@ CAST = dict(
     rafa=('Nacho', 'm', 1.0, 'musical'), leo=('Valentina', 'm', 1.2, 'like a small boy, excited'), vega=('Pixie', 'f', 1.12, 'like a small girl, excited'), pareja_a=('Patricia', 'f', 1.0, 'in love, giggly'), pareja_b=('Pablo', 'm', 1.0, 'in love, calm'),
     vecina=('Antonia', 'f', 1.0, 'nosy, dramatic'), vecino=('Joaquin', 'm', 1.0, 'easy-going'), curro=('Curro', 'm', 1.0, 'jovial barman'), carmen=('Carmen', 'f', 1.0, 'proud, passionate'), domingo=('Ruben', 'm', .88, 'old, theatrical'),
     eusebio=('Unai', 'm', .86, 'old, grumbling, funny'), paqui=('Macarena', 'f', .97, 'loud cook'), gwen=('Imogen', 'f', 1.0, 'English tourist, delighted'), toni=('Sergio', 'm', 1.03, 'in a hurry'), ines=('Mercedes', 'f', 1.0, 'kind nun'), mateo=('Noa', 'm', 1.3, 'like a small boy, thrilled'),
-    rosario=('Paloma', 'f', .95, 'cheerful mother at a party'), genaro=('Arturo', 'm', .87, 'old farmer, warm'), chema=('Nacho', 'm', .93, 'jolly showman'), abril=('Rocio', 'f', 1.1, 'cool teenager'), lola=('Pixie', 'f', 1.2, 'like a small girl, overjoyed'), hugo=('Valentina', 'm', 1.28, 'like a small boy, excited'))
-KID = {'leo', 'vega', 'mateo', 'lola', 'hugo'}
+    rosario=('Paloma', 'f', .95, 'cheerful mother at a party'), genaro=('Arturo', 'm', .87, 'old farmer, warm'), chema=('Nacho', 'm', .93, 'jolly showman'), abril=('Rocio', 'f', 1.1, 'cool teenager'), lola=('Pixie', 'f', 1.2, 'like a small girl, overjoyed'), hugo=('Valentina', 'm', 1.28, 'like a small boy, excited'),
+    fina=('Pilar', 'f', 1.06, 'elderly gossip, delighted'), merche=('Antonia', 'f', .94, 'dramatic, laughing'), borja=('Alvaro', 'm', .98, 'out of breath, sporty'), lupe=('Lucia', 'f', 1.04, 'warm, busy'), kiko=('Noa', 'm', 1.24, 'like a small boy, cheeky'))
+KID = {'leo', 'vega', 'mateo', 'lola', 'hugo', 'kiko'}
 
 # kind: how many each villager gets, then the lines. a/o and friends follow the speaker with {o}.
 POOL = {
@@ -60,6 +61,8 @@ OWN = {
     'ines': ['¡Ave María purísima!', '¡Dios os bendiga, bichillos!', '¡Ay, Señor, qué criaturas!'], 'mateo': ['¡Mira, sin manos!', '¡Enséñame, enséñame!', '¡Echamos una carrera!'],
     'rosario': ['¡A soplar las velas!', '¡Que viene la piñata!', '¡La tarta no se tira!', '¡Más globos, más globos!'], 'genaro': ['¡Pitas, pitas, pitas!', '¡Mis gallinas!', '¡Huevos frescos!', '¡Cuidado con las aspas!'], 'chema': ['¡Pleno!', '¡Casi, casi!', '¡Os toca!', '¡Cuidado con la bola!'],
     'abril': ['¡Qué salto!', '¡Dobla las rodillas!', '¡Esa rampa mola!', '¡Choca esos cinco!'], 'lola': ['¡Es mi cumple!', '¡A saltar!', '¡Mi tarta!'], 'hugo': ['¡Más alto, más alto!', '¡Yo quiero tarta!', '¡Al castillo!'],
+    'fina': ['¡Ay, Merche, lo que te cuento!', '¡Siéntate, siéntate aquí!', '¡Qué juventud!', '¡Si yo tuviera su edad!'], 'merche': ['¡Calla, calla, Fina!', '¡No me digas!', '¡Ay, que me da la risa!', '¡Esto no me lo pierdo!'],
+    'borja': ['¡Uno, dos, uno, dos!', '¡Paso, paso, que voy!', '¡Una vuelta más!', '¡Quién me mandaría a mí!'], 'lupe': ['¡Mis tomates!', '¡Me falta el perejil!', '¡Qué calle más animada!'], 'kiko': ['¡Chuto yo!', '¡Al larguero!', '¡A que no me pillas!'],
 }
 
 
@@ -78,7 +81,7 @@ def plan():
             out += [(who, kind, t, f'[{manner if who in KID else mood}] {t}') for t in take]
         if who in KID: out += [(who, 'juego', t, f'[{manner}] {t}') for t in CHILD['juego']]
         out += [(who, 'own', t, f'[{manner}] {t}') for t in OWN.get(who, [])]
-    late = {'rosario', 'genaro', 'chema', 'abril', 'lola', 'hugo'}; return [q for q in out if q[0] not in late or not re.search('Gaia|Eli', q[2])]
+    late = {'rosario', 'genaro', 'chema', 'abril', 'lola', 'hugo', 'fina', 'merche', 'borja', 'lupe', 'kiko'}; return [q for q in out if q[0] not in late or not re.search('Gaia|Eli', q[2])]
 
 
 def speak(job, work):
