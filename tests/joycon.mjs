@@ -108,7 +108,7 @@ try {
   const p1a = await ev(() => ({ ...ola.game.players[1].pos }));
   await setAxes(1, [[0, 1], [1, 0]]);
   await setAxes(0, [[0, -1], [1, 0]]);
-  await wait(450);
+  await wait(650);
   await setAxes(1, [[0, 0], [1, 0]]);
   await setAxes(0, [[0, 0], [1, 0]]);
   const p0b = await ev(() => ({ ...ola.game.players[0].pos }));
@@ -158,8 +158,35 @@ try {
   assert.equal(await ev(() => ola.input.state[0].ola), true, 'Raw HID bumper b(14) triggers ola');
   await btn(0, 14, false);
 
+  // 7. Single physical Right Joy-Con double-exposed (macOS GC + Chrome HID) must ONLY connect to Elian, never both!
+  await ev(() => ola.ui.set('title'));
+  await resetPads([
+    mkPad(0, 'Joy-Con (R) (STANDARD GAMEPAD)', { axes: 4 }),
+    mkPad(1, 'Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)', { axes: 2 })
+  ]);
+  await btn(0, 0, true); await btn(1, 0, true); await wait(90);
+  await btn(0, 0, false); await btn(1, 0, false); await wait(60);
+  assert.deepEqual(await ev(() => [ola.input.slots[0], ola.input.slots[1]?.index, ola.input.label(1)]), [null, 1, 'joyR'], 'single Joy-Con R only takes Elian (preferring HID index 1)');
+  await tapBtn(1, 1); // Chrome Throw swaps [null, R] -> [R, null]
+  await btn(0, 0, true); await wait(90); await btn(0, 0, false); await wait(60);
+  assert.deepEqual(await ev(() => [ola.input.slots[0]?.index, ola.input.slots[1]]), [1, null], 'duplicate Joy-Con R stays blocked from second slot after swap');
+
+  // 8. Two physical Joy-Cons both double-exposed (4 gamepad entries): picks authoritative HID L->0 and HID R->1.
+  await resetPads([
+    mkPad(0, 'Joy-Con (L) (STANDARD GAMEPAD)', { axes: 4 }),
+    mkPad(1, 'Joy-Con (R) (STANDARD GAMEPAD)', { axes: 4 }),
+    mkPad(2, 'Joy-Con (L) (STANDARD GAMEPAD Vendor: 057e Product: 2006)', { axes: 2 }),
+    mkPad(3, 'Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)', { axes: 2 })
+  ]);
+  for (let i = 0; i < 4; i++) await btn(i, 0, true);
+  await wait(90);
+  for (let i = 0; i < 4; i++) await btn(i, 0, false);
+  await wait(60);
+  assert.deepEqual(await ev(() => ola.input.slots.map(s => s?.index)), [2, 3], 'picks HID L (2) -> Gaia and HID R (3) -> Elian');
+  assert.deepEqual(await ev(() => [ola.input.label(0), ola.input.label(1)]), ['joyL', 'joyR']);
+
   assert.deepEqual(errors, [], 'no runtime errors or warnings');
-  console.log('ok   separate Joy-Cons (Chrome, Safari GC, raw HID, side assignment)');
+  console.log('ok   separate Joy-Cons (Chrome, Safari GC, raw HID, side assignment, dedup)');
 } catch (e) {
   console.error(String(e), errors);
   process.exitCode = 1;

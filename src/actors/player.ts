@@ -152,14 +152,14 @@ export class Player extends Actor {
     const g = this.game, now = g.time, tool = this.held?.def.plays;
     if (tool && tool !== 'megaphone') { if (now < this.toyAt) return; this.toyAt = now + (tool === 'gadget' ? 0.5 : 0.26); this.act = { anim: 'ola', until: now + 0.3 }; g.playToy(this, this.held!); input.rumble(this.slot, 0.3, 60); return; }
     if (g.toys.ola(this)) { this.hush = now + 1.5; return; }
-    this.taps = [...this.taps.filter(t => now - t < 1.8), now];
+    this.taps = g.megaReady >= 1 ? [...this.taps.filter(t => now - t < 0.75), now] : [];
     if (this.taps.length >= 3) { this.taps = []; if (g.together(this, true)) { this.act = { anim: 'ola', until: now + 0.6 }; return; } }
     this.askAt = now;
     if (g.together(this)) { this.taps = []; this.act = { anim: 'ola', until: now + 0.6 }; return; }
     if (now < this.hush) { if (this.winded && now - this.pantAt > 1.6) { this.pantAt = now; fx.say(this.rig.head, 0.5, '😮‍💨', { life: 1 }); } return; }
     if (tool === 'megaphone') g.playToy(this, this.held!);
     this.olaAt = now; this.act = { anim: 'ola', until: now + 0.45 }; this.breath = [...this.breath.filter(t => now - t < 15), now]; this.winded = this.breath.length >= 5;
-    if (!g.players[this.slot ? 0 : 1].active && this.breath.filter(t => now - t < 7).length >= 3 && g.megaReady >= 1 && g.together(this, true)) return;
+    if (!g.players[this.slot ? 0 : 1].active && this.breath.filter(t => now - t < 5).length >= 3 && g.megaReady >= 1 && g.together(this, true)) return;
     const [kind, words] = g.words(this), said = audio.kid(this.slot, kind, words, !g.players[this.slot ? 0 : 1].active); if (!said) audio.ola(this.slot);
     this.speak(said?.text ?? words ?? '¡HOLA!', said?.len ?? 0.7); this.hush = now + Math.max(1.5, (said?.len ?? 0.8) + 0.6) + (this.winded ? 5 : 0); if (this.winded) this.breath = [];
     fx.ring(this.pos.x, this.pos.y, this.pos.z, 3.4, TINT[this.slot]); g.shout(this); input.rumble(this.slot, 0.3, 80);

@@ -99,6 +99,9 @@ try {
   assert.equal(await ev(() => ola.game.megaAt), at1, 'mega hola respects cooldown');
   assert.equal(await ev(() => document.querySelector('#wave')), null, 'top wave counter removed');
   assert.ok(await ev(() => ![...ola.fx.tex.keys()].some(k => /^🌊 \d/.test(k))), 'no wave countdown bubble');
+  // Casual spaced presses do not accidentally fire Mega Hola; 3 genuinely rapid taps do.
+  await fresh(); for (let i = 0; i < 3; i++) { await tap(page, L.ola); await wait(420); }
+  assert.equal(await ev(() => ola.game.megaAt), -99, 'spaced ola taps do not trigger mega hola');
   await fresh(); for (let i = 0; i < 3; i++) await tap(page, L.ola);
   assert.ok((await ev(() => ola.game.megaAt)) > at1, '3 fast presses trigger mega hola'); console.log('ok   mega fast taps');
   await npc('tendero', '(n.stand(), n.teleport(1.4, 1.6, -20.4), 1)'); await ev(() => { const g = ola.game; g.village.add('bananaPeel', 1.4, -18.8, { y: 1.5, temp: true }); const n = g.npcs.find(n => n.id === 'tendero'); n.errand = { x: 1.4, z: -16.6, until: g.time + 9, run: 2.4, there() {} }; }); await put(0, -1.6, -19.6); await check('slip', 9000);

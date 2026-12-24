@@ -107,12 +107,12 @@ export class Game {
     return true;
   }
   /** The big one needs a brief rest afterwards. */
-  private readonly rest = 20; private megaAt = -99;
+  private readonly rest = 25; private megaAt = -99;
   get megaReady() { return clamp((this.time - this.megaAt) / this.rest); }
   /** Both children shouting together, or three fast presses by either child. True if it fired. */
   together(p: Player, fast = false): boolean {
     if (this.megaReady < 1) return false;
-    const o = fast ? p : this.players[p.slot ? 0 : 1]; if (!o.active || (!fast && (Math.abs(this.time - o.askAt) > 0.75 || o.dist(p.pos.x, p.pos.z) > 14))) return false;
+    const o = fast ? p : this.players[p.slot ? 0 : 1]; if (!o.active || (!fast && (Math.abs(this.time - o.askAt) > 0.38 || o.dist(p.pos.x, p.pos.z) > 10))) return false;
     const c = p.pos.clone().add(o.pos).multiplyScalar(0.5); this.megaAt = this.time; for (const q of new Set([p, o])) { audio.ola(q.slot, true); q.spent(4); q.rig.talk = 1.6; fx.say(q.rig.head, 0.75, '¡¡HOLAAAA!!', { life: 1.7, size: 1.6, bg: '#eebf45' }); } audio.boom(); for (const k of [5, 9, 14]) fx.ring(c.x, c.y + 0.05, c.z, k, 0xeebf45);
     for (const q of this.village.props) { const dx = q.pos.x - c.x, dz = q.pos.z - c.z, d = Math.hypot(dx, dz); if (q.holder || q.pinned || d > 6.5 || d < 0.1) continue; const m = q.body.mass(), k = (1 - d / 7) * clamp(7 - m * 0.55, 1, 7) * m; q.body.applyImpulse({ x: (dx / d) * k, y: k * 0.8, z: (dz / d) * k }, true); q.touchedBy = p.slot; q.idle = 0; }
     if (c.z > 18) swell.t = 7.5; this.shakeAll(c); this.tasks.done('mega', c); this.carry(p, true, 15); return true;

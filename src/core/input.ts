@@ -34,7 +34,7 @@ const KEYS = [
   { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], grab: ['KeyF', 'KeyE'], jump: ['KeyG', 'Space'], ola: ['KeyH', 'KeyQ'], throw: ['KeyT', 'KeyR'], menu: ['Escape', 'Tab'] },
   { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], grab: ['KeyJ', 'Numpad1'], jump: ['KeyK', 'Numpad2'], ola: ['KeyL', 'Numpad3'], throw: ['KeyI', 'Numpad5'], menu: ['Backspace'] }
 ];
-const DEAD = 0.22;
+const DEAD = 0.26;
 
 function hat(v: number): [number, number] {
   if (!Number.isFinite(v) || Math.abs(v) > 1.1) return [0, 0];
@@ -64,7 +64,9 @@ class Input {
   }
 
   private sources(): Source[] {
-    const pads = this.pads();
+    const pads = [...this.pads()].sort((a, b) =>
+      (+!/Vendor:\s*0?57e/i.test(a.id) - +!/Vendor:\s*0?57e/i.test(b.id)) ||
+      (+(joyConKind(a) !== 'pair') - +(joyConKind(b) !== 'pair')));
     const joyCount = pads.filter(p => JOYCON_RE.test(p.id)).length;
     const out: Source[] = [];
     for (const p of pads) {
@@ -99,29 +101,31 @@ class Input {
     if (!p) return o;
     const b = (i: number) => !!p.buttons[i]?.pressed, a = (i: number) => p.axes[i] ?? 0;
     const kind = joyConKind(p);
-    // Apple GCController (Safari WebKit & macOS GC L/R) maps Nintendo A/B/X/Y by label rather than W3C position.
-    const appleGC = / (?:Extended )?Gamepad$/i.test(p.id) || (/l\s*\/\s*r/i.test(p.id) && /\(STANDARD GAMEPAD\)/i.test(p.id) && !/Vendor:/i.test(p.id));
+    // Apple GCController (Safari WebKit & macOS GC) omits Vendor: and maps Nintendo A/B/X/Y by label rather than W3C position.
+    const appleGC = !/Vendor:/i.test(p.id) && (/ (?:Extended )?Gamepad$/i.test(p.id) || /\(STANDARD GAMEPAD\)/i.test(p.id));
     let x: number, y: number;
     if (s.half === 'L') {
       // Left Joy-Con on its side: what was "up" now points left.
       x = a(1); y = -a(0);
-      o.jump = b(14); o.grab = b(12); o.throw = b(13); o.ola = b(15) || b(4) || b(6) || b(10) || b(18) || b(19); o.menu = b(8);
+      o.jump = b(14); o.grab = b(12); o.throw = b(13); o.ola = b(15) || b(4) || b(18) || b(19); o.menu = b(8);
     } else if (s.half === 'R') {
       x = -a(3); y = a(2);
       o.jump = appleGC ? b(0) : b(1); o.grab = appleGC ? b(1) : b(0); o.throw = appleGC ? b(2) : b(3);
-      o.ola = (appleGC ? b(3) : b(2)) || b(5) || b(7) || b(11) || b(20) || b(21); o.menu = b(9);
+      o.ola = (appleGC ? b(3) : b(2)) || b(5) || b(20) || b(21); o.menu = b(9);
     } else if (kind === 'left' || kind === 'right' || JOYCON_RE.test(p.id)) {
-      x = a(0); y = a(1);
-      const rawHid = p.mapping !== 'standard' && p.axes.length >= 10;
-      if (rawHid && Math.abs(a(9)) <= 1.1) {
-        // Switch 0x3F simple HID reports already rotate the hat for sideways hold.
+      const rawHid = p.mapping !== 'standard' && p.axes.length >= 10 && Math.abs(a(9)) <= 1.5;
+      if (rawHid) {
+        // Switch 0x3F simple HID reports already rotate the hat for sideways hold; neutral is ~1.286.
         [x, y] = hat(a(9));
-      } else if (!rawHid && Math.hypot(x, y) < DEAD && p.buttons.length >= 16) {
-        const v = (i: number) => p.buttons[i]?.value || +b(i);
-        x = v(15) - v(14); y = v(13) - v(12);
+      } else {
+        x = a(0); y = a(1);
+        if (Math.hypot(x, y) < DEAD && p.buttons.length >= 16) {
+          const v = (i: number) => p.buttons[i]?.value || +b(i);
+          x = v(15) - v(14); y = v(13) - v(12);
+        }
       }
       o.jump = b(0); o.grab = appleGC ? b(1) : b(2); o.throw = appleGC ? b(2) : b(1);
-      o.ola = b(3) || b(4) || b(5) || b(6) || b(7) || (rawHid ? b(14) || b(15) : b(10) || b(11));
+      o.ola = b(3) || b(4) || b(5) || (rawHid && (b(14) || b(15)));
       o.menu = b(8) || b(9);
     } else {
       x = a(0) || 0; y = a(1) || 0;
@@ -147,10 +151,12 @@ class Input {
     if (allowJoin) for (const s of live) {
       if (this.slots.some(t => this.same(t, s))) continue;
       const pref = this.side(s);
+      // Never let a duplicate OS/driver entry for the same Joy-Con side fill the other child's slot.
+      if (pref !== null && this.slots.some(t => t && this.side(t) === pref)) continue;
       const free = pref !== null && !this.slots[pref] ? pref : this.slots.findIndex(t => !t);
       if (free < 0) break;
       const r = this.read(s);
-      if (r.grab || r.throw || r.ola || r.jump || Math.hypot(r.x, r.y) > 0.6) {
+      if (r.grab || r.throw || r.ola || r.jump || Math.hypot(r.x, r.y) > 0.7) {
         this.slots[free] = s;
         // The press that joins should not also do something in the game.
         this.state[free] = { ...blank(), ...r };
