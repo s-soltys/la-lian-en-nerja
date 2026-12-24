@@ -68,7 +68,7 @@ export class Toys {
     for (const r of this.all) if (!r.who && near(r.at.x, r.at.z)) out.push({ ...r.at, r: r.r, use: q => { q.mount(r); if (this.train.seats.includes(r)) this.g.tasks.done('train', q.pos); } });
     for (const [i, d] of v.doors.entries()) if (near(d.x, d.z)) out.push({ ...d, use: q => this.ding(i, q) });
     for (const [i, s] of v.scopes.entries()) if (near(s.position.x, s.position.z)) out.push({ x: s.position.x, y: 1.2, z: s.position.z - 0.3, use: q => this.look(i, q) });
-    for (const c of this.guns) if (near(c.x, c.z)) out.push({ x: c.x, y: 0.7, z: c.z, r: 0.5, use: q => { if (c.load) this.fire(c, q); else { q.mount(c.seat); fx.say(q.rig.head, 0.6, '¡OLA! = 💥', { life: 2 }); } } });
+    for (const c of this.guns) if (near(c.x, c.z)) out.push({ x: c.x, y: 0.7, z: c.z, r: 0.5, use: q => { if (c.load) this.fire(c, q); else { q.mount(c.seat); fx.say(q.rig.head, 0.6, '¡HOLA! = 💥', { life: 2 }); } } });
     if (near(STATUE.x, STATUE.z)) { if (p.hat && !this.king) out.push({ x: STATUE.x, y: 1, z: STATUE.z, r: 0.9, use: q => this.crown(q) }); }
     for (const a of v.wardrobe) if (near(a[0], a[1], 2)) out.push({ x: a[0], y: p.pos.y + 1, z: a[1], use: q => { q.rig.dress(); audio.whoosh(); fx.confetti(q.pos.x, q.pos.y + 0.8, q.pos.z, 14); this.g.tasks.done('dress', q.pos); const m = this.g.npcs.find(n => n.id === (Math.random() < 0.5 ? 'marta' : 'hektor')); if (m && !m.busy && m.dist(q.pos.x, q.pos.z) < 9) m.react([{ anim: 'clap', for: 1.3, say: '¡Qué guapo todo! 😍', voice: 'ola', face: q }]); } });
     return out;
@@ -92,7 +92,7 @@ export class Toys {
   accept(p: Player, o: Prop): boolean {
     const s = Math.sin(p.yaw), k = Math.cos(p.yaw), ahead = (x: number, z: number, r: number) => { const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); return d < r && (d < 0.7 || (dx * s + dz * k) / d > 0.2); };
     if (o.def.kind === 'drag') return false;
-    for (const c of this.guns) if (!c.load && !c.seat.who && ahead(c.x, c.z, 2)) { p.held = null; o.take(NOBODY); o.mesh.visible = false; o.body.setNextKinematicTranslation({ x: c.x, y: 0.9, z: c.z }); c.load = o; audio.impact('metal', 6); fx.say(p.rig.head, 0.6, '¡OLA! = 💥', { life: 2 }); return true; }
+    for (const c of this.guns) if (!c.load && !c.seat.who && ahead(c.x, c.z, 2)) { p.held = null; o.take(NOBODY); o.mesh.visible = false; o.body.setNextKinematicTranslation({ x: c.x, y: 0.9, z: c.z }); c.load = o; audio.impact('metal', 6); fx.say(p.rig.head, 0.6, '¡HOLA! = 💥', { life: 2 }); return true; }
     for (const [x, z] of IGLOOS) if (o.def.mass < 2.5 && ahead(x, z, 1.7)) { p.held = null; audio.burp(); fx.dust(x, 2.6, z, 8); fx.say(p.rig.head, 0.6, '¡Ñam! ♻️', { life: 1.2 }); this.g.swallow(o); return true; }
     return false;
   }

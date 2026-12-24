@@ -7,7 +7,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 /** Serves the production build under a sub-path, exactly like GitHub Pages does. */
 export async function open({ width = 1280, height = 720 } = {}) {
   const server = createServer(async (q, r) => {
-    const path = new URL(q.url, 'http://x').pathname.replace(/^\/menuda-ola/, '') || '/';
+    const path = new URL(q.url, 'http://x').pathname.replace(/^\/la-lian-en-nerja/, '') || '/';
     try { const b = await readFile(join('dist', path === '/' ? 'index.html' : path)); r.writeHead(200, { 'content-type': types[extname(path)] ?? 'text/html' }); r.end(b); } catch { r.writeHead(404); r.end(); }
   }).listen(0);
   await new Promise(r => server.once('listening', r));
@@ -20,7 +20,7 @@ export async function open({ width = 1280, height = 720 } = {}) {
     navigator.getGamepads = () => window.pads;
     window.addPair = () => window.pads.push({ index: 0, id: 'Joy-Con (L+R) (STANDARD GAMEPAD Vendor: 057e Product: 200e)', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
   });
-  await page.goto(`http://localhost:${server.address().port}/menuda-ola/`);
+  await page.goto(`http://localhost:${server.address().port}/la-lian-en-nerja/`);
   await page.waitForFunction(() => window.ola, null, { timeout: 40000 });
   return { page, errors, close: async () => { await browser.close(); server.close(); } };
 }

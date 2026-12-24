@@ -113,7 +113,7 @@ def pack(name, clips, out, rate='40k'):
     """clips: [(kind, text, samples)] -> one mp3 and an index [kind, text, start, length]."""
     import numpy as np
     pad = np.zeros(int(SR * .12), np.float32); parts, idx, at = [pad], [], len(pad)
-    for kind, text, x in clips: parts += [x, pad]; idx.append([kind, text.replace('Hola', 'Ola').replace('hola', 'ola').replace('caracola', 'caracola'), round(at / SR, 3), round(len(x) / SR, 3)]); at += len(x) + len(pad)
+    for kind, text, x in clips: parts += [x, pad]; idx.append([kind, text, round(at / SR, 3), round(len(x) / SR, 3)]); at += len(x) + len(pad)
     p = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, '-map_metadata', '-1', os.path.join(out, name + '.mp3')], input=np.concatenate(parts).astype(np.float32).tobytes(), capture_output=True)
     if p.returncode: print(p.stderr.decode()[:300])
     return idx

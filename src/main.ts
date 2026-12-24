@@ -17,7 +17,7 @@ import { View } from './game/view';
 
 async function boot() {
   const bar = document.querySelector<HTMLElement>('#loading i')!; document.querySelector('#loading span')!.textContent = t('loading');
-  await Promise.all([loadAssets(n => (bar.style.width = `${Math.round(n * 100)}%`)), initPhysics(), audio.rec.index(), document.fonts.load('800 40px "Baloo 2"', '¡OLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);
+  await Promise.all([loadAssets(n => (bar.style.width = `${Math.round(n * 100)}%`)), initPhysics(), audio.rec.index(), document.fonts.load('800 40px "Baloo 2"', '¡HOLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);
   const scene = new THREE.Scene(), view = new View(document.querySelector('canvas')!, scene), game = new Game(scene), ui = new UI(game.tasks);
   audio.warm();
   const wake = () => audio.start(); addEventListener('keydown', wake); addEventListener('pointerdown', wake);

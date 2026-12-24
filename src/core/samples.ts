@@ -9,7 +9,7 @@ const LETTERS = /\p{L}/u, NAMES = /Eli|Gaia/;
 export const SONGS = ['rumba', 'salsa', 'charanga', 'surf', 'disco', 'tema', 'chip', 'ska'] as const;
 export type Song = (typeof SONGS)[number];
 /** Name on the radio's little display. */
-export const STATION: Record<Song, string> = { rumba: '🎸 Rumba', salsa: '🎺 Cha-cha-chá', charanga: '🥁 Charanga', surf: '🏄 Surf', disco: '🪩 Disco', tema: '🌊 ¡Ola, ola!', chip: '👾 Bip-bop', ska: '🎷 Ska' };
+export const STATION: Record<Song, string> = { rumba: '🎸 Rumba', salsa: '🎺 Cha-cha-chá', charanga: '🥁 Charanga', surf: '🏄 Surf', disco: '🪩 Disco', tema: '🌊 ¡Hola, hola!', chip: '👾 Bip-bop', ska: '🎷 Ska' };
 
 /** Recorded voices, sounds and songs. Everything is optional: until a file has arrived the synthesised sound plays instead. */
 export class Samples {

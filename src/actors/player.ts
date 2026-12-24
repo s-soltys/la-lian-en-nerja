@@ -158,7 +158,7 @@ export class Player extends Actor {
     if (tool === 'megaphone') g.playToy(this, this.held!);
     this.olaAt = now; this.act = { anim: 'ola', until: now + 0.45 }; this.breath = [...this.breath.filter(t => now - t < 15), now]; this.winded = this.breath.length >= 5; if (!g.players[this.slot ? 0 : 1].active && this.breath.filter(t => now - t < 7).length >= 3 && g.together(this, true)) return;
     const [kind, words] = g.words(this), said = audio.kid(this.slot, kind, words, !g.players[this.slot ? 0 : 1].active); if (!said) audio.ola(this.slot);
-    this.speak(said?.text ?? words ?? '¡OLA!', said?.len ?? 0.7); this.hush = now + Math.max(1.5, (said?.len ?? 0.8) + 0.6) + (this.winded ? 5 : 0); if (this.winded) this.breath = [];
+    this.speak(said?.text ?? words ?? '¡HOLA!', said?.len ?? 0.7); this.hush = now + Math.max(1.5, (said?.len ?? 0.8) + 0.6) + (this.winded ? 5 : 0); if (this.winded) this.breath = [];
     fx.ring(this.pos.x, this.pos.y, this.pos.z, 3.4, TINT[this.slot]); g.shout(this); input.rumble(this.slot, 0.3, 80);
   }
   winded = false;
