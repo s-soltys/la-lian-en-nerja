@@ -8,6 +8,8 @@ export interface GameCard {
   /** Rich card artwork palette. */
   bg: string;
   accent: string;
+  /** Preview screenshots under public/previews/ that crossfade on the card. */
+  previews: string[];
   title: Record<HubLang, string>;
   subtitle: Record<HubLang, string>;
   players: Record<HubLang, string>;
@@ -25,6 +27,7 @@ export const GAMES: GameCard[] = [
     emoji: '🌊',
     bg: 'linear-gradient(145deg, #35b5ab 0%, #2a87a8 55%, #f0b85b 100%)',
     accent: '#35b5ab',
+    previews: ['adv-nerja.jpg', 'adv-pila.jpg', 'adv-zabawki.jpg', 'adv-pociag.jpg'],
     title: {
       es: 'Gaia y Elian la lían',
       pl: 'Gaia i Elian psocą',
@@ -48,6 +51,7 @@ export const GAMES: GameCard[] = [
     emoji: '🏎️',
     bg: 'linear-gradient(145deg, #ec5ea6 0%, #f08f35 58%, #eebf45 100%)',
     accent: '#ec5ea6',
+    previews: ['kart-beach.jpg', 'kart-plaza.jpg', 'kart-stadium.jpg', 'kart-toys.jpg'],
     title: {
       es: '¡Super Kart!',
       pl: 'Super Kart!',

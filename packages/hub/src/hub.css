@@ -112,26 +112,77 @@ button:focus-visible, .hub-card:focus-visible { outline: 4px solid var(--sun); o
 
 .hub-art {
   position: relative;
-  height: 190px;
+  height: 230px;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.hub-emoji {
-  font-size: 96px;
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.2));
-  transition: transform 0.25s;
+.hub-slides {
+  position: absolute;
+  inset: 0;
 }
-.hub-card.on .hub-emoji { transform: scale(1.12) rotate(-4deg); }
+.hub-slides img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.06);
+  transition: opacity 1.1s ease-in-out, transform 4.5s ease-out;
+}
+.hub-slides img.active {
+  opacity: 1;
+  transform: scale(1);
+}
+.hub-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(20, 24, 38, 0.04) 40%, rgba(20, 24, 38, 0.44) 100%);
+  pointer-events: none;
+}
+.hub-badge {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(255, 250, 240, 0.9);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  font-size: 26px;
+}
 .hub-players {
   position: absolute;
-  left: 16px;
-  bottom: 14px;
+  left: 14px;
+  bottom: 12px;
   padding: 3px 14px;
   border-radius: 99px;
   background: rgba(255, 250, 240, 0.92);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16);
   font-size: 14px;
   color: var(--ink);
+}
+.hub-dots {
+  position: absolute;
+  right: 14px;
+  bottom: 16px;
+  display: flex;
+  gap: 6px;
+}
+.hub-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 250, 240, 0.48);
+  transition: width 0.3s, background 0.3s;
+}
+.hub-dots i.active {
+  width: 20px;
+  background: var(--paper);
 }
 
 .hub-body {

@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.pakz': 'application/octet-stream', '.bin': 'application/octet-stream', '.png': 'image/png', '.mp3': 'audio/mpeg', '.json': 'application/json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.pakz': 'application/octet-stream', '.bin': 'application/octet-stream', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 const server = createServer(async (q, r) => {
   const raw = new URL(q.url, 'http://x').pathname.replace(/^\/la-lian-en-nerja/, '') || '/';
   const rel = raw.endsWith('/') ? `${raw}index.html` : raw;

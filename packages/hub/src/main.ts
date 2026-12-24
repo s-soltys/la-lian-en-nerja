@@ -31,6 +31,8 @@ try {
 } catch { /* ignore */ }
 
 let selected = 0;
+const slideIdx = GAMES.map(() => 0);
+const previewBase = import.meta.env.DEV ? '/previews/' : './previews/';
 
 function launch(idx: number) {
   const g = GAMES[idx];
@@ -64,8 +66,15 @@ function render() {
         ${GAMES.map((g, i) => `
           <article class="hub-card ${i === selected ? 'on' : ''}" data-i="${i}" style="--card-accent:${g.accent}" role="listitem" tabindex="0">
             <div class="hub-art" style="background:${g.bg}">
-              <span class="hub-emoji">${g.emoji}</span>
+              <div class="hub-slides">
+                ${g.previews.map((src, s) => `<img src="${previewBase}${src}" alt="" loading="${s === 0 ? 'eager' : 'lazy'}" class="${s === slideIdx[i] ? 'active' : ''}">`).join('')}
+              </div>
+              <div class="hub-scrim"></div>
+              <span class="hub-badge">${g.emoji}</span>
               <span class="hub-players">${g.players[lang]}</span>
+              <div class="hub-dots" aria-hidden="true">
+                ${g.previews.map((_, s) => `<i class="${s === slideIdx[i] ? 'active' : ''}"></i>`).join('')}
+              </div>
             </div>
             <div class="hub-body">
               <h2>${g.title[lang]}</h2>
@@ -91,6 +100,22 @@ function render() {
       lang = b.dataset.l as HubLang;
       try { localStorage.setItem('ola-lang', lang); } catch { /* ignore */ }
       render();
+
+// Staggered crossfade slideshow for every game card
+GAMES.forEach((g, i) => {
+  if (g.previews.length < 2) return;
+  const advance = () => {
+    slideIdx[i] = (slideIdx[i] + 1) % g.previews.length;
+    const card = document.querySelector(`.hub-card[data-i="${i}"]`);
+    if (!card) return;
+    card.querySelectorAll('.hub-slides img').forEach((img, s) => img.classList.toggle('active', s === slideIdx[i]));
+    card.querySelectorAll('.hub-dots i').forEach((dot, s) => dot.classList.toggle('active', s === slideIdx[i]));
+  };
+  setTimeout(() => {
+    advance();
+    setInterval(advance, 3800);
+  }, 2200 + i * 1900);
+});
     };
   });
 
@@ -114,6 +139,22 @@ addEventListener('keydown', e => {
 });
 
 render();
+
+// Staggered crossfade slideshow for every game card
+GAMES.forEach((g, i) => {
+  if (g.previews.length < 2) return;
+  const advance = () => {
+    slideIdx[i] = (slideIdx[i] + 1) % g.previews.length;
+    const card = document.querySelector(`.hub-card[data-i="${i}"]`);
+    if (!card) return;
+    card.querySelectorAll('.hub-slides img').forEach((img, s) => img.classList.toggle('active', s === slideIdx[i]));
+    card.querySelectorAll('.hub-dots i').forEach((dot, s) => dot.classList.toggle('active', s === slideIdx[i]));
+  };
+  setTimeout(() => {
+    advance();
+    setInterval(advance, 3800);
+  }, 2200 + i * 1900);
+});
 
 // Joy-Con & Gamepad navigation loop
 const tick = () => {
