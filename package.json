@@ -1,13 +1,28 @@
 {
   "name": "la-lian-en-nerja",
   "private": true,
-  "version": "1.6.0",
+  "version": "2.0.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "dev:hub": "npm -w @kids/hub run dev",
+    "dev:adventure": "npm -w @kids/adventure run dev",
+    "dev:kart": "npm -w @kids/kart run dev",
+    "build:hub": "npm -w @kids/hub run build",
+    "build:adventure": "npm -w @kids/adventure run build",
+    "build:kart": "npm -w @kids/kart run build",
+    "build": "npm run build:hub && npm run build:adventure && npm run build:kart",
+    "typecheck:core": "tsc -p packages/core/tsconfig.json --noEmit",
+    "typecheck:hub": "npm -w @kids/hub run typecheck",
+    "typecheck:adventure": "npm -w @kids/adventure run typecheck",
+    "typecheck:kart": "npm -w @kids/kart run typecheck",
+    "typecheck": "npm run typecheck:core && npm run typecheck:hub && npm run typecheck:adventure && npm run typecheck:kart",
     "test": "node tests/play.mjs && node tests/solo.mjs && node tests/pila.mjs && node tests/zabawki.mjs && node tests/podroz.mjs && node tests/joycon.mjs",
+    "test:kart": "node tests/kart.mjs",
+    "test:all": "npm test && npm run test:kart",
     "deploy": "npm run build && node tools/deploy.mjs"
   },
   "dependencies": {

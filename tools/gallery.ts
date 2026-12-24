@@ -1,7 +1,7 @@
 // Development only: draws baked models in the game's own light. gallery.html?pak=props&only=orange,cup&cols=8&yaw=0.5
 import * as THREE from 'three';
-import { addLights } from '../src/core/look';
-import { loadPak, solidMesh } from '../src/core/pak';
+import { addLights } from '@kids/core/look';
+import { loadPak, solidMesh } from '@kids/core/pak';
 const q = new URLSearchParams(location.search), W = +(q.get('w') ?? 1500), H = +(q.get('h') ?? 1000);
 const pak = await loadPak(q.get('pak') ?? 'props'), only = q.get('only')?.split(','), names = Object.keys(pak.models).filter(n => !only || only.some(o => o.endsWith('*') ? n.startsWith(o.slice(0, -1)) : n === o)), page = +(q.get('page') ?? 0), per = +(q.get('per') ?? 60), list = names.slice(page * per, page * per + per);
 const cols = +(q.get('cols') ?? Math.ceil(Math.sqrt(list.length * W / H))), rows = Math.ceil(list.length / cols), canvas = document.getElementById('c') as HTMLCanvasElement, r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });

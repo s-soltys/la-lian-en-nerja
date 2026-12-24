@@ -1,0 +1,168 @@
+import './kart.css';
+import { audio } from '@kids/core/audio';
+import { input } from '@kids/core/input';
+import { loadKartAssets } from './assets';
+import { kartLang, kt } from './i18n';
+import { RaceWorld } from './race';
+import { DRIVERS } from './roster';
+import { STAGES } from './tracks';
+import { KartUI } from './ui';
+import { KartView } from './view';
+
+const STEP = 1 / 60;
+
+/**
+ * Lazy-loaded entry point for Super Kart mode (`?game=kart`).
+ * Shares core input/audio/look and baked .pakz assets without touching the main adventure game.
+ */
+export async function bootKart() {
+  document.documentElement.lang = kartLang;
+  audio.rec.configure(kartLang === 'pl' ? 'voz-pl' : 'voz');
+  const loadEl = document.querySelector('#loading')!;
+  if (loadEl.firstChild) loadEl.firstChild.textContent = '🏎️';
+  const bar = document.querySelector<HTMLElement>('#loading i')!;
+  document.querySelector('#loading span')!.textContent = kt('loading');
+
+  await Promise.all([
+    loadKartAssets(n => { bar.style.width = `${Math.round(n * 100)}%`; }),
+    audio.rec.index(),
+    document.fonts.load('800 40px "Baloo 2"', 'Super Kart!'),
+    document.fonts.load('24px "Patrick Hand"', 'Aąñ')
+  ]);
+  audio.warm();
+
+  const world = new RaceWorld(0);
+  const view = new KartView(document.querySelector('canvas')!, world);
+  const ui = new KartUI(world);
+
+  const wake = () => audio.start();
+  addEventListener('keydown', wake);
+  addEventListener('pointerdown', wake);
+
+  input.onJoin = slot => {
+    wake();
+    const drv = DRIVERS[ui.picks[slot as 0 | 1]?.driverIdx ?? slot];
+    if (drv) audio.rec.say(drv.id, '', 'ola', 0.9, 0);
+  };
+
+  const refreshPreview = () => {
+    if (world.phase !== 'lobby') return;
+    world.loadStage(ui.stageIdx, ui.buildPreviewConfigs(), false);
+    view.snap();
+  };
+
+  const startRace = (stageIdx: number) => {
+    wake();
+    world.loadStage(stageIdx, ui.buildConfigs(), true);
+    view.snap();
+    ui.setPaused(false);
+    ui.setPhase('countdown');
+  };
+
+  ui.onPreviewChange = refreshPreview;
+
+  ui.onStartRace = () => {
+    world.cupMode = ui.cupMode;
+    world.cupStage = 0;
+    world.cupScores = [0, 0, 0, 0];
+    startRace(ui.cupMode ? 0 : ui.stageIdx);
+  };
+
+  ui.onNextCupStage = () => {
+    if (world.cupStage + 1 < STAGES.length) {
+      world.cupStage++;
+      startRace(world.cupStage);
+    } else {
+      world.setupPodium();
+      view.snap();
+      ui.setPhase('podium');
+    }
+  };
+
+  ui.onRestartRace = () => {
+    if (world.phase === 'podium') {
+      world.cupStage = 0;
+      world.cupScores = [0, 0, 0, 0];
+      startRace(0);
+    } else {
+      startRace(world.stageIdx);
+    }
+  };
+
+  ui.onBackLobby = () => {
+    audio.raceMusic(null);
+    world.phase = 'lobby';
+    ui.setPhase('lobby');
+    refreshPreview();
+  };
+
+  world.onFinishRace = () => {
+    ui.setPhase('finish');
+  };
+
+  world.onFinalLap = slot => {
+    ui.flashFinalLap(slot);
+  };
+
+  // Initial 3D lobby grid preview
+  refreshPreview();
+  ui.setPhase('lobby');
+
+  const held: Record<string, boolean>[] = [{}, {}];
+  const pickHits = (i: 0 | 1) => Object.fromEntries(Object.entries(input.state[i].hit).filter(([, v]) => v));
+  const rawUpdate = input.update.bind(input);
+  input.update = join => {
+    rawUpdate(join);
+    for (const i of [0, 1] as const) {
+      Object.assign(input.state[i].hit, held[i]);
+      held[i] = {};
+    }
+  };
+
+  let last = performance.now(), acc = 0;
+  const loop = (now: number) => {
+    requestAnimationFrame(loop);
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
+    last = now;
+
+    const allowJoin = !ui.paused && (world.phase === 'lobby' || world.phase === 'countdown');
+    input.update(allowJoin);
+    if (!audio.awake && input.state.some(c => c.hit.grab || c.hit.ola || c.hit.jump)) wake();
+
+    const wasPaused = ui.paused;
+    const wasPhase = world.phase;
+    ui.update(dt);
+
+    // Consume menu presses so they never leak into driving on the same frame
+    if (ui.paused || wasPaused || world.phase !== wasPhase || world.phase === 'lobby' || world.phase === 'finish' || world.phase === 'podium') {
+      for (const c of input.state) {
+        for (const k in c.hit) c.hit[k as keyof typeof c.hit] = false;
+      }
+    }
+
+    if (!ui.paused) {
+      acc = Math.min(acc + dt, STEP * 5);
+      let first = true;
+      while (acc >= STEP) {
+        world.fixed(input.state);
+        acc -= STEP;
+        if (first) {
+          first = false;
+          for (const c of input.state) {
+            for (const k in c.hit) c.hit[k as keyof typeof c.hit] = false;
+          }
+        }
+      }
+      if (first) {
+        for (const i of [0, 1] as const) held[i] = { ...held[i], ...pickHits(i) };
+      }
+      world.frame(dt);
+    }
+
+    view.render(ui.paused ? 0 : dt);
+  };
+
+  requestAnimationFrame(loop);
+  Object.assign(window, { kart: { world, view, ui, input, audio, STAGES, DRIVERS } });
+  document.body.classList.add('ready');
+}
