@@ -10,7 +10,7 @@ const T = {
   ola: { es: '¡HOLA!', pl: 'HOLA!', en: 'HOLA!' }, jump: { es: 'Saltar', pl: 'Skok', en: 'Jump' },
   move: { es: 'Mover', pl: 'Ruch', en: 'Move' },
   todo: { es: 'Travesuras', pl: 'Psoty', en: 'Mischief' },
-  resume: { es: 'Seguir', pl: 'Dalej', en: 'Carry on' }, restart: { es: 'Empezar de nuevo', pl: 'Od nowa', en: 'Start over' }, sound: { es: 'Sonido', pl: 'Dźwięk', en: 'Sound' },
+  resume: { es: 'Seguir', pl: 'Dalej', en: 'Carry on' }, restart: { es: 'Empezar de nuevo', pl: 'Od nowa', en: 'Start over' }, sound: { es: 'Sonido', pl: 'Dźwięk', en: 'Sound' }, full: { es: 'Pantalla completa', pl: 'Pełny ekran', en: 'Fullscreen' },
   title1: { es: 'Gaia y Elian', pl: 'Gaia y Elian', en: 'Gaia y Elian' }, title2: { es: 'la lían en Nerja', pl: 'la lían en Nerja', en: 'la lían en Nerja' },
   subtitle: { es: 'Travesuras de Navidad junto al mar', pl: 'Gaia i Elian psocą się w Nerji', en: 'Christmas mischief by the sea' }, loading: { es: 'Despertando al pueblo…', pl: 'Budzimy miasteczko…', en: 'Waking up the village…' },
   fiesta: { es: '¡FELIZ NAVIDAD!', pl: 'WESOŁYCH ŚWIĄT!', en: 'MERRY CHRISTMAS!' }, fiestaGo: { es: '¡Todo hecho! ¡Corred a la plaza!', pl: 'Wszystko zrobione! Biegiem na plac!', en: 'All done! Run to the plaza!' },

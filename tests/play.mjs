@@ -20,6 +20,8 @@ const give = (i, id, extra = '') => ev(([i, id, extra]) => { const g = ola.game,
 try {
   await ev(() => addPair()); await tap(page, L.jump); await tap(page, R.jump);
   assert.deepEqual(await ev(() => ola.input.slots.map(s => s?.half)), ['L', 'R'], 'each half of the pair is its own child');
+  await page.click('#fs'); await wait(150); assert.ok(await ev(() => !!document.fullscreenElement), 'enters fullscreen');
+  await page.click('#fs'); await wait(150); assert.ok(await ev(() => !document.fullscreenElement), 'exits fullscreen');
   await tap(page, L.grab); await wait(300); assert.equal(await ev(() => ola.ui.state), 'play');
   // Sideways sticks: right on the screen must be right for both halves.
   for (const [half, i] of [['L', 0], ['R', 1]]) for (const [x, y] of [[1, 0], [0, 1]]) {

@@ -39,6 +39,9 @@ kbd { font: inherit; min-width: 32px; padding: 1px 7px; text-align: center; bord
 .langs button { padding: 2px 14px; border-radius: 99px; color: var(--paper); text-shadow: 0 1px 3px rgba(60, 40, 20, .8); }
 .langs .on { background: var(--paper); color: var(--ink); text-shadow: none; }
 
+#fs { position: absolute; left: 18px; top: 14px; z-index: 2; width: 42px; height: 42px; display: none; place-items: center; border-radius: 99px; background: var(--paper); box-shadow: 0 3px 0 rgba(80, 60, 40, .18); }
+#fs:active { transform: translateY(2px); }
+[data-state=title] #fs:not([hidden]), [data-state=play] #fs:not([hidden]) { display: grid; }
 #tab { position: absolute; right: 18px; top: 14px; padding: 2px 16px; font-size: 22px; border-radius: 99px; background: var(--paper); display: none; }
 [data-state=play] #tab { display: block; }
 #tab.bump { animation: bump .5s; } @keyframes bump { 40% { transform: scale(1.35) rotate(-4deg); } }
