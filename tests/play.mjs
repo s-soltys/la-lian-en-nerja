@@ -92,9 +92,11 @@ try {
   await npc('refunfuno', '(n.held || (() => { const p = g.village.props.find(q => q.def.gift && !q.holder); p.take(n); n.held = p; })(), n.teleport(-30, 0.1, 18), 1)'); await put(1, -28, 18); await wait(120); await shout(R.ola); await check('grump');
   // Everywhere.
   await put(0, 60, -10); await put(1, 61.4, -10); await wait(300); await fresh(); await Promise.all([press(page, L.ola), press(page, R.ola)]); await wait(120); await press(page, L.ola, false); await press(page, R.ola, false); await check('mega');
-  // Cooldown blocks immediate re-trigger, and after cooldown 3 fast presses trigger Mega Hola even in 2-player mode.
+  // Cooldown blocks immediate re-trigger (without showing counters), and after cooldown 3 fast presses trigger Mega Hola even in 2-player mode.
   const at1 = await ev(() => ola.game.megaAt); await tap(page, L.ola); await tap(page, L.ola); await tap(page, L.ola);
   assert.equal(await ev(() => ola.game.megaAt), at1, 'mega hola respects cooldown');
+  assert.equal(await ev(() => document.querySelector('#wave')), null, 'top wave counter removed');
+  assert.ok(await ev(() => ![...ola.fx.tex.keys()].some(k => /^🌊 \d/.test(k))), 'no wave countdown bubble');
   await fresh(); for (let i = 0; i < 3; i++) await tap(page, L.ola);
   assert.ok((await ev(() => ola.game.megaAt)) > at1, '3 fast presses trigger mega hola'); console.log('ok   mega fast taps');
   await npc('tendero', '(n.stand(), n.teleport(1.4, 1.6, -20.4), 1)'); await ev(() => { const g = ola.game; g.village.add('bananaPeel', 1.4, -18.8, { y: 1.5, temp: true }); const n = g.npcs.find(n => n.id === 'tendero'); n.errand = { x: 1.4, z: -16.6, until: g.time + 9, run: 2.4, there() {} }; }); await put(0, -1.6, -19.6); await check('slip', 9000);

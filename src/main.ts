@@ -46,7 +46,6 @@ async function boot() {
       if (first) for (const i of [0, 1] as const) held[i] = { ...held[i], ...pickHits(i) }; // no physics step this frame: keep the press for the next one
     }
     game.playing = ui.state !== 'title'; game.focus.copy(view.focus); game.frame(ui.state === 'pause' ? 0 : dt, acc / STEP); view.render(game, dt, ui.state === 'title');
-    ui.wave(game.megaReady, game.players.some(p => p.active));
     if (hintsUntil && game.time > hintsUntil) { hintsUntil = 0; ui.flashHints(false); }
   };
   const held: Record<string, boolean>[] = [{}, {}];

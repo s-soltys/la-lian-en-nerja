@@ -19,7 +19,7 @@ Hold each Joy-Con sideways. A pair connected as one device works as two controll
 | Jump, get off | Bottom button | A | G | K |
 | List and pause | + or − | Start | Esc | Backspace |
 
-Two HOLAs at the same moment — or three fast presses — make a MEGA HOLA. The little wave in the corner shows when the next one is ready: shouting takes breath, so nobody can do it all the time.
+Two HOLAs at the same moment — or three fast presses — make a MEGA HOLA (with a brief rest before the next one). Shouting takes breath, so nobody can do it all the time.
 
 Grab next to a bike, scooter, skateboard or space hopper gets on, and grab again gets off. Jump next to a cart or a flamingo climbs in. HOLA while holding something uses it: radios change the song, ketchup squirts, fizzy bottles go off after three shakes.
 

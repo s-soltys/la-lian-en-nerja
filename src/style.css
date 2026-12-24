@@ -42,9 +42,6 @@ kbd { font: inherit; min-width: 32px; padding: 1px 7px; text-align: center; bord
 #tab { position: absolute; right: 18px; top: 14px; padding: 2px 16px; font-size: 22px; border-radius: 99px; background: var(--paper); display: none; }
 [data-state=play] #tab { display: block; }
 #tab.bump { animation: bump .5s; } @keyframes bump { 40% { transform: scale(1.35) rotate(-4deg); } }
-#wave { position: absolute; right: 18px; top: 62px; width: 46px; height: 46px; display: none; place-items: center; border-radius: 50%; background: conic-gradient(var(--sun) var(--full, 100%), rgba(255, 250, 240, .45) 0); }
-#wave b { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--paper); font-size: 21px; line-height: 1; filter: grayscale(.8) opacity(.7); }
-#wave.ready b { filter: none; } #wave.ready { animation: bump .5s; } [data-state=play] #wave.on { display: grid; }
 #note { position: absolute; left: 50%; top: 20px; display: flex; gap: 14px; align-items: center; padding: 10px 26px; font: 30px 'Patrick Hand', cursive; background: var(--paper); border-radius: 6px; transform: translate(-50%, -300%) rotate(-1.5deg); transition: transform .4s cubic-bezier(.3, 1.4, .5, 1); box-shadow: 0 5px 0 rgba(80, 60, 40, .22); max-width: 92vw; }
 #note.show { transform: translate(-50%, 0) rotate(-1.5deg); }
 .tx { background: linear-gradient(var(--terra), var(--terra)) no-repeat 0 55% / 0 3px; transition: background-size .5s ease-out; }
