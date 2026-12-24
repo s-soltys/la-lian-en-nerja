@@ -52,7 +52,7 @@ Three.js draws, Rapier handles the physics.
 | `src/actors` | Character rig, players, villagers, animals, things to ride |
 | `src/game` | Rules, toys and contraptions, to-do list, camera, effects, menus |
 
-`npm ci`, then `npm run dev` to play locally. `npm run build && npm test` plays the production build with a simulated Joy-Con pair, finishes every task, and runs four minutes of village life. `node tools/peek.mjs plaza:-26,16` takes a picture of any spot. `npm run deploy` publishes to GitHub Pages. To change a model, install Blender and run `tools/bl.sh art/props.py chair`.
+`npm ci`, then `npm run dev` to play locally. `npm run build && npm test` plays the production build with a simulated Joy-Con pair, finishes every task, runs four minutes of village life, and then plays alone on the keyboard. The picture gets simpler by itself on a slow computer. `node tools/peek.mjs plaza:-26,16` takes a picture of any spot. `npm run deploy` publishes to GitHub Pages. To change a model, install Blender and run `tools/bl.sh art/props.py chair`.
 
 ## Credits
 

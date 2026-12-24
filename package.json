@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/play.mjs",
+    "test": "node tests/play.mjs && node tests/solo.mjs",
     "deploy": "npm run build && node tools/deploy.mjs"
   },
   "dependencies": {
