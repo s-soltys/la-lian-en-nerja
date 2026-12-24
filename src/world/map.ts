@@ -6,32 +6,39 @@ import { Prop, type PropId } from './props';
 import { Scenery } from './scenery';
 import type { Fragile, Pinata } from '../game/mischief';
 import type { Song } from '../core/samples';
+import { PL } from '../core/level';
 import { BALCON, FOUNTAIN, POND, SEA, heightAt } from './terrain';
 
 const PI = Math.PI;
-export const TREE = { x: -38, z: 13.8 };
-export const LAIR = { x: 26.5, z: 17.2 };
-export const GOAL = { x: 73.2, z: -13, w: 5 };
-export const PICNIC = { x: 66, z: -21, r: 1.7 };
-export const SPRINKLER = { x: -8.2, z: -57.3, r: 3.6 };
-export const VALVE = { x: -5.4, z: -54.2 };
+/** Where a level puts the things it does not have. */
+const AWAY = 9999;
+export const TREE = PL ? { x: 10.7, z: 13.1 } : { x: -38, z: 13.8 };
+/** The pigeon loft. */
+export const LOFT = { x: 9.5, z: 31.6 };
+export const LAIR = PL ? { x: AWAY, z: AWAY } : { x: 26.5, z: 17.2 };
+export const GOAL = PL ? { x: AWAY, z: AWAY, w: 5 } : { x: 73.2, z: -13, w: 5 };
+export const PICNIC = PL ? { x: -36, z: -34, r: 2.6 } : { x: 66, z: -21, r: 1.7 };
+export const SPRINKLER = PL ? { x: AWAY, z: AWAY, r: 3.6 } : { x: -8.2, z: -57.3, r: 3.6 };
+export const VALVE = PL ? { x: AWAY, z: AWAY } : { x: -5.4, z: -54.2 };
 /** Middle of the beer garden, for the hum of voices. */
-export const BAR = { x: -14, y: 3, z: -53 };
-export const ROPE = { x: -46.1, z: 8.6 };
-export const CART = { x: -19.6, z: 27 };
-export const TRAMPOLINE = { x: 64.2, z: -26.2, r: 1.15, y: 2.1 };
-export const SLEIGH = { x: 65, z: 25.6 };
-export const CAMP = { x: 58, z: 15 };
-export const PIER = { x: 57, w: 3.4, z0: 26.6, z1: 45.4, y: -4.12 };
-export const PIANO = { x: -14, z: 22.4, w: 8.4, d: 2.6, keys: 8 };
-export const TRACK = { x: 33.5, z: -17.4, rx: 8.6, rz: 5.4, w: 3 };
-export const STATUE = { x: -14, z: 40.4 };
-export const MILL = { x: 66, z: -59 };
-export const COOP = { x: 55.4, z: -55.8 };
-export const CASTLE = { x: -76.4, z: 15.6 };
+export const BAR = PL ? { x: AWAY, y: 3, z: AWAY } : { x: -14, y: 3, z: -53 };
+export const ROPE = PL ? { x: AWAY, z: AWAY } : { x: -46.1, z: 8.6 };
+export const CART = PL ? { x: AWAY, z: AWAY } : { x: -19.6, z: 27 };
+export const TRAMPOLINE = PL ? { x: -8.2, z: 33.4, r: 1.15, y: 0.6 } : { x: 64.2, z: -26.2, r: 1.15, y: 2.1 };
+export const SLEIGH = PL ? { x: -42.4, z: -52.4 } : { x: 65, z: 25.6 };
+export const CAMP = PL ? { x: AWAY, z: AWAY } : { x: 58, z: 15 };
+export const PIER = PL ? { x: AWAY, w: 3.4, z0: AWAY, z1: AWAY, y: -4.12 } : { x: 57, w: 3.4, z0: 26.6, z1: 45.4, y: -4.12 };
+export const PIANO = PL ? { x: AWAY, z: AWAY, w: 8.4, d: 2.6, keys: 8 } : { x: -14, z: 22.4, w: 8.4, d: 2.6, keys: 8 };
+export const TRACK = PL ? { x: 12, z: -38, rx: 33, rz: 15, w: 5 } : { x: 33.5, z: -17.4, rx: 8.6, rz: 5.4, w: 3 };
+export const STATUE = PL ? { x: -2.4, z: 26.2 } : { x: -14, z: 40.4 };
+export const MILL = PL ? { x: AWAY, z: AWAY } : { x: 66, z: -59 };
+export const COOP = PL ? { x: 7.6, z: 38.2 } : { x: 55.4, z: -55.8 };
+export const CASTLE = PL ? { x: AWAY, z: AWAY } : { x: -76.4, z: 15.6 };
 export const LANES = [-15.3, -12.5];
 /** Places worth seeing whole: near one of these the camera steps back and leans that way. */
-export const SIGHTS: { x: number; z: number; r: number; dx: number; dz: number; back: number }[] = [{ x: MILL.x, z: MILL.z + 5, r: 10, dx: 0, dz: -1.6, back: 7 }, { x: -67, z: -13.9, r: 7, dx: -4.6, dz: 0, back: 4 }, { x: CASTLE.x, z: CASTLE.z, r: 7, dx: 0, dz: 0, back: 3 }, { x: 74, z: -43.6, r: 9, dx: 0, dz: 0, back: 4 }];
+export const SIGHTS: { x: number; z: number; r: number; dx: number; dz: number; back: number }[] = PL ? [{ x: -47, z: -38, r: 12, dx: -1.5, dz: -1, back: 6 }, { x: 12, z: -38, r: 20, dx: 0, dz: -1.5, back: 6 }, { x: 9, z: 30, r: 5, dx: 0, dz: -1, back: 2 }] : [{ x: MILL.x, z: MILL.z + 5, r: 10, dx: 0, dz: -1.6, back: 7 }, { x: -67, z: -13.9, r: 7, dx: -4.6, dz: 0, back: 4 }, { x: CASTLE.x, z: CASTLE.z, r: 7, dx: 0, dz: 0, back: 3 }, { x: 74, z: -43.6, r: 9, dx: 0, dz: 0, back: 4 }];
+/** Goals: the middle of the line, which way the ball must cross it, and where the ball comes back. */
+export const GOALS: { x: number; z: number; w: number; dir: 1 | -1; y: number; spot: [number, number, number] }[] = PL ? [{ x: 29.4, z: -38, w: 6, dir: 1, y: 0, spot: [12, 2.5, -38] }, { x: -5.4, z: -38, w: 6, dir: -1, y: 0, spot: [12, 2.5, -38] }, { x: -37.4, z: 27, w: 3, dir: 1, y: 0, spot: [-46, 0.5, 27] }, { x: -54.6, z: 27, w: 3, dir: -1, y: 0, spot: [-46, 0.5, 27] }] : [{ ...GOAL, dir: 1, y: 1.5, spot: [62.6, 4, -13] }];
 /** Counters: middle of the table top, and who minds it. */
 export const STALLS: { id: string; x: number; z: number; owner: string }[] = [];
 
@@ -39,7 +46,7 @@ export const STALLS: { id: string; x: number; z: number; owner: string }[] = [];
 export interface Swinger { body: RAPIER.RigidBody; mesh: THREE.Object3D }
 export interface Turning { mesh: THREE.Object3D; x: number; y: number; z: number }
 export class Village {
-  props: Prop[] = []; swingers: Swinger[] = []; swings: RAPIER.RigidBody[] = []; bell!: THREE.Object3D; seesaw!: RAPIER.RigidBody; roundabout!: THREE.Object3D; barrels: THREE.Object3D[] = []; scopes: THREE.Object3D[] = []; keys: THREE.Mesh[] = []; horses: THREE.Object3D[] = []; doors: { x: number; z: number; y: number; who: string }[] = []; benches: { x: number; z: number; ry: number }[] = []; fragile: Fragile[] = []; hydrants: { x: number; z: number }[] = []; pinatas: Pinata[] = []; /** Things that fall over together and stand up again. */ sets: { list: Prop[]; balls?: Prop[]; task: 'domino' | 'bolos'; down: number; falling: number; restAt: number; full: boolean }[] = []; mill!: { mesh: THREE.Object3D; x: number; y: number; z: number }; /** Bouncy floors: middle, half sizes and height. */ bouncy: { x: number; z: number; w: number; d: number; y: number }[] = []; /** Rails of clothes to try on. */ wardrobe: [number, number][] = [];
+  props: Prop[] = []; swingers: Swinger[] = []; swings: RAPIER.RigidBody[] = []; bell: THREE.Object3D | null = null; seesaw!: RAPIER.RigidBody; roundabout!: THREE.Object3D; barrels: THREE.Object3D[] = []; scopes: THREE.Object3D[] = []; keys: THREE.Mesh[] = []; horses: THREE.Object3D[] = []; doors: { x: number; z: number; y: number; who: string }[] = []; benches: { x: number; z: number; ry: number }[] = []; fragile: Fragile[] = []; hydrants: { x: number; z: number }[] = []; pinatas: Pinata[] = []; /** Things that fall over together and stand up again. */ sets: { list: Prop[]; balls?: Prop[]; task: 'domino' | 'bolos'; down: number; falling: number; restAt: number; full: boolean }[] = []; mill: { mesh: THREE.Object3D; x: number; y: number; z: number } | null = null; /** Bouncy floors: middle, half sizes and height. */ bouncy: { x: number; z: number; w: number; d: number; y: number }[] = []; /** Rails of clothes to try on. */ wardrobe: [number, number][] = [];
   scenery: Scenery; twinkle!: (t: number) => void;
   constructor(readonly scene: THREE.Scene) { this.scenery = new Scenery(scene); }
 
@@ -56,36 +63,36 @@ export class Village {
     this.twinkle = this.scenery.finish();
   }
   // ---------------------------------------------------------------- helpers
-  private bench(x: number, z: number, ry: number) { this.scenery.put('bench', x, z, ry); this.benches.push({ x, z, ry }); }
-  private lamps(...a: [number, number][]) { for (const [x, z] of a) this.scenery.put('lamp', x, z); }
-  private row(ids: PropId[], x: number, z: number, y: number, owner: string, w = 3.1) { ids.forEach((id, i) => this.add(id, x - w / 2 + (i * w) / Math.max(1, ids.length - 1), z, { y, owner })); }
-  private fruit(x: number, z: number, id: PropId = 'orange', k = 1, n = 6) { const y = heightAt(x, z); for (let i = 0; i < n; i++) { const a = i * 1.05 + x; this.add(id, x + Math.cos(a) * 0.98 * k, z + Math.sin(a) * 0.86 * k + 0.12, { y: y + (1.5 + (i % 3) * 0.32) * k, pin: true }); } }
-  private table(x: number, z: number, owner: string, chairs: number[], on: PropId[] = [], chair: PropId = 'chair') {
+  protected bench(x: number, z: number, ry: number) { this.scenery.put('bench', x, z, ry); this.benches.push({ x, z, ry }); }
+  protected lamps(...a: [number, number][]) { for (const [x, z] of a) this.scenery.put('lamp', x, z); }
+  protected row(ids: PropId[], x: number, z: number, y: number, owner: string, w = 3.1) { ids.forEach((id, i) => this.add(id, x - w / 2 + (i * w) / Math.max(1, ids.length - 1), z, { y, owner })); }
+  protected fruit(x: number, z: number, id: PropId = 'orange', k = 1, n = 6) { const y = heightAt(x, z); for (let i = 0; i < n; i++) { const a = i * 1.05 + x; this.add(id, x + Math.cos(a) * 0.98 * k, z + Math.sin(a) * 0.86 * k + 0.12, { y: y + (1.5 + (i % 3) * 0.32) * k, pin: true }); } }
+  protected table(x: number, z: number, owner: string, chairs: number[], on: PropId[] = [], chair: PropId = 'chair') {
     const y = heightAt(x, z), top = y + this.top; this.add('table', x, z, { owner }); on.forEach((id, i) => this.add(id, x + Math.cos(i * 2.2 + x) * 0.24, z + Math.sin(i * 2.2 + x) * 0.24, { y: top, owner }));
     for (const a of chairs) this.add(chair, x + Math.sin(a) * 1.02, z + Math.cos(a) * 1.02, { ry: a + PI, owner });
   }
-  private get top() { const b = geo('table').boundingBox!; return b.max.y - b.min.y + 0.03; }
-  private crate(x: number, z: number, ry: number, fill: PropId, n: number, owner?: string) { this.add('crate', x, z, { ry, owner }); const y = heightAt(x, z) + 0.12; for (let i = 0; i < n; i++) this.add(fill, x + ((i % 3) - 1) * 0.19, z + (Math.floor(i / 3) % 2 - 0.5) * 0.2, { y: y + Math.floor(i / 6) * 0.2, owner }); }
-  private rail(x0: number, z0: number, x1: number, z1: number, id = 'railing') {
+  protected get top() { const b = geo('table').boundingBox!; return b.max.y - b.min.y + 0.03; }
+  protected crate(x: number, z: number, ry: number, fill: PropId, n: number, owner?: string) { this.add('crate', x, z, { ry, owner }); const y = heightAt(x, z) + 0.12; for (let i = 0; i < n; i++) this.add(fill, x + ((i % 3) - 1) * 0.19, z + (Math.floor(i / 3) % 2 - 0.5) * 0.2, { y: y + Math.floor(i / 6) * 0.2, owner }); }
+  protected rail(x0: number, z0: number, x1: number, z1: number, id = 'railing') {
     const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 2)), ry = Math.atan2(-(z1 - z0), x1 - x0), s = l / n / 2;
     for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, m = new THREE.Vector3(x0 + (x1 - x0) * u, 0, z0 + (z1 - z0) * u); this.scenery.put(id, m.x, m.z, ry, Math.min(1.06, s), 0, false); }
     solid((x0 + x1) / 2, 0.6, (z0 + z1) / 2, l, 1.3, 0.24, ry);
   }
-  private dyn(mesh: THREE.Object3D, x: number, y: number, z: number, shapes: RAPIER.ColliderDesc[], damp: number, ry = 0) {
+  protected dyn(mesh: THREE.Object3D, x: number, y: number, z: number, shapes: RAPIER.ColliderDesc[], damp: number, ry = 0) {
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) }).setAngularDamping(damp));
     for (const c of shapes) world.createCollider(c.setCollisionGroups(G.prop), body); this.scene.add(mesh); this.swingers.push({ body, mesh }); return body;
   }
-  private anchor(x: number, y: number, z: number) { return world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z)); }
-  private wall(x0: number, z0: number, x1: number, z1: number, h = 1.1, y = Math.min(heightAt(x0, z0), heightAt(x1, z1))) {
+  protected anchor(x: number, y: number, z: number) { return world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z)); }
+  protected wall(x0: number, z0: number, x1: number, z1: number, h = 1.1, y = Math.min(heightAt(x0, z0), heightAt(x1, z1))) {
     const l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0), x = (x0 + x1) / 2, z = (z0 + z1) / 2; this.scenery.model(new Model().box(l, h + 0.6, 0.26, P.white, 0, h / 2 - 0.3).box(l + 0.08, 0.1, 0.4, P.terra, 0, h + 0.04), x, z, ry, y); solid(x, y + h / 2 + 0.4, z, l, h + 1.2, 0.28, ry);
   }
   /** A tub of water balloons. */
-  private balloons(x: number, z: number, n = 6) { this.crate(x, z, 0.2, 'balloonWater', n); }
+  protected balloons(x: number, z: number, n = 6) { this.crate(x, z, 0.2, 'balloonWater', n); }
   /** Painted lines on the ground. */
-  private paint(x: number, z: number, w: number, d: number, c: number = P.white, ry = 0) { this.scenery.model(new Model().box(w, 0.02, d, c), x, z, ry, heightAt(x, z) + 0.004); }
+  protected paint(x: number, z: number, w: number, d: number, c: number = P.white, ry = 0) { this.scenery.model(new Model().box(w, 0.02, d, c), x, z, ry, heightAt(x, z) + 0.004); }
 
   // ---------------------------------------------------------------- Calle Huertos and home
-  private huertos() {
+  protected huertos() {
     const s = this.scenery; this.lamps([-40, -41.4], [-27, -41.4], [-2, -39.7], [10, -39.7], [24, -39.7], [37, -39.7], [56, -39.7], [70, -39.7]);
     for (const [x, z] of [[-33.8, -46.4], [16.8, -46.4], [25.8, -46.5], [33.6, -46.5], [42.9, -46.4]]) s.put('planter', x, z);
     this.bench(-28.35, -46.1, 0); this.add('football', 16.6, -42.6); this.bench(5.4, -39.6, PI); this.bench(30, -39.6, PI); this.bench(-33, -41.1, PI); s.put('postbox', -25.4, -46.3); s.put('moped', 19.6, -45.6, 1.2); s.put('moped', -44.6, -45.6, -1.3); this.hydrant(9.3, -46.2); s.put('signpost', -6.8, -40.2, 0.4); s.put('cypress', -23.6, -48); s.put('bush_pink', -25.8, -47.8); this.wall(-27, -47.1, -21, -47.1, 1.5); this.wall(7.6, -50.9, 9.1, -50.9, 1.7);
@@ -99,7 +106,7 @@ export class Village {
     for (const [x, who] of [[-51.5 - 0.24 * 9.4 + 0.85, 'vecino'], [13.1 + 0.27 * 8 - 0.85, 'vecina'], [21.6 - 0.28 * 8.6 + 0.9, 'vecino'], [29.8 + 0.8, 'vecina'], [38.3 + 0.3 * 9 - 0.85, 'vecino']] as [number, string][]) { const y = heightAt(x, -46.6); this.doors.push({ x, z: -46.85, y: y + 1.05, who }); s.model(new Model().box(0.16, 0.24, 0.05, P.white, 0, 1.15, 0.02).cyl(0.05, 0.05, 0.05, P.red, 0, 1.15, 0.05, PI / 2), x, -47.0, 0, y); }
   }
   // ---------------------------------------------------------------- beer garden of El Sevillano, with the abuela's yard behind
-  private garden() {
+  protected garden() {
     const s = this.scenery, o = { owner: 'abuela' }, c = { owner: 'curro' }, Y = heightAt(-14, -53);
     this.wall(-20.8, -62.4, -20.8, -47.2, 1); this.wall(-20.8, -62.4, -11.8, -62.4, 1); this.wall(-4.6, -62.4, -4.6, -47.2, 1);
     // The counter, with everything on it that can fall off it.
@@ -125,29 +132,29 @@ export class Village {
     this.bench(-9.6, -59.3, 0); this.add('gnome', -11.3, -57.8, o); this.add('gnome', -5.4, -59.2, { ...o, ry: -0.6 }); this.add('barrow', -17.4, -57, { ...o, ry: 0.4 }); this.add('basket', -7.4, -59.2, o); this.add('bucket', -5.6, -56.4); this.add('duck', -7, -58.2); this.add('pot', -5.5, -58, o); this.add('wateringcan', -10.8, -58.6, o); s.put('lavender', -5.3, -60); s.put('flowers', -6.6, -59.6);
   }
   /** A radio that is already on. */
-  private tune(id: 'radio' | 'boombox', x: number, z: number, song: Song | null, o: { y?: number; ry?: number; owner?: string } = {}) { const p = this.add(id, x, z, o); p.song = song; return p; }
+  protected tune(id: 'radio' | 'boombox', x: number, z: number, song: Song | null, o: { y?: number; ry?: number; owner?: string } = {}) { const p = this.add(id, x, z, o); p.song = song; return p; }
   /** Something that crumbles when kicked, ridden through or jumped on, and is back a while later. */
-  private brittle(id: string, x: number, z: number, ry: number, r: number, color: number, s = 1) {
+  protected brittle(id: string, x: number, z: number, ry: number, r: number, color: number, s = 1) {
     const y = heightAt(x, z), m = part(id); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(s); this.scene.add(m); const h = Math.min(1.2, geo(id).boundingBox!.max.y * s); this.fragile.push({ mesh: m, col: solidCyl(x, y + h / 2, z, r * 0.8, h), x, y, z, r, color, back: 0 });
   }
-  private hydrant(x: number, z: number) { this.scenery.put('hydrant', x, z); this.hydrants.push({ x, z }); }
-  private pinata(x: number, z: number, h: number) {
+  protected hydrant(x: number, z: number) { this.scenery.put('hydrant', x, z); this.hydrants.push({ x, z }); }
+  protected pinata(x: number, z: number, h: number) {
     const y = heightAt(x, z) + h, mesh = part('pinata'), rope = new Model().cyl(0.014, 0.014, 1, P.woodPale).mesh(), body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y - 2.35, z).setLinearDamping(0.25).setAngularDamping(0.8)); mesh.scale.setScalar(0.85);
     world.createCollider(RAPIER.ColliderDesc.ball(0.42).setMass(2.2).setRestitution(0.4).setCollisionGroups(G.prop), body); world.createImpulseJoint(RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, { x: 0, y: 2.35, z: 0 }), this.anchor(x, y, z), body, true); this.scene.add(mesh, rope); this.pinatas.push({ body, mesh, rope, x, y, z, hits: 0, back: 0, v: new THREE.Vector3(), hitAt: -9 });
   }
   // ---------------------------------------------------------------- the little square of the Ermita, with a nativity scene
-  private ermita() {
+  protected ermita() {
     const s = this.scenery; s.put('belen', -61.6, -49.6); s.put('tree_olive', -77.4, -47.4); s.put('tree_olive', -58.6, -39.2); s.put('cypress', -74.8, -51.4); s.put('cypress', -65.2, -51.4); this.lamps([-75, -40], [-63.6, -44.6]); this.bench(-78.6, -42.4, PI / 2); this.bench(-68.4, -38, PI);
     this.add('hay', -64.2, -48.6, { ry: 0.3 }); this.add('hay', -58.6, -47.6, { ry: 1.2 }); for (const [x, z] of [[-73, -49.8], [-67, -49.8], [-60.2, -47.4]]) this.add('poinsettia', x, z); this.add('star', -61.6, -47.2); this.add('candle', -71.6, -49.6); this.add('candle', -68.4, -49.6); this.add('zambomba', -76.8, -43.6); this.add('tambourine', -77.4, -41.2); this.add('basket', -65, -47.2); this.add('carrot', -65.1, -47.2, { y: heightAt(-65, -47) + 0.2 }); this.add('carrot', -64.9, -47.2, { y: heightAt(-65, -47) + 0.3 }); this.add('stick', -72, -42); s.put('bollard', -66.6, -36.4); s.put('bollard', -76.6, -36.8); s.put('planter', -79, -50.6); s.put('cactus_pear', -79.8, -37.4);
     s.lights([-73, 6.4, -50.4], [-61.6, 5.2, -49.4], 1); this.wall(-84.5, -52.6, -73.6, -52.6, 1.6); this.wall(-66.4, -52.6, -56.2, -52.6, 1.6);
   }
   // ---------------------------------------------------------------- orange grove on the hill
-  private grove() {
+  protected grove() {
     const s = this.scenery; for (const [x, z] of [[57, -52], [74.5, -51.5], [59.5, -60.5], [78, -58], [70.5, -62.4], [51, -58], [52, -50.5]]) { s.put('tree_orange', x, z, x); this.fruit(x, z); }
     this.bench(62.4, -57.4, 0.3); this.add('basket', 67.6, -55.4); this.add('basket', 58.4, -54); this.add('volleyball', 63.6, -56); this.crate(55.2, -48.4, 0.3, 'orange', 7); this.add('barrow', 60.4, -49.4, { ry: 0.6 }); for (const [x, z, k] of [[47.6, -49.6, 1], [48.4, -62, 2], [81, -49, 0], [81.4, -61.6, 1]]) s.put(['bush_green', 'bush_pink', 'bush_white'][k], x, z, x); this.wall(46, -64, 46, -47.2, 1); for (const [x, z] of [[62, -52.4], [72, -56], [56, -57], [77, -54], [67, -61]]) s.put('grass', x, z, x); s.put('rock_b', 80, -53.5, 0.4); s.put('flowers', 70, -53, 1); s.put('flowers', 61, -58.6, 2);
   }
   // ---------------------------------------------------------------- the big car park
-  private carpark() {
+  protected carpark() {
     const s = this.scenery; for (let i = 0; i <= 9; i++) this.paint(-6.4 + i * 2.75, -34.8, 0.12, 4.6); for (let i = 0; i <= 7; i++) this.paint(22.8 + i * 2.85, -34.8, 0.12, 4.6);
     for (const x of [-2, 6, 14, 28, 36]) { s.model(new Model().box(1.4, 0.02, 0.16, P.white, -0.3).slab([[0, -0.36], [0.62, 0], [0, 0.36]], 0.02, P.white, 0.4, 0, 0, PI / 2), x, -29.3, 0, 1.51); }
     s.put('meter', 21.6, -31.8, 0); s.put('barrier_post', 44.4, -29.6, -PI / 2); this.lamps([-5.4, -31.8], [22.6, -25.4], [43.9, -24.6], [-15.4, -8.4], [22.4, -8.4]); s.put('signpost', 23.6, -31.4, -0.4);
@@ -163,7 +170,7 @@ export class Village {
     s.put('popcorncart', 40.6, -7.6, PI); this.row(['popcorn', 'popcorn', 'candyfloss'], 41.9, -6.9, 1.5, 'pepa', 0.8);
   }
   // ---------------------------------------------------------------- market
-  private market() {
+  protected market() {
     const s = this.scenery, y = 1.5 + 0.84, stall = (c: string, x: number, z: number, owner: string, front: PropId[], back: PropId[]) => {
       s.put('stall_' + c, x, z, 0, 1, 1.5, false); solid(x, 1.5 + 0.41, z, 3.45, 0.82, 1.1); for (const [a, b] of [[-1.72, -0.66], [1.72, -0.66], [-1.72, 0.5], [1.72, 0.5]]) solidCyl(x + a, 2.7, z + b, 0.05, 2.4); STALLS.push({ id: c, x, z, owner }); this.row(front, x, z + 0.3, y, owner, 2.9); this.row(back, x, z - 0.22, y, owner, 2.8); };
     const A = -22.6, C = -13.6;
@@ -183,18 +190,29 @@ export class Village {
     this.add('drumkit', 6.2, -17.9, { ry: 0.1 }); this.add('bananaPeel', 0.4, -20); this.add('bananaPeel', -10.4, -17.2); this.add('cooler', -4.2, -17.6, { ry: 0.4 }); s.put('lamp', -16.2, -18); s.put('lamp', 13.8, -18);
     for (const z of [A - 0.6, C - 0.6]) for (let x = -13.6; x < 10; x += 9) s.lights([x, 4.5, z], [Math.min(12.4, x + 9), 4.5, z + (z === A - 0.6 ? 8.6 : -8.6) * ((x + 13.6) % 18 ? 1 : 0)], 0.8); s.lights([-16.2, 4.7, -18], [-12, 4.2, C], 0.5); s.lights([13.8, 4.7, -18], [10.4, 4.2, A], 0.5);
   }
-  // ---------------------------------------------------------------- play park
-  private park() {
-    const s = this.scenery, Y = 1.5; for (const [x, z, id, k] of [[54.4, -37, 'tree_round', 1.05], [66.5, -37.6, 'tree_round', 1], [81.6, -36.6, 'tree_pine', 1], [81.6, -21.4, 'tree_round', 1.1], [69.4, -22.6, 'tree_round', 0.95], [53, -22, 'tree_round', 1], [81.4, -8.6, 'tree_round', 1.1], [60.6, -37.2, 'tree_lemon', 1]] as const) s.put(id, x, z, x, k); this.fruit(60.6, -37.2, 'lemon');
-    // Swings that swing.
-    const x = 57, z = -31.6; s.put('swing_frame', x, z, 0, 1, Y, false); for (const q of [2, -2]) for (const k of [0.75, -0.75]) solidCyl(x + q, Y + 1, z + k, 0.08, 2.2);
+  // ---------------------------------------------------------------- things in a playground
+  protected swingSet(x: number, z: number, Y: number) {
+    const s = this.scenery; s.put('swing_frame', x, z, 0, 1, Y, false); for (const q of [2, -2]) for (const k of [0.75, -0.75]) solidCyl(x + q, Y + 1, z + k, 0.08, 2.2);
     for (const [sx, sy] of (meta('swing_frame').seats ?? [[-0.85, 0.55], [0.85, 0.55]]) as number[][]) { const b = this.dyn(part('swing_seat'), x + sx, Y + sy, z, [RAPIER.ColliderDesc.cuboid(0.28, 0.03, 0.13).setMass(4)], 0.12); world.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 2.33 - sy, z: 0 }, { x: 1, y: 0, z: 0 }), this.anchor(x + sx, Y + 2.33, z), b, true); this.swings.push(b); }
-    const sx = 56.2, sz = -25; s.put('seesaw_base', sx, sz, 0, 1, Y, false); this.seesaw = this.dyn(part('seesaw_plank'), sx, Y + 0.5, sz, [RAPIER.ColliderDesc.cuboid(1.78, 0.05, 0.2).setMass(9).setFriction(1)], 0.8); const j = world.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }), this.anchor(sx, Y + 0.5, sz), this.seesaw, true) as RAPIER.RevoluteImpulseJoint; j.setLimits(-0.22, 0.22);
-    // Slide: steps on one side, a chute on the other.
-    const lx = 62.6, lz = -31.4; s.put('slide', lx, lz, 0, 1, Y, false); const slab = (cx: number, cy: number, l: number, rz: number, fr = 0.02) => world.createCollider(RAPIER.ColliderDesc.cuboid(l / 2, 0.05, 0.42).setTranslation(lx + cx, Y + cy, lz).setRotation({ x: 0, y: 0, z: Math.sin(rz / 2), w: Math.cos(rz / 2) }).setFriction(fr).setCollisionGroups(G.world));
+  }
+  protected seesawAt(sx: number, sz: number, Y: number) {
+    const s = this.scenery; s.put('seesaw_base', sx, sz, 0, 1, Y, false); this.seesaw = this.dyn(part('seesaw_plank'), sx, Y + 0.5, sz, [RAPIER.ColliderDesc.cuboid(1.78, 0.05, 0.2).setMass(9).setFriction(1)], 0.8); const j = world.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }), this.anchor(sx, Y + 0.5, sz), this.seesaw, true) as RAPIER.RevoluteImpulseJoint; j.setLimits(-0.22, 0.22);
+  }
+  /** Slide: steps on one side, a chute on the other. */
+  protected slideAt(lx: number, lz: number, Y: number) {
+    const s = this.scenery; s.put('slide', lx, lz, 0, 1, Y, false); const slab = (cx: number, cy: number, l: number, rz: number, fr = 0.02) => world.createCollider(RAPIER.ColliderDesc.cuboid(l / 2, 0.05, 0.42).setTranslation(lx + cx, Y + cy, lz).setRotation({ x: 0, y: 0, z: Math.sin(rz / 2), w: Math.cos(rz / 2) }).setFriction(fr).setCollisionGroups(G.world));
     const ch = meta('slide').chute as number[][] | undefined; if (ch) for (let i = 0; i < ch.length - 1; i++) { const [a, b] = [ch[i], ch[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1]; slab((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05, Math.hypot(dx, dy) + 0.06, Math.atan2(dy, dx)); } slab(-0.92, 0.7, 1.95, Math.atan2(1.4, 1.2), 0.8); solid(lx, Y + 1.33, lz, 0.9, 0.12, 0.84); for (const q of [0.47, -0.47]) solid(lx + 1.6, Y + 0.95, lz + q, 3.2, 0.9, 0.06), solid(lx, Y + 1.9, lz + q, 0.9, 1, 0.06);
-    s.put('trampoline', TRAMPOLINE.x, TRAMPOLINE.z, 0, 1, Y, false); world.createCollider(RAPIER.ColliderDesc.cylinder(0.3, 1.36).setTranslation(TRAMPOLINE.x, Y + 0.3, TRAMPOLINE.z).setRestitution(1.05).setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max).setCollisionGroups(G.world));
-    s.put('roundabout_base', 60, -27.8, 0, 1, Y, false); this.roundabout = part('roundabout_top'); this.roundabout.position.set(60, Y, -27.8); this.scene.add(this.roundabout); solidCyl(60, Y + 0.15, -27.8, 1.28, 0.3); solidCyl(60, Y + 0.6, -27.8, 0.14, 0.9);
+  }
+  protected trampolineAt(x: number, z: number, Y: number) {
+    const s = this.scenery; s.put('trampoline', x, z, 0, 1, Y, false); world.createCollider(RAPIER.ColliderDesc.cylinder(0.3, 1.36).setTranslation(x, Y + 0.3, z).setRestitution(1.05).setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max).setCollisionGroups(G.world));
+  }
+  protected roundaboutAt(x: number, z: number, Y: number) {
+    const s = this.scenery; s.put('roundabout_base', x, z, 0, 1, Y, false); this.roundabout = part('roundabout_top'); this.roundabout.position.set(x, Y, z); this.scene.add(this.roundabout); solidCyl(x, Y + 0.15, z, 1.28, 0.3); solidCyl(x, Y + 0.6, z, 0.14, 0.9);
+  }
+  // ---------------------------------------------------------------- play park
+  protected park() {
+    const s = this.scenery, Y = 1.5; for (const [x, z, id, k] of [[54.4, -37, 'tree_round', 1.05], [66.5, -37.6, 'tree_round', 1], [81.6, -36.6, 'tree_pine', 1], [81.6, -21.4, 'tree_round', 1.1], [69.4, -22.6, 'tree_round', 0.95], [53, -22, 'tree_round', 1], [81.4, -8.6, 'tree_round', 1.1], [60.6, -37.2, 'tree_lemon', 1]] as const) s.put(id, x, z, x, k); this.fruit(60.6, -37.2, 'lemon');
+    this.swingSet(57, -31.6, Y); this.seesawAt(56.2, -25, Y); this.slideAt(62.6, -31.4, Y); this.trampolineAt(TRAMPOLINE.x, TRAMPOLINE.z, Y); this.roundaboutAt(60, -27.8, Y);
     for (const [a, b, r] of [[53.2, -29.4, 0.5], [53.4, -26.6, 0.9]]) { const h = part('springhorse'); h.position.set(a, Y, b); h.rotation.y = r; this.scene.add(h); solidCyl(a, Y + 0.3, b, 0.3, 0.6); this.horses.push(h); } s.put('hoop', 52.6, -18.8, PI / 2, 1, Y, false); solidCyl(52.6, Y + 1.3, -18.8, 0.1, 2.6); this.add('volleyball', 55, -18.2); this.add('beachball', 55.4, -34); for (const [a, b] of [[58.4, -22.6], [65.8, -33.6]]) { this.add('bucket', a, b); this.add('spade', a + 0.6, b + 0.3); }
     s.model(new Model().box(3.4, 0.03, 3.4, P.red, 0, 0.02).box(3.4, 0.035, 0.5, P.white, 0, 0.02, 0.9).box(3.4, 0.035, 0.5, P.white, 0, 0.02, -0.9).box(0.5, 0.037, 3.4, P.white, 0.9, 0.02).box(0.5, 0.037, 3.4, P.white, -0.9, 0.02), PICNIC.x, PICNIC.z); this.add('basket', PICNIC.x + 1.2, PICNIC.z - 1.1); this.add('plate', PICNIC.x - 0.5, PICNIC.z - 0.4); this.add('teddy', PICNIC.x - 1.3, PICNIC.z - 1.2, { ry: 0.6 });
     // Football pitch.
@@ -208,7 +226,7 @@ export class Village {
   // ---------------------------------------------------------------- Calle Pintada
   /** Point t metres down the street, `off` metres towards the shops. */
   pin(t: number, off = 0): [number, number] { const u = [0.69894, 0.71519]; return [-72 + u[0] * t + u[1] * off, -37 + u[1] * t - u[0] * off]; }
-  private pintada() {
+  protected pintada() {
     const s = this.scenery, ang = Math.atan2(-0.71519, 0.69894), at = (t: number, off: number, f: (x: number, z: number) => void) => f(...this.pin(t, off));
     for (const t of [6, 19, 31, 43, 55]) at(t, -4.2, (x, z) => s.put('lamp', x, z)); for (const t of [12, 25, 37, 49]) at(t, -4.1, (x, z) => { s.put('planter', x, z, ang + PI); }); for (const t of [28, 48.4]) at(t, 4.1, (x, z) => s.put('planter', x, z, ang)); at(22, -4, (x, z) => this.bench(x, z, ang + PI)); at(46, -4, (x, z) => this.bench(x, z, ang + PI)); at(24, 4.4, (x, z) => s.put('cactus_pear', x, z)); at(21.6, 4.6, (x, z) => s.put('bush_pink', x, z)); at(26, 5.2, (x, z) => s.put('yucca', x, z));
     // Mish Mash: rails, mannequins and a counter full of small treasures.
@@ -228,7 +246,7 @@ export class Village {
   }
   mish: (x: number, z: number) => [number, number] = () => [0, 0];
   // ---------------------------------------------------------------- plaza, church and café
-  private plaza() {
+  protected plaza() {
     const s = this.scenery, F = FOUNTAIN; s.put('fountain', F.x, F.z, 0, 1, 0, false); for (let i = 0; i < 14; i++) { const a = (i / 14) * PI * 2, q = 2.3; solid(F.x + Math.sin(a) * q, 0.36, F.z + Math.cos(a) * q, 1.1, 0.72, 0.38, a); } solidCyl(F.x, 1, F.z, 0.34, 2); solidCyl(F.x, 1.55, F.z, 0.85, 0.25);
     s.put('xmastree', TREE.x, TREE.z, 0, 1, 0, false); solidCyl(TREE.x, 0.5, TREE.z, 0.85, 1); solidCyl(TREE.x, 2, TREE.z, 0.7, 3); s.trees.push({ ...TREE, id: 'xmastree' }); for (const [id, dx, dz] of [['giftRed', -1.9, 0.9], ['giftBlue', -0.9, 1.9], ['giftGreen', 0.4, 2.1], ['giftPink', 1.6, 1.5], ['giftRed', 2.1, 0.2]] as [PropId, number, number][]) this.add(id, TREE.x + dx, TREE.z + dz, { ry: dx }); for (let i = 0; i < 4; i++) this.add('ornament', TREE.x - 2.4 + i * 1.5, TREE.z + 3);
     // The bell in the church tower and the rope that rings it.
@@ -241,7 +259,7 @@ export class Village {
     this.rail(-84, 19.7, -24, 19.7, 'balustrade');
   }
   // ---------------------------------------------------------------- Balcón de Europa
-  private balcon() {
+  protected balcon() {
     const s = this.scenery, { x, hw, z } = BALCON, e = hw - 0.35; this.rail(x - e, 19.9, x - e, z); this.rail(x + e, 19.9, x + e, z); for (let i = 0; i < 16; i++) { const a = PI - (i / 16) * PI, b = PI - ((i + 1) / 16) * PI; this.rail(x + Math.cos(a) * e, z + Math.sin(a) * e, x + Math.cos(b) * e, z + Math.sin(b) * e); }
     for (let i = 0; i < 4; i++) { s.put(i % 2 ? 'palm_a' : 'palm_b', x - 6, 20.6 + i * 5, i * 2, 0.95); s.put(i % 2 ? 'palm_b' : 'palm_a', x + 6, 20.6 + i * 5, i * 3, 0.95); } for (let i = 0; i < 4; i++) { const zz = 24 + i * 3; s.put('arch', x - 8.7, zz, PI / 2, 1, 0, false); solidCyl(x - 8.7, 1.2, zz - 1.35, 0.26, 2.4); solidCyl(x - 8.7, 1.2, zz + 1.35, 0.26, 2.4); }
     for (const zz of [23.2, 28.2, 33.2]) this.bench(x + 7.6, zz, -PI / 2); this.lamps([x - 3.6, 19], [x + 3.6, 19], [x - 6.4, 37.6], [x + 6.4, 37.6]);
@@ -256,13 +274,13 @@ export class Village {
     s.lights([x - 6, 5.2, 20.6], [x + 6, 5.2, 20.6], 1.1); s.lights([x - 6, 5.2, 30.6], [x + 6, 5.2, 30.6], 1.1);
   }
   // ---------------------------------------------------------------- Calle Carabeo
-  private carabeo() {
+  protected carabeo() {
     const s = this.scenery; for (const [x, z] of [[12, 3], [21.3, 3], [44, 3], [55.4, 3], [71.8, 3]]) s.put('planter', x, z); s.put('moped', 26, 3.4, 1.4); s.put('moped', 79, 3.4, -1.5); s.put('postbox', 38.2, 2.9); this.lamps([20.6, 9.2], [35, 9.2], [46.4, 9.2], [60, 9.2], [78.6, 9.2]); this.bench(28.5, 9, PI); this.bench(56, 8.9, PI); s.put('shopsign_blank', 36.8, 3.2, 0); s.put('rack', 70.4, 3.2); s.put('signpost', 9.6, 4, 0.3); s.put('container', 80.9, 4, -PI / 2);
     this.add('menuboard', 34.8, 3.4, { ry: 0.2, owner: 'nina' }); this.add('icecream', 33, 3.6, { y: 0 }); this.add('beachball', 64.6, 3.4, { owner: 'vecina' }); this.add('sunhat', 66, 3.4, { y: 0, owner: 'vecina' }); this.add('flamingo', 68, 3.8, { owner: 'vecina', ry: 0.4 }); this.add('fan', 65.4, 3.8); this.add('flipflop', 66.8, 3.9); this.add('cone', 45.6, 4.4); this.add('pillow', 59.8, 3.4); this.add('toiletroll', 24, 4); this.add('bin', 47, 8.6); this.add('chair', 42.8, 3.2, { ry: 0 }); this.add('book', 40, 3.2); this.add('watermelon', 14.6, 3.6); this.add('pot', 13.4, 2.9); this.add('pot', 57, 2.9); this.add('basket', 73, 3.4); this.add('teddy', 75.6, 3.2);
     for (let x = 11; x < 78; x += 13) s.lights([x, 5.6, 2.1], [x + 6.5, 3.2, 9.2], 0.5), s.lights([x + 6.5, 3.2, 9.2], [x + 13, 5.6, 2.1], 0.5); this.wall(80.9, 2.2, 83, 2.2, 1.4, 0); this.wall(45.7, 0.6, 46.8, 0.6, 1.4, 0);
   }
   /** Between Carabeo and the cliff: a restaurant with sea view, cactus garden, Santa's camper. */
-  private south() {
+  protected south() {
     const s = this.scenery; s.put('sails', 12, 14.6, 0.1, 1.15); s.put('sails', 17.4, 14.4, -0.25, 1.1); this.table(11.2, 13.2, 'luis2', [PI / 2, -PI / 2], ['espeto', 'juice']); this.table(15, 16.6, 'luis2', [PI / 2, 0], ['dish', 'cup']); this.table(18.6, 13.4, 'luis2', [-PI / 2, PI / 2], ['plate', 'juice']); this.rail(8.4, 19.7, 21.6, 19.7); this.wall(8.4, 10.2, 8.4, 19.6, 0.8, 0); this.wall(21.5, 10, 21.5, 19.6, 0.8, 0); s.put('palm_small', 9.6, 18.6); s.put('palm_small', 20.6, 18.6); this.wall(21.6, 10.1, 31.4, 10.1, 0.6, 0); for (let i = 0; i < 5; i++) s.put(['agave', 'cactus_pear', 'aloe', 'cactus_big', 'lavender'][i], 23 + i * 1.8, 11.4, i); this.wall(31.5, 10, 31.5, 19.6, 0.8, 0);
     this.rail(31.4, 19.7, 70.8, 19.7); this.rail(77.2, 19.7, 83, 19.7); for (const [x, z, id] of [[34, 13.4, 'cactus_big'], [40.4, 16, 'agave'], [43.6, 16.4, 'cactus_pear'], [49.6, 15.6, 'yucca'], [33.4, 17.4, 'aloe'], [46.8, 16.2, 'lavender'], [69.2, 12, 'palm_b'], [50.6, 11, 'palm_a'], [81.8, 13, 'palm_a'], [79.4, 17.6, 'bush_pink'], [37.8, 11.2, 'bush_white']] as const) s.put(id, x, z, x); this.bench(41.6, 18.9, 0); this.bench(47.4, 18.9, 0); this.bench(80, 12, 0); for (const [x, z] of [[36, 15.4], [52, 13.4], [65.6, 11.4], [79, 14]]) s.put('flowers', x, z, x); for (const [x, z] of [[48, 17.4], [67.4, 15.6], [82, 17.6]]) s.put('grass', x, z, x);
     this.table(41, 12.4, 'vecino', [PI / 2, -PI / 2], ['cup', 'book']); this.table(45.4, 12.2, 'vecino', [0], ['vase']);
@@ -271,7 +289,7 @@ export class Village {
     s.model(new Model().cyl(0.22, 0.22, 1.8, P.woodDark, 0, 0.22, 0, 0, 0, PI / 2).cyl(0.17, 0.17, 1.82, P.woodPale, 0, 0.22, 0, 0, 0, PI / 2), CAMP.x + 2.6, CAMP.z - 0.9, 0, 0); solid(CAMP.x + 2.6, 0.22, CAMP.z - 0.9, 1.8, 0.44, 0.44); this.add('deckchair', CAMP.x - 1.4, CAMP.z + 0.6, { ry: 0.3 }); this.add('deckchair', CAMP.x + 0.2, CAMP.z + 0.9, { ry: -0.2 }); this.add('guitar', CAMP.x + 5.2, CAMP.z, { ry: 0.5 }); this.add('lantern', CAMP.x - 2.4, 13.6); this.add('cake', CAMP.x - 0.7, 13.7); this.add('stick', CAMP.x + 4.6, CAMP.z + 1.8); this.add('stick', CAMP.x + 1, CAMP.z + 2.2, { ry: 1 }); this.add('sock', CAMP.x - 3.6, 14); this.add('surfboard', CAMP.x + 5.8, 12.6, { ry: 0.3 }); s.lights([CAMP.x - 2.4, 2.9, 13.2], [CAMP.x + 6.6, 2.4, 15.4], 0.4); s.model(new Model().cyl(0.04, 0.05, 2.4, P.wood, 0, 1.2), CAMP.x + 6.6, 15.4, 0, 0); solidCyl(CAMP.x + 6.6, 1, 15.4, 0.06, 2);
   }
   // ---------------------------------------------------------------- beach
-  private beach() {
+  protected beach() {
     const s = this.scenery, r = seeded(8); for (const [i, x] of [12, 16.5, 20.5, 35, 45.5, 50.5, 79.5].entries()) { const z = 25.6 + (i % 2) * 2.6; this.add('parasol', x, z); this.add(i % 3 ? 'deckchair' : 'lounger', x + 1.5, z + 0.3, { ry: (r() - 0.5) * 0.5 }); if (i % 2) this.add('towel', x - 1.4, z); else this.add('cooler', x - 1.2, z + 0.4, { ry: r() }); }
     this.add('beachball', 17, 30); this.add('beachball', 48, 30.4); this.add('flamingo', 12, 32.4, { ry: 0.4 }); this.add('flamingo', 38, 32.6, { ry: -0.4 }); for (const [x, z] of [[11.6, 29.6], [42, 30.6], [52.6, 27.4]]) { this.brittle('castle', x, z, x, 0.6, 0xe2c88f); this.add('bucket', x + 1.2, z - 0.4); this.add('spade', x - 1.1, z + 0.3); } for (let i = 0; i < 16; i++) this.add((['shell', 'shell', 'starfish'] as PropId[])[i % 3], 3 + i * 4.9 + r() * 2.6, 30.6 + r() * 4);
     s.put('hut', 39.6, 23.2, 0, 1, undefined, false); solid(39.6, heightAt(39.6, 23) + 0.5, 23.5, 3.7, 1, 2); this.row(['juice', 'juice', 'pineapple', 'mango'], 39.6, 24.3, heightAt(39.6, 24) + 1.03, 'klaus2', 2.6); this.add('stool', 38.4, 25.6); this.add('stool', 40.6, 25.6); this.add('surfboard', 35.2, 22.4, { ry: 0.2 }); s.put('surfrack', 34.6, 21.6); s.put('grillboat', 45.6, 22.8, PI / 2); for (let i = 0; i < 3; i++) this.add('espeto', 47.6 + i * 0.3, 23.6 + i * 0.3); this.brittle('sandman', 14.8, 23.4, 0.1, 0.6, 0xe2c88f); s.put('lifeguard', 32.6, 30.6, 0.2);
@@ -288,16 +306,16 @@ export class Village {
 
   // ---------------------------------------------------------------- the edges of the village
   /** Skate ramp climbing towards `ry`. */
-  private ramp(x: number, z: number, ry: number) {
+  protected ramp(x: number, z: number, ry: number) {
     const m = meta('rampa') as { w: number; l: number; h: number }, y = heightAt(x, z), a = Math.atan2(m.h, m.l), L = Math.hypot(m.h, m.l), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-a, ry, 0, 'YXZ')), up = new THREE.Vector3(0, -0.12, 0).applyQuaternion(q);
     this.scenery.put('rampa', x, z, ry, 1, y, false); world.createCollider(RAPIER.ColliderDesc.cuboid(m.w / 2, 0.12, L / 2).setTranslation(x + up.x, y + m.h / 2 + up.y, z + up.z).setRotation(q).setFriction(0.4).setCollisionGroups(G.world)); solid(x + Math.sin(ry) * (m.l / 2 - 0.1), y + m.h / 2 - 0.12, z + Math.cos(ry) * (m.l / 2 - 0.1), m.w, m.h - 0.24, 0.12, ry);
   }
   /** Two of a kind, side by side, one for each child. */
-  private pair(a: PropId, b: PropId, x: number, z: number, ry = 0, gap = 1) { this.add(a, x, z, { ry }); this.add(b, x + Math.cos(ry) * gap, z - Math.sin(ry) * gap, { ry: ry + 0.12 }); }
-  private stand(list: Prop[], task: 'domino' | 'bolos', balls?: Prop[]) { for (const p of [...list, ...(balls ?? [])]) p.body.sleep(); this.sets.push({ list, balls, task, down: 0, falling: 0, restAt: 0, full: true }); }
+  protected pair(a: PropId, b: PropId, x: number, z: number, ry = 0, gap = 1) { this.add(a, x, z, { ry }); this.add(b, x + Math.cos(ry) * gap, z - Math.sin(ry) * gap, { ry: ry + 0.12 }); }
+  protected stand(list: Prop[], task: 'domino' | 'bolos', balls?: Prop[]) { for (const p of [...list, ...(balls ?? [])]) p.body.sleep(); this.sets.push({ list, balls, task, down: 0, falling: 0, restAt: 0, full: true }); }
   /** Cardboard boxes, waiting to be crashed into. */
-  private boxes(x: number, z: number, n: number, ry = 0) { const b = geo('box').boundingBox!, w = b.max.x - b.min.x + 0.03, h = b.max.y - b.min.y + 0.005, y = heightAt(x, z); for (let l = 0; l < n; l++) for (let i = 0; i < n - l; i++) { const k = (i - (n - l - 1) / 2) * w; this.add('box', x + Math.cos(ry) * k, z - Math.sin(ry) * k, { y: y + l * h, ry }); } }
-  private edges() {
+  protected boxes(x: number, z: number, n: number, ry = 0) { const b = geo('box').boundingBox!, w = b.max.x - b.min.x + 0.03, h = b.max.y - b.min.y + 0.005, y = heightAt(x, z); for (let l = 0; l < n; l++) for (let i = 0; i < n - l; i++) { const k = (i - (n - l - 1) / 2) * w; this.add('box', x + Math.cos(ry) * k, z - Math.sin(ry) * k, { y: y + l * h, ry }); } }
+  protected edges() {
     const s = this.scenery;
     // Closed: the empty backs of the houses.
     this.wall(43, -47.2, 46.1, -47.2, 1.7); this.wall(-29, -47.1, -26.6, -47.1, 1.5); this.wall(-57.4, -40.3, -46, -40.3, 1.1); this.wall(-57.4, -40.3, -57.4, -35.4, 1.1); this.wall(-50.8, -24.3, -48, -19.8, 1.2); this.wall(-21, -40.2, -21, -38.6, 1.1); this.wall(-29.2, -11.9, -30.8, -9.4, 1.7); this.wall(-23, -30.8, -18.5, -30.8, 1.2); this.wall(-29.1, 1.6, -30.6, 0, 1.4);

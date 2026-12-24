@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { toon } from '../core/look';
 import { rand } from '../core/model';
+import { PL, tr } from '../core/level';
 import { heightAt } from '../world/terrain';
+import { HOUSE } from '../world/ziemia';
+/** What a mark lies on: the ground, or the boards of the winter house just above it. */
+const skin = (x: number, z: number) => heightAt(x, z) + (PL && x > HOUSE.x0 && x < HOUSE.x1 && z > HOUSE.z0 && z < HOUSE.z1 ? 0.028 : 0);
 
 const N = 700, M = 420;
 interface Bit { on: boolean; p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; size: number; g: number; spin: number; bounce: boolean }
@@ -14,9 +18,9 @@ class Effects {
   /** Flat marks on the ground: paint, footprints, puddles. */
   private prints!: THREE.InstancedMesh; private printAt = 0; private printEnd: number[] = [];
   /** A dark, see-through footprint for sand and wet feet. */
-  print(x: number, z: number, ry: number, life: number, y = heightAt(x, z)) { const i = this.printAt; this.printAt = (i + 1) % M; this.prints.setMatrixAt(i, this.m.compose(new THREE.Vector3(x, y + 0.014, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(0.062, 1, 0.105))); this.prints.instanceMatrix.needsUpdate = true; this.printEnd[i] = this.clock + life; }
+  print(x: number, z: number, ry: number, life: number, y = skin(x, z)) { const i = this.printAt; this.printAt = (i + 1) % M; this.prints.setMatrixAt(i, this.m.compose(new THREE.Vector3(x, y + 0.014, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(0.062, 1, 0.105))); this.prints.instanceMatrix.needsUpdate = true; this.printEnd[i] = this.clock + life; }
   private marks!: THREE.InstancedMesh; private markAt = 0; private markEnd: { t: number; m: THREE.Matrix4; wet?: number; color?: number }[] = []; private clock = 0;
-  mark(x: number, z: number, w: number, d: number, ry: number, color: number, life = 25, wet = 0, y = heightAt(x, z)) {
+  mark(x: number, z: number, w: number, d: number, ry: number, color: number, life = 25, wet = 0, y = skin(x, z)) {
     const i = this.markAt; this.markAt = (i + 1) % M; const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.012 + (i % 9) * 0.0012, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(w, 1, d));
     this.marks.setMatrixAt(i, m); this.marks.setColorAt(i, this.col.set(color)); this.marks.instanceMatrix.needsUpdate = true; this.marks.instanceColor!.needsUpdate = true; this.markEnd[i] = { t: this.clock + life, m, color, wet: wet ? this.clock + wet : 0 };
   }
@@ -66,6 +70,7 @@ class Effects {
   }
   get ambientCount() { return this.bubbles.filter(b => b.ambient && b.age < b.life).length; }
   say(at: THREE.Object3D, h: number, text: string, opt: { life?: number; size?: number; bg?: string; fg?: string; ambient?: boolean } = {}) {
+    text = tr(text);
     const ambient = !!opt.ambient;
     for (const b of this.bubbles) if (b.at === at) b.age = b.life;
     if (ambient && this.ambientCount >= 2) return;

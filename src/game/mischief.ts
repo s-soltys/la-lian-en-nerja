@@ -68,6 +68,10 @@ export class Mischief {
   /** A prop broke: flour, cream and feathers get everywhere. */
   burst(o: Prop) {
     const { x, y, z } = o.pos, near = (r: number) => [...this.people()].filter(a => a.dist(x, z) < r && Math.abs(a.pos.y + 0.7 - y) < 1.5);
+    if (o.id === 'sniezka') {
+      audio.impact('soft', 5); for (let i = 0; i < 16; i++) fx.bit(x, y, z, rand(-2, 2), rand(0.4, 2.6), rand(-2, 2), 0xffffff, rand(0.04, 0.1), 0.7); fx.mark(x, z, rand(0.16, 0.26), rand(0.16, 0.24), rand(3), 0xf7fafd, 14);
+      const a = near(1).sort((p, q) => p.dist(x, z) - q.dist(x, z))[0]; if (!a) return true; const slot = o.touchedBy; if (a.isPlayer) { if ((a as Player).slot !== slot) (a as Player).oops('❄️'); } else { (a as Npc).snowed(slot); if (slot >= 0) this.g.tasks.more('sniezka', a.pos); } return true;
+    }
     if (o.id === 'flour') { audio.rec.fx('flour', 0.8); for (let i = 0; i < 46; i++) { const a = rand(6.3), k = rand(0.4, 2.4); fx.bit(x, y + 0.2, z, Math.cos(a) * k, rand(0.4, 2.6), Math.sin(a) * k, i % 3 ? 0xffffff : 0xf3ead8, rand(0.08, 0.2), rand(0.9, 2), 0.7); } fx.splat(x, z, 0xfaf5ea, 0.9); for (const a of near(1.7)) { a.rig.coat(0xffffff, 13); this.messy(a, o.touchedBy, '👻'); } return true; }
     if (o.id === 'cremosa') { audio.rec.fx('pie', 0.8); const a = near(1).sort((p, q) => p.dist(x, z) - q.dist(x, z))[0]; if (a && (a as unknown) !== this.g.players[o.touchedBy as 0 | 1]) { a.rig.pie(0xfff7ea, 11); this.messy(a, o.touchedBy, '🥧'); } else fx.splat(x, z, 0xfff7ea, 0.6); for (let i = 0; i < 16; i++) fx.bit(x, y, z, rand(-2, 2), rand(1, 3), rand(-2, 2), 0xfff7ea, rand(0.05, 0.1), 0.8); return true; }
     return false;

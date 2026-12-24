@@ -36,8 +36,8 @@ def cut(f, gap=.42):
         p = j
     out.append((s, p)); return x, [(a, b) for a, b in out if b - a > .09 * SR]
 
-if __name__ == '__main__':
-    work = sys.argv[1]; os.makedirs(work, exist_ok=True); out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../public/audio/voz'); ix = os.path.join(out, 'index.json'); index = json.load(open(ix))
+def main(work, out, spell={}):
+    ix = os.path.join(out, 'index.json'); index = json.load(open(ix))
     for name in KIDS:
         clips = []
         for part, lines in (('a', A), ('b', B)):
@@ -46,6 +46,9 @@ if __name__ == '__main__':
             if len(c) == len(lines) + 1: c = [q for q in c if q[1] - q[0] > .27 * SR]                     # a stray breath
             print(name, part, 'lines', len(lines), 'pieces', len(c), 'spent', round(len(x) / SR), 's')
             for (kind, t), (a, b) in zip(lines, c):
-                y = x[max(0, a - 480):b + 1400].copy(); n = min(900, len(y) // 4); y[-n:] *= np.linspace(1, 0, n); y[:120] *= np.linspace(0, 1, 120); loud = np.sqrt(np.mean(np.sort(y * y)[-len(y) // 2:])); y = np.tanh(y * (.22 / loud)); clips.append((kind, t.format(o=KIDS[name][1]), y * min(1, .97 / np.abs(y).max())))
+                y = x[max(0, a - 480):b + 1400].copy(); n = min(900, len(y) // 4); y[-n:] *= np.linspace(1, 0, n); y[:120] *= np.linspace(0, 1, 120); loud = np.sqrt(np.mean(np.sort(y * y)[-len(y) // 2:])); y = np.tanh(y * (.22 / loud)); clips.append((kind, t.format(o=spell.get(KIDS[name][1], KIDS[name][1])), y * min(1, .97 / np.abs(y).max())))
         index[name] = pack(name, clips, out, '56k')
     json.dump(index, open(ix, 'w'), ensure_ascii=False, separators=(',', ':'))
+
+if __name__ == '__main__':
+    os.makedirs(sys.argv[1], exist_ok=True); main(sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), '../public/audio/voz'))

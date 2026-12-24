@@ -1,4 +1,5 @@
 import { G, RAPIER, ray, world } from '../core/physics';
+import { PL } from '../core/level';
 import { B, SEA, heightAt } from './terrain';
 
 const W = B.x1 - B.x0, H = B.z1 - B.z0;
@@ -20,7 +21,7 @@ export function buildNav() {
     surf[i] = y;
   }
   // Keep only what can be reached on foot: bench tops and fountain rims are not places to stand.
-  const reach = new Uint8Array(W * H), todo = [cell(1.5, -43.5)]; reach[todo[0]] = 1;
+  const reach = new Uint8Array(W * H), todo = [PL ? cell(-15, -2.7) : cell(1.5, -43.5)]; reach[todo[0]] = 1;
   while (todo.length) { const c = todo.pop()!; for (const d of [1, -1, W, -W]) { const n = c + d; if (n >= 0 && n < W * H && !reach[n] && open(n) && Math.abs(surf[c] - surf[n]) < 0.6) { reach[n] = 1; todo.push(n); } } }
   for (let i = 0; i < W * H; i++) if (!reach[i]) surf[i] = NaN;
   for (let i = 0; i < W * H; i++) for (const d of [1, -1, W, -W]) if (!open(i + d)) near[i] = 1;

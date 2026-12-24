@@ -1,11 +1,12 @@
+import { PL, tr } from './level';
 import { clamp, pick, rand } from './model';
 
 /** kind, bubble text, start, length */
 type Line = [string, string, number, number];
 export interface Said { text: string; len: number }
-const BASE = import.meta.env.BASE_URL + 'audio/', RATE = 24000, KEEP = 11;
-const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').replace(/([a-z])\1+/g, '$1').replace(/\s+/g, ' ').trim();
-const LETTERS = /\p{L}/u, NAMES = /Eli|Gaia/;
+const BASE = import.meta.env.BASE_URL + 'audio/', RATE = 24000, KEEP = 11, VOZ = PL ? 'voz-pl' : 'voz', KIDS = [`${VOZ}/gaia`, `${VOZ}/elian`];
+const plain = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').replace(/([a-z])\1+/g, '$1').replace(/\s+/g, ' ').trim();
+const LETTERS = /\p{L}/u, NAMES = /Eli|Ga[ij]/;
 export const SONGS = ['rumba', 'salsa', 'charanga', 'surf', 'disco', 'tema', 'chip', 'ska'] as const;
 export type Song = (typeof SONGS)[number];
 /** Name on the radio's little display. */
@@ -18,19 +19,19 @@ export class Samples {
   private ctx?: AudioContext; private out!: AudioNode; private loops = new Map<string, GainNode>();
   /** The index files are tiny and come with the game, so bubbles always show what will be said. */
   async index() {
-    try { const [a, b] = await Promise.all(['voz/index.json', 'sfx.json'].map(f => fetch(BASE + f).then(r => { if (!r.ok) throw r.status; return r.json(); }))); this.lines = a; this.marks = b; } catch { /* the synthesiser takes over */ }
-    for (const f of ['sfx', 'voz/gaia', 'voz/elian']) void this.fetch(f);
+    try { const [a, b] = await Promise.all([`${VOZ}/index.json`, 'sfx.json'].map(f => fetch(BASE + f).then(r => { if (!r.ok) throw r.status; return r.json(); }))); this.lines = a; this.marks = b; } catch { /* the synthesiser takes over */ }
+    for (const f of ['sfx', ...KIDS]) void this.fetch(f);
   }
-  start(ctx: AudioContext, out: AudioNode) { this.ctx = ctx; this.out = out; for (const f of ['sfx', 'voz/gaia', 'voz/elian']) this.need(f); for (const l of ['sea', 'bar', 'roll', 'street']) void this.loop(l); }
+  start(ctx: AudioContext, out: AudioNode) { this.ctx = ctx; this.out = out; for (const f of ['sfx', ...KIDS]) this.need(f); for (const l of ['sea', 'bar', 'roll', 'street']) void this.loop(l); }
   private fetch(f: string) { let p = this.packed.get(f); if (!p) { p = fetch(`${BASE}${f}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }); this.packed.set(f, p); p.catch(() => this.packed.delete(f)); } return p; }
   /** Decode at the recordings' own rate, and keep only the most recent speakers in memory. */
   private need(f: string): AudioBuffer | null {
     const b = this.open.get(f); if (b) { this.open.delete(f); this.open.set(f, b); return b; } if (!this.ctx || this.busy.has(f)) return null; this.busy.add(f);
-    void this.fetch(f).then(a => new OfflineAudioContext(1, 1, RATE).decodeAudioData(a.slice(0))).then(d => { this.open.set(f, d); for (const k of this.open.keys()) { if (this.open.size <= KEEP + 3) break; if (k.startsWith('voz/') && k !== 'voz/gaia' && k !== 'voz/elian') this.open.delete(k); } }).catch(() => {}).finally(() => this.busy.delete(f));
+    void this.fetch(f).then(a => new OfflineAudioContext(1, 1, RATE).decodeAudioData(a.slice(0))).then(d => { this.open.set(f, d); for (const k of this.open.keys()) { if (this.open.size <= KEEP + 3) break; if (k.startsWith(VOZ) && !KIDS.includes(k)) this.open.delete(k); } }).catch(() => {}).finally(() => this.busy.delete(f));
     return null;
   }
   /** Somebody is close enough that they may soon speak. */
-  prime(who: string) { if (this.lines[who]) this.need('voz/' + who); }
+  prime(who: string) { if (this.lines[who]) this.need(`${VOZ}/${who}`); }
   has(who: string) { return !!this.lines[who]; }
   /** When a line was last heard from anybody, so two people never say the same thing at once. */
   private said = new Map<string, number>();
@@ -42,9 +43,9 @@ export class Samples {
   }
   /** Speak. Gives back the words for the bubble, or null if there is no recording. */
   say(who: string, text: string, kind: string | undefined, vol: number, pan: number, ambient = false, alone = false): Said | null {
-    const l = this.find(who, text, kind, alone); if (!l) return null; const pics = LETTERS.test(text) ? text.replace(/[\p{L}¡!¿?.,…'’\s]+/gu, ' ').trim() : text, said = { text: `${l[1]} ${pics}`.trim(), len: l[3] };
+    text = tr(text); const l = this.find(who, text, kind, alone); if (!l) return null; const pics = LETTERS.test(text) ? text.replace(/[\p{L}¡!¿?.,…'’\s]+/gu, ' ').trim() : text, said = { text: `${l[1]} ${pics}`.trim(), len: l[3] };
     if (!this.ctx || vol < 0.03) return said; const t = this.ctx.currentTime; if (kind === 'hm' && !ambient) { if (t < this.hmAt) return null; this.hmAt = t + 9; } else if (ambient || kind === 'chat') { if (t < this.callAt) return null; this.callAt = t + 4; } // people talk to themselves in turns
-    const b = this.need('voz/' + who); if (!b) return said; const old = this.mouth.get(who); if (old && old.until > t) { old.g.gain.setTargetAtTime(0, t, 0.03); old.s.stop(t + 0.15); }
+    const b = this.need(`${VOZ}/${who}`); if (!b) return said; const old = this.mouth.get(who); if (old && old.until > t) { old.g.gain.setTargetAtTime(0, t, 0.03); old.s.stop(t + 0.15); }
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); s.buffer = b; g.gain.value = vol; p.pan.value = clamp(pan, -0.7, 0.7); s.connect(g).connect(p).connect(this.out); s.start(t, l[2] - 0.02, l[3] + 0.06); this.mouth.set(who, { g, s, until: t + l[3] }); return said;
   }
   /** Ambient chatter: one of a villager's own lines. */

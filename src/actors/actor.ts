@@ -4,6 +4,8 @@ import { G, RAPIER, STEP, ray, world } from '../core/physics';
 import { audio } from '../core/audio';
 import { fx } from '../game/fx';
 import type { Prop } from '../world/props';
+import { PL } from '../core/level';
+import { snowAt } from '../world/ziemia';
 import { heightAt, waterAt } from '../world/terrain';
 import { Rig, type LookId } from './person';
 
@@ -28,7 +30,7 @@ export abstract class Actor {
   /** Sand, water and paint all leave tracks. */
   private tread() {
     const { x, y, z } = this.pos, g = heightAt(x, z); if (this.wading > 0.05) { this.wetTill = this.t + 7; this.ink = null; return; } if (y > g + 0.12) return; this.foot = -this.foot; const px = x + Math.cos(this.yaw) * 0.09 * this.foot, pz = z - Math.sin(this.yaw) * 0.09 * this.foot;
-    const c = fx.paintAt(x, z); if (c !== null) this.ink = { c, left: 14 }; if (this.ink) { fx.mark(px, pz, 0.065, 0.11, this.yaw, this.ink.c, 45); if (--this.ink.left <= 0) this.ink = null; } else if (this.t < this.wetTill) fx.print(px, pz, this.yaw, 6); else if (g < -3.2 && z > 22) fx.print(px, pz, this.yaw, 18);
+    const c = fx.paintAt(x, z); if (c !== null) this.ink = { c, left: 14 }; if (this.ink) { fx.mark(px, pz, 0.065, 0.11, this.yaw, this.ink.c, 45); if (--this.ink.left <= 0) this.ink = null; } else if (this.t < this.wetTill) fx.print(px, pz, this.yaw, 6); else if (PL ? snowAt(x, z) : g < -3.2 && z > 22) fx.print(px, pz, this.yaw, 18);
   }
   /** Ghosts are moved by hand: sitting on something, falling into the sea. */
   setGhost(on: boolean) {

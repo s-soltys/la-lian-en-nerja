@@ -2,18 +2,23 @@ import * as THREE from 'three';
 import { clamp } from '../core/model';
 import { toon } from '../core/look';
 import { G, RAPIER, world } from '../core/physics';
+import { PL } from '../core/level';
 import { GROUND, PAK } from './assets';
+import { groundHeights, groundMasks, winter } from './ziemia';
 
 /** The playable rectangle, in metres. +x is east, +z is south towards the sea and the camera. */
-export const B = { x0: -82, x1: 83, z0: -64, z1: 47 };
-export const SEA = -5.4;
+export const B = PL ? { x0: -66, x1: 54, z0: -60, z1: 47 } : { x0: -82, x1: 83, z0: -64, z1: 47 };
+/** There is no sea in the winter level: it lies far below everything. */
+export const SEA = PL ? -50 : -5.4;
 /** Height of the car park terrace, and of Calle Huertos above it. */
 export const CP = 1.5, HU = 3;
-export const POND = { x: 74, z: -29.5, rx: 6, rz: 4.4, y: CP - 0.27 };
-export const FOUNTAIN = { x: -28, z: 13.4, r: 2.1, y: 0.42 };
-export const BALCON = { x: -14, hw: 10, z: 36 };
+const AWAY = 9999;
+export const POND = { x: PL ? AWAY : 74, z: -29.5, rx: 6, rz: 4.4, y: CP - 0.27 };
+export const FOUNTAIN = { x: PL ? AWAY : -28, z: 13.4, r: 2.1, y: 0.42 };
+export const BALCON = { x: PL ? AWAY : -14, hw: 10, z: 36 };
 
 const GX0 = -84, GX1 = 84, GZ0 = -66, GZ1 = 60, CELL = 0.5, NX = (GX1 - GX0) / CELL, NZ = (GZ1 - GZ0) / CELL;
+if (PL) { GROUND.heights = groundHeights(GX0, GZ0, CELL, NX, NZ); }
 export function heightAt(x: number, z: number): number {
   const u = clamp((x - GX0) / CELL, 0, NX - 0.001), v = clamp((z - GZ0) / CELL, 0, NZ - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = GROUND.heights, k = j * (NX + 1) + i;
   // Same two triangles as the mesh and the collider.
@@ -26,6 +31,7 @@ export const swell = { v: 0, t: 0 };
 export const seaLevel = (x: number, t: number) => SEA + Math.sin(t * 0.8 + x * 0.05) * 0.05 + swell.v * (0.75 + 0.25 * Math.sin(x * 0.12 + t));
 /** Surface height of any water at this spot, or null on dry land. */
 export function waterAt(x: number, z: number, t: number): number | null {
+  if (PL) return null;
   if (z > 19.5) return seaLevel(x, t);
   if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1) return POND.y;
   if (Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r) return FOUNTAIN.y;
@@ -75,7 +81,7 @@ vec3 plaza(vec2 p) {
 }
 vec3 patio(vec2 p) { vec2 id; float t = tile(p, vec2(0.42), 0.013, 0.0, id), n = h1(id); return mix(${c(0xc99a7b)}, n < 0.5 ? ${c(0xe0946b)} : n < 0.8 ? ${c(0xd98a62)} : ${c(0xe7a37c)}, t); }
 vec3 groundColour(vec3 w) {
-  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
+  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); ${PL ? winter(c) + '}\nvec3 summer(vec3 w, vec2 p, vec2 uv) {' : ''} vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
   vec3 col = mix(${c(0xbcc07a)}, ${c(0xadb56c)}, blot(p * 0.16, 0.52)); col = mix(col, ${c(0xcdc68c)}, blot(p * 0.22 + 40.0, 0.66));
   vec3 lawn = mix(${c(0xa3c46a)}, ${c(0x97ba60)}, blot(p * 0.2, 0.5)); lawn = mix(lawn, ${c(0xb1cf77)}, blot(p * 0.31 + 11.0, 0.66));
   float tuft = step(0.93, h1(floor(p * 3.1))) * step(length(fract(p * 3.1) - 0.5), 0.16); lawn = mix(lawn, ${c(0x86ab54)}, tuft); col = mix(col, ${c(0x9fa85f)}, tuft);
@@ -107,7 +113,7 @@ function level() {
 }
 
 export function buildTerrain(scene: THREE.Scene) {
-  level();
+  if (PL) { const [a, b] = groundMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else level();
   const pos = new Float32Array((NX + 1) * (NZ + 1) * 3), idx = new Uint32Array(NX * NZ * 6), heights = new Float32Array((NX + 1) * (NZ + 1)); let n = 0;
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
     const k = j * (NX + 1) + i, h = GROUND.heights[k] / 1000; pos[k * 3] = GX0 + i * CELL; pos[k * 3 + 1] = h; pos[k * 3 + 2] = GZ0 + j * CELL; heights[i * (NZ + 1) + j] = h;
@@ -116,7 +122,8 @@ export function buildTerrain(scene: THREE.Scene) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
   const mat = groundMaterial(), ground = new THREE.Mesh(g, mat); ground.receiveShadow = true; scene.add(ground);
   // The land goes on past the border, so there is never a hole at the edge of the picture.
-  for (const [x0, x1] of [[GX0 - 70, GX0 + 0.02], [GX1 - 0.02, GX1 + 70]]) {
+  if (PL) for (const [x0, x1, z0, z1] of [[GX0 - 90, GX1 + 90, GZ0 - 120, GZ0], [GX0 - 90, GX1 + 90, GZ1, GZ1 + 60], [GX0 - 90, GX0, GZ0, GZ1], [GX1, GX1 + 90, GZ0, GZ1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), mat); m.receiveShadow = true; scene.add(m); }
+  else for (const [x0, x1] of [[GX0 - 70, GX0 + 0.02], [GX1 - 0.02, GX1 + 70]]) {
     const nx = 14, nz = NZ, q = new THREE.PlaneGeometry(1, 1, nx, nz).rotateX(-Math.PI / 2), a = q.attributes.position as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const x = x0 + (a.getX(i) + 0.5) * (x1 - x0), z = GZ0 + (a.getZ(i) + 0.5) * (GZ1 - GZ0); a.setXYZ(i, x, heightAt(x < 0 ? GX0 + 0.01 : GX1 - 0.01, Math.min(z, GZ1 - 0.01)), z); } q.computeVertexNormals(); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; scene.add(m);
   }
   world.createCollider(RAPIER.ColliderDesc.heightfield(NZ, NX, heights, { x: GX1 - GX0, y: 1, z: GZ1 - GZ0 }).setTranslation((GX0 + GX1) / 2, 0, (GZ0 + GZ1) / 2).setFriction(0.9).setCollisionGroups(G.world));

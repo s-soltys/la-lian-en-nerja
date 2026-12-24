@@ -3,7 +3,7 @@ import { chromium } from 'playwright'; import { createServer } from 'vite'; impo
 mkdirSync('.shots', { recursive: true }); const s = await createServer({ server: { port: 0 }, logLevel: 'error', configFile: false, base: '/' }); await s.listen();
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', e => console.log('ERR', e.stack?.slice(0, 600) ?? e.message)); p.on('console', m => ['error', 'warning', 'info'].includes(m.type()) && console.log(m.type(), m.text().slice(0, 300)));
-const t0 = Date.now(); await p.goto(s.resolvedUrls.local[0]); await p.waitForFunction(() => window.ola, null, { timeout: 90000 }); console.log('ready in', Date.now() - t0, 'ms');
+const t0 = Date.now(); await p.goto(s.resolvedUrls.local[0] + (process.env.LEVEL ? `?level=${process.env.LEVEL}` : '')); await p.waitForFunction(() => window.ola, null, { timeout: 90000 }); console.log('ready in', Date.now() - t0, 'ms');
 for (const a of process.argv.slice(2)) {
   if (a === 'title') { await p.waitForTimeout(900); await p.screenshot({ path: '.shots/v_title.png' }); continue; }
   if (a.startsWith('js:')) { console.log(JSON.stringify(await p.evaluate(a.slice(3)))); continue; } if (a.startsWith('wait:')) { await p.waitForTimeout(+a.slice(5)); continue; }

@@ -9,6 +9,8 @@ import type { Game } from '../game/game';
 import type { Prop } from '../world/props';
 import { TRAMPOLINE } from '../world/map';
 import { heightAt, waterAt } from '../world/terrain';
+import { onIce, snowAt } from '../world/ziemia';
+import { PL } from '../core/level';
 import { Actor } from './actor';
 import type { Ride } from './rides';
 
@@ -42,7 +44,7 @@ export class Player extends Actor {
     this.wantX = c.x * speed; this.wantZ = c.y * speed; this.tether();
     // Out of their depth they float, and the current brings them back from the open sea.
     if (this.pos.z > 44) this.wantZ = Math.min(this.wantZ, (44 - this.pos.z) * 1.5);
-    this.drive(); if (this.wading > 0.8) this.body.setLinvel({ x: this.vel.x, y: Math.max(this.vel.y, clamp((this.wading - 0.8) * 5, 0, 3)), z: this.vel.z }, true);
+    const ice = PL && onIce(this.pos.x, this.pos.z); this.drive(ice ? 1.7 : undefined); if (this.wading > 0.8) this.body.setLinvel({ x: this.vel.x, y: Math.max(this.vel.y, clamp((this.wading - 0.8) * 5, 0, 3)), z: this.vel.z }, true);
     const dragging = this.held?.def.kind === 'drag';
     // Balloons and umbrellas let you drift down.
     const airy = this.held?.id === 'balloon' || this.held?.id === 'umbrella'; if (airy && this.vel.y < -1.5) this.body.setLinvel({ x: this.vel.x, y: -1.5, z: this.vel.z }, true);
@@ -96,6 +98,8 @@ export class Player extends Actor {
     if (this.held) { if (!this.game.accept(this, this.held)) this.drop(true); return; }
     if (this.use) { this.use.use(this); this.act = { anim: 'reach', until: this.game.time + 0.22 }; return; }
     const p = this.target;
+    // In the snow, empty hands make a snowball.
+    if (!p && PL && this.grounded && this.pos.y < heightAt(this.pos.x, this.pos.z) + 0.15 && snowAt(this.pos.x + Math.sin(this.yaw) * 0.4, this.pos.z + Math.cos(this.yaw) * 0.4)) { this.game.snowball(this); this.act = { anim: 'reach', until: this.game.time + 0.24 }; return; }
     if (!p) { if (this.hat) { this.doffHat(); return; } this.act = { anim: 'reach', until: this.game.time + 0.2 }; return; }
     if (this.game.toys.rideable(p) && this.game.toys.board(this, p)) return;
     this.game.stolen(p, this);
@@ -214,5 +218,5 @@ export class Player extends Actor {
     // Glance at whatever is within reach.
     this.rig.look.yaw = this.target ? clamp(angDiff(this.yaw, Math.atan2(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z)), -0.8, 0.8) : 0; this.rig.look.pitch = this.target && this.target.pos.y < this.pos.y + 0.7 ? 0.25 : 0;
   }
-  rescue(t: number) { if (this.active && !this.ride && (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9)) { this.drop(); const x = clamp(this.pos.x, 3, 78); this.teleport(x, heightAt(x, 28) + 0.4, 28); fx.splash(x, heightAt(x, 28), 28, 0.6); } }
+  rescue(t: number) { if (this.active && !this.ride && (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9)) { this.drop(); if (PL) { this.teleport(-8, 0.4, 26); return; } const x = clamp(this.pos.x, 3, 78); this.teleport(x, heightAt(x, 28) + 0.4, 28); fx.splash(x, heightAt(x, 28), 28, 0.6); } }
 }

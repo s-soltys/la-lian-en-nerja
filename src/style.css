@@ -38,6 +38,9 @@ kbd { font: inherit; min-width: 32px; padding: 1px 7px; text-align: center; bord
 .langs { display: flex; gap: 6px; margin-top: 6px; }
 .langs button { padding: 2px 14px; border-radius: 99px; color: var(--paper); text-shadow: 0 1px 3px rgba(60, 40, 20, .8); }
 .langs .on { background: var(--paper); color: var(--ink); text-shadow: none; }
+.levels { display: flex; gap: 8px; margin-top: 12px; padding: 4px; border-radius: 99px; background: rgba(60, 40, 20, .35); }
+.levels button { padding: 3px 20px; font-size: 20px; border-radius: 99px; color: var(--paper); }
+.levels .on { background: var(--paper); color: var(--ink); }
 
 #fs { position: absolute; left: 18px; top: 14px; z-index: 2; width: 42px; height: 42px; display: none; place-items: center; border-radius: 99px; background: var(--paper); box-shadow: 0 3px 0 rgba(80, 60, 40, .18); }
 #fs:active { transform: translateY(2px); }

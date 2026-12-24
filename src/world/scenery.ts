@@ -11,16 +11,17 @@ const SOLID: Record<string, 'box' | [r: number, h: number]> = {
   lamp: [0.14, 3], bench: 'box', postbox: [0.28, 1.4], igloo_green: [0.62, 1.4], igloo_yellow: [0.62, 1.4], igloo_blue: [0.62, 1.4], meter: 'box', barrier_post: [0.22, 1.2], signpost: [0.12, 2.2], bollard: [0.13, 0.9], planter: 'box', menupost: [0.16, 1.4], hydrant: [0.2, 0.8], container: 'box', shopsign_blank: [0.12, 2.2],
   rack: 'box', popcorncart: 'box', cottoncandycart: 'box', moped: 'box', belen: 'box', statue: [0.5, 2], cannon_base: [0.55, 0.8], telescope_base: [0.2, 1], easel: [0.3, 1.4], railing: 'box', balustrade: 'box', stage: 'box',
   palm_a: [0.24, 4], palm_b: [0.24, 4], palm_small: [0.3, 1.2], tree_orange: [0.2, 2], tree_lemon: [0.2, 2], tree_round: [0.24, 2.4], tree_olive: [0.28, 2], tree_pine: [0.24, 3], araucaria: [0.28, 4], cypress: [0.38, 3], cactus_big: [0.4, 2.6], cactus_pear: [0.5, 1.2], agave: [0.4, 0.7], yucca: [0.3, 2], bush_green: [0.5, 0.6], bush_pink: [0.5, 0.6], bush_white: [0.5, 0.6], hedge: 'box', rock_a: [0.3, 0.35], rock_b: 'box', rock_c: 'box', lavender: [0.25, 0.3],
+  swierk_a: [0.3, 3], swierk_b: [0.26, 3], swierk_c: [0.36, 4], brzoza: [0.2, 3], drzewo_zima: [0.2, 3], krzak_zima: [0.48, 0.6], zywoplot_zima: 'box', plot: 'box', siatka: 'box', latarnia: [0.12, 4], tablica_ulica: [0.08, 2.4], jupiter: [0.45, 5], karmnik: [0.1, 1.9], mur_sniezny: 'box', dom_a: 'box', dom_b: 'box', dom_c: 'box', hala: 'box', szopa: 'box', xmastree: [0.7, 4],
   rowboat_red: 'box', rowboat_blue: 'box', boat_flipped: 'box', pedalo: 'box', grillboat: 'box', sandman: [0.6, 1.5], castle: 'box', lifeguard: 'box', surfrack: 'box', springhorse: [0.35, 0.8], sandbox: [0.1, 0.1], canstand: 'box'
 };
-const FRUIT = new Set(['tree_orange', 'tree_lemon', 'tree_round', 'tree_olive', 'palm_a', 'palm_b', 'tree_pine', 'araucaria', 'cypress']);
+const FRUIT = new Set(['tree_orange', 'tree_lemon', 'tree_round', 'tree_olive', 'palm_a', 'palm_b', 'tree_pine', 'araucaria', 'cypress', 'swierk_a', 'swierk_b', 'swierk_c', 'brzoza', 'drzewo_zima']);
 
 /** Merges everything that never moves into a few big meshes, one per block of the map. */
 export class Scenery {
   private chunks = new Map<string, Put[]>();
   readonly bulbs: THREE.Vector3[] = []; readonly trees: { x: number; z: number; id: string }[] = [];
   /** Roofs over rooms: they melt away while a child is inside. */
-  readonly roofs: { box: THREE.Box3; inv: THREE.Matrix4; gone: { value: number } }[] = [];
+  readonly roofs: { box: THREE.Box3; more?: THREE.Box3[]; inv: THREE.Matrix4; gone: { value: number }; shade?: THREE.Object3D }[] = [];
   constructor(readonly scene: THREE.Scene) {}
   private add(g: THREE.BufferGeometry, x: number, y: number, z: number, ry: number, s: number) { const tall = g.boundingBox && g.boundingBox.max.y * s < 2.6 ? 'low' : 'see', k = `${tall},${Math.floor(x / 22)},${Math.floor(z / 22)}`; let c = this.chunks.get(k); if (!c) this.chunks.set(k, (c = [])); c.push({ g, ry, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s)) }); }
   /** Place a baked model, with its collider. */
@@ -47,7 +48,7 @@ export class Scenery {
     for (const c of t.extra.colliders as [string, ...number[]][]) if (c[0] === 'box') solid(c[1] as number, c[2], c[3], c[4], c[5], c[6], c[7]); else solidCyl(c[1], c[2], c[3], c[4], c[5]);
   }
   private v = new THREE.Vector3();
-  melt(at: THREE.Vector3[], dt: number) { for (const r of this.roofs) { const on = at.some(p => r.box.containsPoint(this.v.copy(p).applyMatrix4(r.inv))); r.gone.value = damp(r.gone.value, on ? 1.05 : 0, 7, dt); } }
+  melt(at: THREE.Vector3[], dt: number) { for (const r of this.roofs) { const on = at.some(p => r.box.containsPoint(this.v.copy(p).applyMatrix4(r.inv)) || r.more?.some(b => b.containsPoint(this.v))); r.gone.value = damp(r.gone.value, on ? 1.05 : 0, 7, dt); if (r.shade) r.shade.castShadow = r.gone.value < 0.5; } }
   /** Sagging string of fairy lights between two points. */
   lights(a: [number, number, number], b: [number, number, number], sag = 0.7, step = 0.55) {
     const n = Math.max(3, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / step)), wire = new Model();

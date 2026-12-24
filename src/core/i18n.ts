@@ -1,5 +1,8 @@
+import { PL } from './level';
+
 export type Lang = 'es' | 'pl' | 'en';
-export const LANGS: Lang[] = ['es', 'pl', 'en'];
+/** In Piła everything is in Polish. */
+export const LANGS: Lang[] = PL ? ['pl'] : ['es', 'pl', 'en'];
 const T = {
   join: { es: 'Pulsa un botón', pl: 'Naciśnij przycisk', en: 'Press a button' },
   start: { es: '¡A jugar!', pl: 'Gramy!', en: "Let's play!" },
@@ -52,11 +55,18 @@ const T = {
   t_pinata: { es: 'Rompe la piñata', pl: 'Rozbij piniatę', en: 'Break the piñata' },
   t_bolos: { es: 'Haz un pleno en la bolera', pl: 'Zbij wszystkie kręgle', en: 'Bowl a strike' }, t_molino: { es: 'Da una vuelta en las aspas del molino', pl: 'Zrób kółko na skrzydłach wiatraka', en: 'Ride the windmill all the way round' }, t_huevo: { es: 'Asusta a una gallina: ¡un huevo!', pl: 'Nastrasz kurę: będzie jajko!', en: 'Startle a hen into laying an egg' }, t_salto: { es: 'Vuela por una rampa sobre ruedas', pl: 'Przeleć nad rampą na kółkach', en: 'Fly off a ramp on wheels' },
   t_domino: { es: 'Tira todas las fichas de dominó', pl: 'Przewróć wszystkie domina', en: 'Topple all the dominoes' },
+  a_dom: { es: 'La casa', pl: 'Dom pełen zabawek', en: 'The house' }, a_podworko: { es: 'El patio', pl: 'Podwórko', en: 'The yard' }, a_ulica: { es: 'La calle', pl: 'Nasza ulica', en: 'The street' }, a_stadion: { es: 'El estadio', pl: 'Stadion', en: 'The stadium' }, a_las: { es: 'El bosque', pl: 'Las', en: 'The forest' },
+  t_golebie: { es: 'Suelta las palomas', pl: 'Wypuść gołębie dziadka', en: "Let grandpa's pigeons out" }, t_sniezka: { es: 'Bolas de nieve a 5 personas', pl: 'Traf śnieżką 5 osób', en: 'Hit 5 people with snowballs' }, t_sanki: { es: 'Baja la cuesta en trineo', pl: 'Zjedź z górki na sankach', en: 'Sledge down the hill' },
   t_mega: { es: '¡MEGA HOLA juntos o 3 veces!', pl: 'MEGA HOLA razem albo 3× szybko!', en: 'MEGA HOLA, together or 3× fast!' }
 };
 export type Key = keyof typeof T;
+/** What is called something else in Piła. */
+const P: Partial<Record<Key, string>> = {
+  ola: 'HEJ!', title1: 'Gaia i Elian', title2: 'psocą w Pile', subtitle: 'Zimowe psoty w śniegu', loading: 'Rozpalamy w piecu…', fiestaGo: 'Wszystko zrobione! Biegiem na podwórko!',
+  t_tree: 'Zanieś 3 prezenty pod choinkę', t_baby: 'Rozśmiesz Dafne', t_dress: 'Przebierz się przy szafie', t_chair: 'Zabierz krzesło dziadkowi', t_huevo: 'Nastrasz kurę: będzie jajko!', t_king: 'Załóż bałwanowi czapkę', t_train: 'Przejedź się kuligiem', t_hat: 'Załóż czyjąś czapkę', t_fetch: 'Porzucaj psu patyk', t_picnic: 'Przynieś 3 smakołyki do ogniska', t_all: 'Przywitaj się z 15 osobami', t_mega: 'MEGA HEJ razem albo 3× szybko!', t_lap: 'Okrążenie bieżni autkiem na pedały', t_hoop: 'Traf piłką do kosza przy podjeździe'
+};
 let stored: string | null = null;
-try { stored = localStorage.getItem('ola-lang'); } catch { /* private window */ }
+try { stored = PL ? 'pl' : localStorage.getItem('ola-lang'); } catch { /* private window */ }
 export let lang: Lang = LANGS.includes(stored as Lang) ? (stored as Lang) : 'es';
-export const t = (k: Key) => T[k][lang];
-export function setLang(l: Lang) { lang = l; document.documentElement.lang = l; try { localStorage.setItem('ola-lang', l); } catch { /* private window */ } }
+export const t = (k: Key) => (PL && P[k]) || T[k][lang];
+export function setLang(l: Lang) { lang = l; document.documentElement.lang = l; if (PL) return; try { localStorage.setItem('ola-lang', l); } catch { /* private window */ } }

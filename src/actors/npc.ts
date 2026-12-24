@@ -7,6 +7,7 @@ import type { Game } from '../game/game';
 import { DEFS, type Prop, type PropId } from '../world/props';
 import { part } from '../world/assets';
 import { TREE } from '../world/map';
+import { PL } from '../core/level';
 import { findPath, walkable } from '../world/nav';
 import { heightAt, seaLevel } from '../world/terrain';
 import { Actor } from './actor';
@@ -27,6 +28,7 @@ interface Beat { anim: Anim; for: number; say?: string; voice?: Tone; face?: Act
 
 /** Height of a café chair's seat. */
 const SEAT = 0.5;
+const TAGGERS = new Set(['leo', 'vega', 'mateo', 'kuba', 'zuzia', 'stas', 'igor', 'hania', 'tymek', 'lena']);
 export class Npc extends Actor {
   readonly isPlayer = false; readonly id: string; greeted = false;
   steps: Step[]; at = 0; private arrived = false; private left = 0; private path: [number, number][] | null = null; private goal: [number, number] | null = null; private stuck = 0; private lastD = 0; private lost = 0;
@@ -83,7 +85,7 @@ export class Npc extends Actor {
       this.rig.anim = b.anim; if (b.face && b.face !== 'keep') this.turn(Math.atan2(b.face.pos.x - this.pos.x, b.face.pos.z - this.pos.z), 10);
       this.drive(); this.beatLeft -= STEP; if (this.beatLeft <= 0) { this.beatLeft = 0; this.beats.shift(); b.then?.(); } return;
     }
-    if (g.party) { this.stand(); this.rig.anim = this.goTo(...g.partySpot(this), 3.6, 0.8) ? 'dance' : 'idle'; if (this.rig.anim === 'dance') this.turn(Math.atan2(TREE.x - this.pos.x, TREE.z - this.pos.z), 5); this.drive(); return; }
+    if (g.party) { this.stand(); this.rig.anim = this.goTo(...g.partySpot(this), 3.6, 0.8) ? 'dance' : 'idle'; if (this.rig.anim === 'dance') this.turn(Math.atan2((PL ? -8 : TREE.x) - this.pos.x, (PL ? 25.6 : TREE.z) - this.pos.z), 5); this.drive(); return; }
     if (this.quest) { this.doQuest(); this.drive(); return; }
     if (this.errand) { const e = this.errand; this.rig.anim = 'idle'; if (this.goTo(e.x, e.z, e.run, 0.6)) { this.errand = null; e.there(); } else if (g.time > e.until) { this.errand = null; e.fail?.(); } this.drive(); return; }
     if (!this.mind.buddy && this.cast.brain?.(this)) { this.drive(); return; }
@@ -168,7 +170,7 @@ export class Npc extends Actor {
     if (this.script || this.cast.onOla?.(this, p, d, mega) || this.quest) return;
     // Shouted at again and again? Fingers in the ears.
     const t = this.game.time; this.pestered = [...this.pestered.filter(q => t - q < 14), t]; if (!mega && this.pestered.length > 3) { if (t > this.deaf && !this.busy) { this.deaf = t + 12; this.react([{ anim: 'crossed', for: 1.4, say: '🙉', voice: 'ojo', face: p }]); } return; }
-    if (!mega && (this.id === 'leo' || this.id === 'vega' || this.id === 'mateo') && this.mind.tagAlong(p)) return;
+    if (!mega && TAGGERS.has(this.id) && this.mind.tagAlong(p)) return;
     const hi = this.mind.greeting(p), wave: Beat = { anim: mega ? 'cheer' : hi.anim, for: 1.15, say: hi.say, voice: hi.voice, face: p }, behind = Math.abs(angDiff(this.yaw, Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z))) > 1.5;
     if (this.beats.length && !mega) return; const jump = mega || d < 1.7 || (behind && d < 3.4) || this.steps[this.at].lie !== undefined;
     // In a crowd only the nearest few cry out.
@@ -190,6 +192,11 @@ export class Npc extends Actor {
   messy(slot: number, pic: string) {
     if (this.script) return; const kid = this.game.players[slot as 0 | 1], face = kid?.active ? kid : undefined, fun = Math.random() < 0.35 + (this.mind.nature.funny ?? 0.3); this.beats = []; this.mind.feel(slot, fun ? 0.05 : -0.4); this.quest = null;
     this.react([{ anim: 'startle', for: 0.8, say: `¡Ay! ${pic}`, voice: pic === '🎨' ? 'pintura' : 'ay' }, { anim: 'think', for: 1.2, say: `${pic}❓` }, fun ? { anim: 'laugh', for: 1.6, say: '😂', voice: 'hoho', face } : { anim: 'crossed', for: 1.5, say: '😤', voice: 'verás', face }]);
+  }
+  /** A snowball in the coat: mostly a good laugh, and now and then one comes back. */
+  snowed(slot: number) {
+    if (this.busy || this.script) return; const kid = this.game.players[slot as 0 | 1], face = kid?.active ? kid : undefined, fun = Math.random() < 0.55 + (this.mind.nature.funny ?? 0.3) * 0.4; this.mind.feel(slot, fun ? 0.1 : -0.2);
+    this.react([{ anim: 'startle', for: 0.6, say: '❄️❗', voice: 'ay' }, fun && face && !this.ghost ? { anim: 'laugh', for: 1, say: '😄☃️', voice: 'juego', face, then: () => { if (face.dist(this.pos.x, this.pos.z) > 9 || Math.random() < 0.4) return; const g = this.game; this.yaw = Math.atan2(face.pos.x - this.pos.x, face.pos.z - this.pos.z); const b = g.village.add('sniezka', this.pos.x + Math.sin(this.yaw) * 0.7, this.pos.z + Math.cos(this.yaw) * 0.7, { y: this.pos.y + 1.2, temp: true }); g.lob(b, face.pos, 0.7); b.flungBy = this; b.thrownAt = g.time; audio.whoosh(); } } : { anim: 'cold', for: 1.3, say: '🥶', face }]);
   }
   /** The oldest joke in the shed. */
   clonk() { if (this.script || this.ghost) return; this.beats = []; if (this.hat) { const h = this.hat; this.hat = null; h.release(new THREE.Vector3(rand(-1, 1), 4, rand(-1, 1)), 4); this.cool = 3; } this.game.tell('fall', this.pos.x, this.pos.z, { who: this, pic: '⭐💫' }); this.react([{ anim: 'startle', for: 0.5, say: '¡Ay! ⭐', voice: 'ay' }, { anim: 'spin', for: 1.3, say: '😵‍💫⭐' }, { anim: 'fall', for: 1.1, say: '💫' }, { anim: 'shrug', for: 0.8, say: '😅', voice: 'caer' }]); }

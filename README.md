@@ -36,7 +36,21 @@ A small, playful version of the streets between Calle Huertos and the Balcón de
 | Balcón de Europa | A piano you play with your feet, two cannons (children fit), telescopes, a painter, a king who needs a hat |
 | Carabeo and the beach | Santa's camper van and sleigh, a pier with a fisherman, a cave with somebody grumpy in it, a sandcastle contest |
 
-Forty-seven villagers live here with their own voices and daily routines. They notice when their things go missing, chase, tidy up, answer the door, jump at loud noises, slip on banana skins, get covered in cream, and are pleased with a present. There are also three dogs who fetch, three cats, two donkeys, hens, Canela the reindeer, pigeons, gulls, ducks and dolphins.
+## The winter level
+
+Hold the stick sideways on the title screen, or pick it with the mouse, and the game moves to a small, invented corner of Piła in the snow, with its own list of tasks and everything said and written in Polish.
+
+| Place | Things to try |
+|---|---|
+| The house | A cutaway home full of toys: a children's room, a kitchen with pierogi on the go, a fireplace, a Christmas tree, a garage |
+| The yard and garden | Hens, racing pigeons to let out, snowballs, a snowman, and Frózia the black cat |
+| The street | A shop with doughnuts, a bus stop, a Christmas tree seller, doorbells |
+| The stadium | Football, a running track, volleyball, a hall and an ice rink |
+| The forest | A sledging hill, a campfire, animal tracks, Santa's sleigh |
+
+## Who lives there
+
+Forty-seven villagers live in Nerja with their own voices and daily routines. They notice when their things go missing, chase, tidy up, answer the door, jump at loud noises, slip on banana skins, get covered in cream, and are pleased with a present. There are also three dogs who fetch, three cats, two donkeys, hens, Canela the reindeer, pigeons, gulls, ducks and dolphins. Piła has thirty-seven people of its own.
 
 ## Code
 

@@ -7,6 +7,7 @@ import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import { geo, meta, part, repaint } from '../world/assets';
 import { heightAt } from '../world/terrain';
+import { onIce, snowAt } from '../world/ziemia';
 import type { Prop } from '../world/props';
 import type { Actor } from './actor';
 import type { Player } from './player';
@@ -97,7 +98,8 @@ export class Cart implements Ride {
   leave() { this.prop.steady(this.game.players.some(q => q.held === this.prop)); const v = this.prop.body.linvel(); return new THREE.Vector3(v.x + 0.6, 4.2, v.z + 1.4); }
 }
 /** How each thing with wheels (or a spring) feels: top speed, seat height (0 stands), turning, and which way the model faces. */
-const FEEL: Record<string, [push: number, seat: number, turn: number, side: number, bounce?: number]> = { skateboard: [7, 0, 3.6, 1], scooter: [6.6, 0, 4, 1], bici_a: [8, 0.56, 3.2, 0], bici_b: [8, 0.56, 3.2, 0], salta_a: [4.6, 0.6, 5, 0, 5], salta_b: [4.6, 0.6, 5, 0, 5] };
+const FEEL: Record<string, [push: number, seat: number, turn: number, side: number, bounce?: number]> = { skateboard: [7, 0, 3.6, 1], scooter: [6.6, 0, 4, 1], bici_a: [8, 0.56, 3.2, 0], bici_b: [8, 0.56, 3.2, 0], salta_a: [4.6, 0.6, 5, 0, 5], salta_b: [4.6, 0.6, 5, 0, 5], sanki: [4.4, 0.3, 2.8, 0], jabluszko: [4.2, 0.2, 4.4, 0] };
+const SLEDS = new Set(['sanki', 'jabluszko']);
 /** Skateboard, scooter, bicycle and space hopper: hop on, lean, roll. The jump button jumps; the grab button gets off. */
 export class Board implements Ride {
   who: Player | null = null; readonly at: { x: number; y: number; z: number }; v = 0; private q = new THREE.Quaternion(); private f: (typeof FEEL)[string]; private rung = -9; private squash = 0;
@@ -107,14 +109,15 @@ export class Board implements Ride {
   jump(p: Player) { if (this.f[4]) { if (p.grounded || p.vel.y < 0) this.big = true; return true; } p.ollie(5.6); return true; }
   private big = false; private y = 0; private climb = 0;
   tick(p: Player, c: Controls) {
-    const [push, seat, turn, side, bounce] = this.f, m = Math.min(1, Math.hypot(c.x, c.y)), g = heightAt(p.pos.x, p.pos.z), a = heightAt(p.pos.x + Math.sin(p.yaw), p.pos.z + Math.cos(p.yaw)); if (m > 0.15) { const quick = turn * (1 + clamp(1 - this.v / 4) * 2.2) * STEP; p.yaw += clamp(angDiff(p.yaw, Math.atan2(c.x, c.y)), -quick, quick); }
-    this.v = clamp(this.v + (m * push * (1 + clamp(1 - this.v / 4) * 1.4) - this.v * 0.9 + (g - a) * (bounce ? 0 : 16)) * STEP, 0, bounce ? 5.4 : 9.5); p.push(Math.sin(p.yaw) * this.v, Math.cos(p.yaw) * this.v); if (Math.hypot(p.vel.x, p.vel.z) < this.v * 0.4 && this.v > 2.2) this.v *= 0.88;
+    const [push0, seat, turn, side, bounce] = this.f, sled = SLEDS.has(this.prop.id), slick = sled && (snowAt(p.pos.x, p.pos.z) || onIce(p.pos.x, p.pos.z)), push = push0 * (sled ? (slick ? 1.5 : 0.8) : 1), m = Math.min(1, Math.hypot(c.x, c.y)), g = heightAt(p.pos.x, p.pos.z), a = heightAt(p.pos.x + Math.sin(p.yaw), p.pos.z + Math.cos(p.yaw)); if (m > 0.15) { const quick = turn * (1 + clamp(1 - this.v / 4) * 2.2) * STEP; p.yaw += clamp(angDiff(p.yaw, Math.atan2(c.x, c.y)), -quick, quick); }
+    this.v = clamp(this.v + (m * push * (1 + clamp(1 - this.v / 4) * 1.4) - this.v * (slick ? 0.75 : 0.9) + (g - a) * (bounce ? 0 : 16)) * STEP, 0, bounce ? 5.4 : 9.5); p.push(Math.sin(p.yaw) * this.v, Math.cos(p.yaw) * this.v); if (Math.hypot(p.vel.x, p.vel.z) < this.v * 0.4 && this.v > 2.2) this.v *= 0.88;
     if (bounce) { if (p.grounded && p.vel.y < 1) { this.squash = 1; if (m > 0.2 || this.big) { p.ollie(this.big ? 8.4 : bounce); audio.boing(); } this.big = false; } this.squash = damp(this.squash, 0, 7, STEP); this.prop.mesh.scale.set(1 + this.squash * 0.18, 1 - this.squash * 0.3, 1 + this.squash * 0.18); }
     // Shooting off the top of a ramp.
     const rise = (p.pos.y - this.y) / STEP; this.y = p.pos.y; if (p.grounded) this.climb = damp(this.climb, clamp(rise, -3, 5), 14, STEP); else { if (!bounce && this.climb > 0.9 && this.v > 3.4) { p.launch(Math.min(7.4, 1.6 + this.v * 0.72)); this.v = Math.min(9.5, this.v + 0.8); } this.climb = 0; }
-    p.rig.anim = seat ? 'drive' : this.v > 6 || !p.grounded ? 'cheer' : 'spin'; p.lift = seat ? seat - p.rig.legLen * 0.58 : 0.12; if (!bounce && !p.grounded && p.pos.y - g > 1.4) this.game.tasks.done('salto', p.pos);
-    this.prop.body.setNextKinematicTranslation({ x: p.pos.x, y: p.pos.y + this.prop.half, z: p.pos.z }); this.prop.body.setNextKinematicRotation(this.q.setFromEuler(E.set(0, p.yaw - (side * Math.PI) / 2, 0))); if (!bounce && this.v > 2 && Math.random() < 0.12) audio.tock(0.35); if (p.wading > 0.45) p.hop();
-    if (seat && !bounce && c.hit.ola && this.game.time - this.rung > 0.8) { this.rung = this.game.time; audio.honk(1.5, 0.8); }
+    if (sled) { if (this.v > 6.2) this.game.tasks.done('sanki', p.pos); if (slick && this.v > 2 && Math.random() < 0.5) fx.bit(p.pos.x - Math.sin(p.yaw) * 0.6, p.pos.y + 0.08, p.pos.z - Math.cos(p.yaw) * 0.6, rand(-0.8, 0.8), rand(0.4, 1.4), rand(-0.8, 0.8), 0xffffff, rand(0.04, 0.09), 0.5); }
+    p.rig.anim = seat && this.v > 6 && sled ? 'cheer' : seat ? 'drive' : this.v > 6 || !p.grounded ? 'cheer' : 'spin'; p.lift = seat ? seat - p.rig.legLen * 0.58 : 0.12; if (!bounce && !p.grounded && p.pos.y - g > 1.4) this.game.tasks.done('salto', p.pos);
+    this.prop.body.setNextKinematicTranslation({ x: p.pos.x, y: p.pos.y + this.prop.half, z: p.pos.z }); this.prop.body.setNextKinematicRotation(this.q.setFromEuler(E.set(0, p.yaw - (side * Math.PI) / 2, 0))); if (!bounce && !sled && this.v > 2 && Math.random() < 0.12) audio.tock(0.35); if (p.wading > 0.45) p.hop();
+    if (seat && !bounce && c.hit.ola && this.game.time - this.rung > 0.8) { this.rung = this.game.time; if (sled) audio.chime(); else audio.honk(1.5, 0.8); }
   }
   leave(p: Player) { p.lift = 0; this.prop.mesh.scale.setScalar(1); if (this.prop.holder === (this as object)) this.prop.release(new THREE.Vector3(Math.sin(p.yaw) * this.v * (this.f[1] ? 0.2 : 0.7), 0.4, Math.cos(p.yaw) * this.v * (this.f[1] ? 0.2 : 0.7))); p.pos.x += Math.cos(p.yaw) * 0.45; p.pos.z -= Math.sin(p.yaw) * 0.45; return new THREE.Vector3(Math.sin(p.yaw) * this.v * 0.6 + Math.cos(p.yaw), 4, Math.cos(p.yaw) * this.v * 0.6 - Math.sin(p.yaw)); }
   readonly isPlayer = false;

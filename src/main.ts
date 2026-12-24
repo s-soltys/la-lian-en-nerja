@@ -4,6 +4,7 @@ import '@fontsource/patrick-hand/latin-400.css';
 import '@fontsource/patrick-hand/latin-ext-400.css';
 import './style.css';
 import * as THREE from 'three';
+import { PL, tr } from './core/level';
 import { audio } from './core/audio';
 import { t } from './core/i18n';
 import { input } from './core/input';
@@ -17,6 +18,7 @@ import { heightAt } from './world/terrain';
 import { View } from './game/view';
 
 async function boot() {
+  if (PL) { document.documentElement.lang = 'pl'; document.querySelector('#loading')!.firstChild!.textContent = 'Hej!'; }
   const bar = document.querySelector<HTMLElement>('#loading i')!; document.querySelector('#loading span')!.textContent = t('loading');
   await Promise.all([loadAssets(n => (bar.style.width = `${Math.round(n * 100)}%`)), initPhysics(), audio.rec.index(), document.fonts.load('800 40px "Baloo 2"', '¡HOLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);
   const scene = new THREE.Scene(), view = new View(document.querySelector('canvas')!, scene), game = new Game(scene), ui = new UI(game.tasks);
@@ -51,6 +53,6 @@ async function boot() {
   const held: Record<string, boolean>[] = [{}, {}];
   const pickHits = (i: 0 | 1) => Object.fromEntries(Object.entries(input.state[i].hit).filter(([, v]) => v));
   const update = input.update.bind(input); input.update = join => { update(join); for (const i of [0, 1] as const) { Object.assign(input.state[i].hit, held[i]); held[i] = {}; } };
-  requestAnimationFrame(loop); Object.assign(window, { ola: { game, view, ui, input, audio, fx, THREE, findPath, walkable, floorAt: (x: number, z: number) => floorAt(x, z, heightAt(x, z)) } }); document.body.classList.add('ready');
+  requestAnimationFrame(loop); Object.assign(window, { ola: { game, view, ui, input, audio, fx, THREE, tr, findPath, walkable, floorAt: (x: number, z: number) => floorAt(x, z, heightAt(x, z)) } }); document.body.classList.add('ready');
 }
 boot().catch(e => { console.error(e); document.querySelector('#loading span')!.textContent = 'Uy… ' + (e?.message ?? e); });
