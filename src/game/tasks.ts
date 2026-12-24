@@ -3,18 +3,33 @@ import { audio } from '../core/audio';
 import type { Key } from '../core/i18n';
 import type { Prop } from '../world/props';
 import { fx } from './fx';
-import { PL } from '../core/level';
+import { LEVEL, PL, TOY, TRAIN } from '../core/level';
 
-export type TaskId = 'soak' | 'ring' | 'melon' | 'alarm' | 'lap' | 'train' | 'hat' | 'goal' | 'hoop' | 'cans' | 'fetch' | 'picnic' | 'bell' | 'dress' | 'baby' | 'tray' | 'chair' | 'foam' | 'tree' | 'king' | 'cannon' | 'piano' | 'dolphin' | 'grump' | 'fisher' | 'dance' | 'all' | 'slip' | 'kind' | 'mega' | 'radio' | 'mess' | 'whoopee' | 'geyser' | 'pinata' | 'domino' | 'bolos' | 'molino' | 'huevo' | 'salto' | 'golebie' | 'sniezka' | 'sanki';
+export type TaskId = 'soak' | 'ring' | 'melon' | 'alarm' | 'lap' | 'train' | 'hat' | 'goal' | 'hoop' | 'cans' | 'fetch' | 'picnic' | 'bell' | 'dress' | 'baby' | 'tray' | 'chair' | 'foam' | 'tree' | 'king' | 'cannon' | 'piano' | 'dolphin' | 'grump' | 'fisher' | 'dance' | 'all' | 'slip' | 'kind' | 'mega' | 'radio' | 'mess' | 'whoopee' | 'geyser' | 'pinata' | 'domino' | 'bolos' | 'molino' | 'huevo' | 'salto' | 'golebie' | 'sniezka' | 'sanki' | 'amigos' | 'pelusas' | 'cuerda' | 'globo' | 'pajac' | 'oso' | 'volcan' | 'dibujo' | 'huellas' | 'desfile' | 'luz' | 'caja' | 'peonza' | 'patitos' | 'iman' | 'canicas' | 'tirolina' | 'dino' | 'avion' | 'torre'
+  | 'swietlik' | 'fuegos' | 'spioch' | 'viaje' | 'caja_magica' | 'wegiel' | 'gwizd' | 'dach' | 'walizki' | 'bilet' | 'bufet' | 'okno';
 export interface Task { id: TaskId; icon: string; key: Key; total?: number }
 const k = (id: TaskId, icon: string, total?: number): Task => ({ id, icon, key: ('t_' + id) as Key, total });
+/** After dark, and on the way to somewhere else. */
+const NIGHT = [k('swietlik', PL ? '🌠' : '✨', 5), k('spioch', '😴'), k('fuegos', '🎆'), k('viaje', '🚂'), k('caja_magica', '🪄')];
 /** Mischief, sorted by the place where it happens. */
-export const AREAS: { key: Key; list: Task[] }[] = PL ? [
+export const AREAS: { key: Key; list: Task[] }[] = TOY ? [
+  { key: 'a_lozko', list: [k('oso', '🧸'), k('tirolina', '🪝'), k('pelusas', '🌫️', 5), k('luz', '💡'), k('canicas', '🔮', 4)] },
+  { key: 'a_dywan', list: [k('lap', '🏁'), k('goal', '⚽'), k('salto', '🛹'), k('avion', '🛩️'), k('train', '🚂')] },
+  { key: 'a_zamek', list: [k('torre', '🧱'), k('cannon', '💥'), k('king', '💂'), k('bolos', '🎳')] },
+  { key: 'a_dino', list: [k('volcan', '🌋'), k('huevo', '🥚'), k('dino', '🦖'), k('pinata', '🪅'), k('patitos', '🐥', 4)] },
+  { key: 'a_papel', list: [k('dibujo', '🖍️', 5), k('huellas', '👣', 4), k('iman', '🧲', 5), k('domino', '🀄')] },
+  { key: 'a_musica', list: [k('piano', '🎹', 8), k('caja', '🎶'), k('peonza', '🌀'), k('pajac', '🤡'), k('radio', '📻', 5)] },
+  { key: 'a_domek', list: [k('dress', '👗'), k('picnic', '🫖', 3)] },
+  { key: 'a_all', list: [k('all', '👋', 20), k('amigos', '🤝', 5), k('desfile', '🎺'), k('cuerda', '🔑', 3), k('kind', '💛', 5), k('globo', '🎈'), k('swietlik', '🌟', 5), k('mega', '🌊')] }
+] : TRAIN ? [
+  { key: 'a_pociag', list: [k('wegiel', '🔥', 5), k('gwizd', '📯'), k('dach', '🏃'), k('walizki', '🧳', 4), k('bilet', '🎫'), k('bufet', '🧁', 3), k('all', '👋', 6), k('kind', '💛', 3), k('mega', '🌊')] }
+] : PL ? [
   { key: 'a_dom', list: [k('tree', '🎁', 3), k('baby', '👶'), k('dress', '🧥'), k('chair', '🪑'), k('whoopee', '💨')] },
   { key: 'a_podworko', list: [k('golebie', '🕊️'), k('huevo', '🥚'), k('king', '⛄'), k('sniezka', '❄️', 5), k('pinata', '🪅'), k('hoop', '🏀'), k('domino', '🧱')] },
   { key: 'a_ulica', list: [k('ring', '🔔', 3), k('alarm', '🚗', 3), k('train', '🚜'), k('hat', '👒'), k('geyser', '⛲'), k('salto', '🛹')] },
   { key: 'a_stadion', list: [k('goal', '⚽'), k('lap', '🏁'), k('cans', '🥫'), k('fetch', '🐶')] },
   { key: 'a_las', list: [k('sanki', '🛷'), k('picnic', '🔥', 3), k('dance', '🎅')] },
+  { key: 'a_noc', list: NIGHT },
   { key: 'a_all', list: [k('all', '👋', 20), k('kind', '💛', 5), k('slip', '🍌'), k('mess', '🥧', 4), k('radio', '📻', 5), k('mega', '🌊')] }
 ] : [
   { key: 'a_huertos', list: [k('ring', '🔔', 3), k('soak', '💦'), k('pinata', '🪅'), k('whoopee', '💨'), k('geyser', '⛲'), k('domino', '🧱'), k('salto', '🛹')] },
@@ -23,10 +38,11 @@ export const AREAS: { key: Key; list: Task[] }[] = PL ? [
   { key: 'a_plaza', list: [k('bolos', '🎳'), k('dress', '👗'), k('baby', '👶'), k('bell', '⛪'), k('foam', '🫧'), k('tree', '🎁', 3), k('tray', '☕'), k('chair', '🪑')] },
   { key: 'a_balcon', list: [k('piano', '🎹', 8), k('king', '👑'), k('cannon', '💥'), k('dolphin', '🐬')] },
   { key: 'a_beach', list: [k('grump', '😈'), k('fisher', '🎣'), k('dance', '🎅')] },
+  { key: 'a_noc', list: NIGHT },
   { key: 'a_all', list: [k('all', '👋', 20), k('kind', '💛', 5), k('slip', '🍌'), k('mess', '🥧', 4), k('radio', '📻', 5), k('mega', '🌊')] }
 ];
 export const TASKS = AREAS.flatMap(a => a.list);
-const SAVE = PL ? 'menuda-ola-pila' : 'menuda-ola-v2';
+const HAVE = new Set(TASKS.map(t => t.id)), SAVE = { nerja: 'menuda-ola-v2', pila: 'menuda-ola-pila', zabawki: 'menuda-ola-zabawki', pociag: 'menuda-ola-pociag' }[LEVEL];
 export class Tasks {
   got = new Set<TaskId>(); count: Partial<Record<TaskId, number>> = {}; private greeted = new Set<string>();
   onDone: (id: TaskId) => void = () => {}; onCount: (id: TaskId) => void = () => {}; /** Lets the children cheer. */ onCheer: () => void = () => {};
@@ -34,8 +50,8 @@ export class Tasks {
   private save() { try { localStorage.setItem(SAVE, JSON.stringify({ got: [...this.got], greeted: [...this.greeted] })); } catch { /* private window */ } }
   reset() { this.got.clear(); this.greeted.clear(); this.count = {}; this.save(); }
   get complete() { return this.got.size >= TASKS.length; }
-  done(id: TaskId, at?: THREE.Vector3) { if (this.got.has(id)) return; this.got.add(id); this.save(); audio.chime(); audio.scribble(); if (at) fx.confetti(at.x, at.y + 1.4, at.z, 46); this.onDone(id); this.onCheer(); }
-  progress(id: TaskId, n: number, at?: THREE.Vector3) { if (this.got.has(id) || n <= (this.count[id] ?? 0)) return; this.count[id] = n; const need = TASKS.find(t => t.id === id)!.total!; if (n >= need) this.done(id, at); else { audio.drop(); this.onCount(id); } }
+  done(id: TaskId, at?: THREE.Vector3) { if (this.got.has(id) || !HAVE.has(id)) return; this.got.add(id); this.save(); audio.chime(); audio.scribble(); if (at) fx.confetti(at.x, at.y + 1.4, at.z, 46); this.onDone(id); this.onCheer(); }
+  progress(id: TaskId, n: number, at?: THREE.Vector3) { if (!HAVE.has(id) || this.got.has(id) || n <= (this.count[id] ?? 0)) return; this.count[id] = n; const need = TASKS.find(t => t.id === id)!.total!; if (n >= need) this.done(id, at); else { audio.drop(); this.onCount(id); } }
   more(id: TaskId, at?: THREE.Vector3) { this.progress(id, (this.count[id] ?? 0) + 1, at); }
   greet(who: string) { if (this.got.has('all') || this.greeted.has(who)) return; this.greeted.add(who); this.save(); this.progress('all', this.greeted.size); }
   hat(p: Prop) { if (p.owner) this.done('hat', p.pos); }

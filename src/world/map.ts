@@ -1,44 +1,46 @@
 import * as THREE from 'three';
 import { Model, P, seeded } from '../core/model';
-import { G, RAPIER, solid, solidCyl, world } from '../core/physics';
+import { G, RAPIER, mound, solid, solidCyl, world } from '../core/physics';
 import { PAK, geo, meta, part } from './assets';
 import { Prop, type PropId } from './props';
 import { Scenery } from './scenery';
 import type { Fragile, Pinata } from '../game/mischief';
 import type { Song } from '../core/samples';
-import { PL } from '../core/level';
+import { PL, TOY, TRAIN, here } from '../core/level';
 import { BALCON, FOUNTAIN, POND, SEA, heightAt } from './terrain';
 
 const PI = Math.PI;
 /** Where a level puts the things it does not have. */
 const AWAY = 9999;
-export const TREE = PL ? { x: 12.2, z: 13.1 } : { x: -38, z: 13.8 };
+export const TREE = here({ x: AWAY, z: AWAY }, { nerja: { x: -38, z: 13.8 }, pila: { x: 12.2, z: 13.1 } });
+/** The station: middle of the platform, and which way the train leaves. The rails lie 3.1 m behind. */
+export const STATION = here<{ x: number; z: number; dir: 1 | -1 } | null>(null, { nerja: { x: -78, z: -46.6, dir: -1 }, pila: { x: 42, z: -15, dir: 1 } });
 /** The pigeon loft. */
-export const LOFT = { x: 9.5, z: 31.6 };
-export const LAIR = PL ? { x: AWAY, z: AWAY } : { x: 26.5, z: 17.2 };
-export const GOAL = PL ? { x: AWAY, z: AWAY, w: 5 } : { x: 73.2, z: -13, w: 5 };
-export const PICNIC = PL ? { x: -36, z: -34, r: 2.6 } : { x: 66, z: -21, r: 1.7 };
-export const SPRINKLER = PL ? { x: AWAY, z: AWAY, r: 3.6 } : { x: -8.2, z: -57.3, r: 3.6 };
-export const VALVE = PL ? { x: AWAY, z: AWAY } : { x: -5.4, z: -54.2 };
+export const LOFT = here({ x: AWAY, z: AWAY }, { pila: { x: 9.5, z: 31.6 } });
+export const LAIR = here({ x: AWAY, z: AWAY }, { nerja: { x: 26.5, z: 17.2 }, pila: { x: AWAY, z: AWAY } });
+export const GOAL = here({ x: AWAY, z: AWAY, w: 5 }, { nerja: { x: 73.2, z: -13, w: 5 }, pila: { x: AWAY, z: AWAY, w: 5 } });
+export const PICNIC = here({ x: AWAY, z: AWAY, r: 1 }, { nerja: { x: 66, z: -21, r: 1.7 }, pila: { x: -36, z: -34, r: 2.6 }, zabawki: { x: 31, z: -34, r: 1.9 } });
+export const SPRINKLER = here({ x: AWAY, z: AWAY, r: 1 }, { nerja: { x: -8.2, z: -57.3, r: 3.6 }, pila: { x: AWAY, z: AWAY, r: 3.6 } });
+export const VALVE = here({ x: AWAY, z: AWAY }, { nerja: { x: -5.4, z: -54.2 }, pila: { x: AWAY, z: AWAY } });
 /** Middle of the beer garden, for the hum of voices. */
-export const BAR = PL ? { x: AWAY, y: 3, z: AWAY } : { x: -14, y: 3, z: -53 };
-export const ROPE = PL ? { x: AWAY, z: AWAY } : { x: -46.1, z: 8.6 };
-export const CART = PL ? { x: AWAY, z: AWAY } : { x: -19.6, z: 27 };
-export const TRAMPOLINE = PL ? { x: -8.2, z: 33.4, r: 1.15, y: 0.6 } : { x: 64.2, z: -26.2, r: 1.15, y: 2.1 };
-export const SLEIGH = PL ? { x: -42.4, z: -52.4 } : { x: 65, z: 25.6 };
-export const CAMP = PL ? { x: AWAY, z: AWAY } : { x: 58, z: 15 };
-export const PIER = PL ? { x: AWAY, w: 3.4, z0: AWAY, z1: AWAY, y: -4.12 } : { x: 57, w: 3.4, z0: 26.6, z1: 45.4, y: -4.12 };
-export const PIANO = PL ? { x: AWAY, z: AWAY, w: 8.4, d: 2.6, keys: 8 } : { x: -14, z: 22.4, w: 8.4, d: 2.6, keys: 8 };
-export const TRACK = PL ? { x: 12, z: -38, rx: 33, rz: 15, w: 5 } : { x: 33.5, z: -17.4, rx: 8.6, rz: 5.4, w: 3 };
-export const STATUE = PL ? { x: -2.4, z: 26.2 } : { x: -14, z: 40.4 };
-export const MILL = PL ? { x: AWAY, z: AWAY } : { x: 66, z: -59 };
-export const COOP = PL ? { x: 7.6, z: 38.2 } : { x: 55.4, z: -55.8 };
-export const CASTLE = PL ? { x: AWAY, z: AWAY } : { x: -76.4, z: 15.6 };
+export const BAR = here({ x: AWAY, y: 3, z: AWAY }, { nerja: { x: -14, y: 3, z: -53 }, pila: { x: AWAY, y: 3, z: AWAY } });
+export const ROPE = here({ x: AWAY, z: AWAY }, { nerja: { x: -46.1, z: 8.6 }, pila: { x: AWAY, z: AWAY } });
+export const CART = here({ x: AWAY, z: AWAY }, { nerja: { x: -19.6, z: 27 }, pila: { x: AWAY, z: AWAY } });
+export const TRAMPOLINE = here({ x: AWAY, z: AWAY, r: 1, y: 0 }, { nerja: { x: 64.2, z: -26.2, r: 1.15, y: 2.1 }, pila: { x: -8.2, z: 33.4, r: 1.15, y: 0.6 }, zabawki: { x: 34, z: 25, r: 2.45, y: 1.5 } });
+export const SLEIGH = here({ x: AWAY, z: AWAY }, { nerja: { x: 65, z: 25.6 }, pila: { x: -42.4, z: -52.4 } });
+export const CAMP = here({ x: AWAY, z: AWAY }, { nerja: { x: 58, z: 15 }, pila: { x: AWAY, z: AWAY } });
+export const PIER = here({ x: AWAY, w: 3.4, z0: AWAY, z1: AWAY, y: -4.12 }, { nerja: { x: 57, w: 3.4, z0: 26.6, z1: 45.4, y: -4.12 }, pila: { x: AWAY, w: 3.4, z0: AWAY, z1: AWAY, y: -4.12 } });
+export const PIANO = here({ x: AWAY, z: AWAY, w: 8.4, d: 2.6, keys: 8 }, { nerja: { x: -14, z: 22.4, w: 8.4, d: 2.6, keys: 8 }, pila: { x: AWAY, z: AWAY, w: 8.4, d: 2.6, keys: 8 }, zabawki: { x: 41, z: 15, w: 13, d: 4.6, keys: 8 } });
+export const TRACK = here({ x: AWAY, z: AWAY, rx: 1, rz: 1, w: 3 }, { nerja: { x: 33.5, z: -17.4, rx: 8.6, rz: 5.4, w: 3 }, pila: { x: 12, z: -38, rx: 33, rz: 15, w: 5 }, zabawki: { x: 0, z: 0, rx: 14, rz: 9, w: 4 } });
+export const STATUE = here({ x: AWAY, z: AWAY }, { nerja: { x: -14, z: 40.4 }, pila: { x: -2.4, z: 26.2 }, zabawki: { x: 47.4, z: -1.8 } });
+export const MILL = here({ x: AWAY, z: AWAY }, { nerja: { x: 66, z: -59 }, pila: { x: AWAY, z: AWAY } });
+export const COOP = here({ x: AWAY, z: AWAY }, { nerja: { x: 55.4, z: -55.8 }, pila: { x: 7.6, z: 38.2 } });
+export const CASTLE = here({ x: AWAY, z: AWAY }, { nerja: { x: -76.4, z: 15.6 }, pila: { x: AWAY, z: AWAY } });
 export const LANES = [-15.3, -12.5];
 /** Places worth seeing whole: near one of these the camera steps back and leans that way. */
-export const SIGHTS: { x: number; z: number; r: number; dx: number; dz: number; back: number }[] = PL ? [{ x: -47, z: -38, r: 12, dx: -1.5, dz: -1, back: 6 }, { x: 12, z: -38, r: 20, dx: 0, dz: -1.5, back: 6 }, { x: 9, z: 30, r: 5, dx: 0, dz: -1, back: 2 }] : [{ x: MILL.x, z: MILL.z + 5, r: 10, dx: 0, dz: -1.6, back: 7 }, { x: -67, z: -13.9, r: 7, dx: -4.6, dz: 0, back: 4 }, { x: CASTLE.x, z: CASTLE.z, r: 7, dx: 0, dz: 0, back: 3 }, { x: 74, z: -43.6, r: 9, dx: 0, dz: 0, back: 4 }];
+export const SIGHTS: { x: number; z: number; r: number; dx: number; dz: number; back: number }[] = TOY ? [{ x: -41, z: -25, r: 15, dx: 0, dz: 0, back: 5 }, { x: 45, z: -14, r: 11, dx: 0, dz: -1, back: 4 }, { x: 31, z: -31, r: 8, dx: 0, dz: -1, back: 3 }, { x: -47, z: 0, r: 9, dx: 0, dz: 0, back: 3 }, { x: 20, z: 27, r: 7, dx: 0, dz: 1, back: 2 }] : TRAIN ? [{ x: 0, z: 0, r: 60, dx: 2, dz: -1.2, back: 1.5 }] : PL ? [{ x: -47, z: -38, r: 12, dx: -1.5, dz: -1, back: 6 }, { x: 12, z: -38, r: 20, dx: 0, dz: -1.5, back: 6 }, { x: 9, z: 30, r: 5, dx: 0, dz: -1, back: 2 }] : [{ x: MILL.x, z: MILL.z + 5, r: 10, dx: 0, dz: -1.6, back: 7 }, { x: -67, z: -13.9, r: 7, dx: -4.6, dz: 0, back: 4 }, { x: CASTLE.x, z: CASTLE.z, r: 7, dx: 0, dz: 0, back: 3 }, { x: 74, z: -43.6, r: 9, dx: 0, dz: 0, back: 4 }];
 /** Goals: the middle of the line, which way the ball must cross it, and where the ball comes back. */
-export const GOALS: { x: number; z: number; w: number; dir: 1 | -1; y: number; spot: [number, number, number] }[] = PL ? [{ x: 29.4, z: -38, w: 6, dir: 1, y: 0, spot: [12, 2.5, -38] }, { x: -5.4, z: -38, w: 6, dir: -1, y: 0, spot: [12, 2.5, -38] }, { x: -37.4, z: 27, w: 3, dir: 1, y: 0, spot: [-46, 0.5, 27] }, { x: -54.6, z: 27, w: 3, dir: -1, y: 0, spot: [-46, 0.5, 27] }] : [{ ...GOAL, dir: 1, y: 1.5, spot: [62.6, 4, -13] }];
+export const GOALS: { x: number; z: number; w: number; dir: 1 | -1; y: number; spot: [number, number, number] }[] = TOY ? [{ x: 22.4, z: -20.6, w: 4.4, dir: 1, y: 0, spot: [13, 0.6, -20.6] }] : TRAIN ? [{ x: AWAY, z: AWAY, w: 1, dir: 1, y: 0, spot: [0, 0, 0] }] : PL ? [{ x: 29.4, z: -38, w: 6, dir: 1, y: 0, spot: [12, 2.5, -38] }, { x: -5.4, z: -38, w: 6, dir: -1, y: 0, spot: [12, 2.5, -38] }, { x: -37.4, z: 27, w: 3, dir: 1, y: 0, spot: [-46, 0.5, 27] }, { x: -54.6, z: 27, w: 3, dir: -1, y: 0, spot: [-46, 0.5, 27] }] : [{ ...GOAL, dir: 1, y: 1.5, spot: [62.6, 4, -13] }];
 /** Counters: middle of the table top, and who minds it. */
 export const STALLS: { id: string; x: number; z: number; owner: string }[] = [];
 
@@ -46,7 +48,7 @@ export const STALLS: { id: string; x: number; z: number; owner: string }[] = [];
 export interface Swinger { body: RAPIER.RigidBody; mesh: THREE.Object3D }
 export interface Turning { mesh: THREE.Object3D; x: number; y: number; z: number }
 export class Village {
-  props: Prop[] = []; swingers: Swinger[] = []; swings: RAPIER.RigidBody[] = []; bell: THREE.Object3D | null = null; seesaw!: RAPIER.RigidBody; roundabout!: THREE.Object3D; barrels: THREE.Object3D[] = []; scopes: THREE.Object3D[] = []; keys: THREE.Mesh[] = []; horses: THREE.Object3D[] = []; doors: { x: number; z: number; y: number; who: string }[] = []; benches: { x: number; z: number; ry: number }[] = []; fragile: Fragile[] = []; hydrants: { x: number; z: number }[] = []; pinatas: Pinata[] = []; /** Things that fall over together and stand up again. */ sets: { list: Prop[]; balls?: Prop[]; task: 'domino' | 'bolos'; down: number; falling: number; restAt: number; full: boolean }[] = []; mill: { mesh: THREE.Object3D; x: number; y: number; z: number } | null = null; /** Bouncy floors: middle, half sizes and height. */ bouncy: { x: number; z: number; w: number; d: number; y: number }[] = []; /** Rails of clothes to try on. */ wardrobe: [number, number][] = [];
+  props: Prop[] = []; swingers: Swinger[] = []; swings: RAPIER.RigidBody[] = []; bell: THREE.Object3D | null = null; seesaw!: RAPIER.RigidBody; roundabout!: THREE.Object3D; barrels: THREE.Object3D[] = []; scopes: THREE.Object3D[] = []; keys: THREE.Mesh[] = []; horses: THREE.Object3D[] = []; /** Where people go to sleep. */ homes: [number, number][] = []; doors: { x: number; z: number; y: number; who: string }[] = []; benches: { x: number; z: number; ry: number }[] = []; fragile: Fragile[] = []; hydrants: { x: number; z: number }[] = []; pinatas: Pinata[] = []; /** Things that fall over together and stand up again. */ sets: { list: Prop[]; balls?: Prop[]; task: 'domino' | 'bolos'; down: number; falling: number; restAt: number; full: boolean }[] = []; mill: { mesh: THREE.Object3D; x: number; y: number; z: number } | null = null; /** Bouncy floors: middle, half sizes and height. */ bouncy: { x: number; z: number; w: number; d: number; y: number }[] = []; /** Rails of clothes to try on. */ wardrobe: [number, number][] = [];
   scenery: Scenery; twinkle!: (t: number) => void;
   constructor(readonly scene: THREE.Scene) { this.scenery = new Scenery(scene); }
 
@@ -91,14 +93,14 @@ export class Village {
   /** Painted lines on the ground. */
   protected paint(x: number, z: number, w: number, d: number, c: number = P.white, ry = 0) { this.scenery.model(new Model().box(w, 0.02, d, c), x, z, ry, heightAt(x, z) + 0.004); }
 
-  // ---------------------------------------------------------------- Calle Huertos and home
+  // ---------------------------------------------------------------- Calle Huertos
   protected huertos() {
     const s = this.scenery; this.lamps([-40, -41.4], [-27, -41.4], [-2, -39.7], [10, -39.7], [24, -39.7], [37, -39.7], [56, -39.7], [70, -39.7]);
     for (const [x, z] of [[-33.8, -46.4], [16.8, -46.4], [25.8, -46.5], [33.6, -46.5], [42.9, -46.4]]) s.put('planter', x, z);
     this.bench(-28.35, -46.1, 0); this.add('football', 16.6, -42.6); this.bench(5.4, -39.6, PI); this.bench(30, -39.6, PI); this.bench(-33, -41.1, PI); s.put('postbox', -25.4, -46.3); s.put('moped', 19.6, -45.6, 1.2); s.put('moped', -44.6, -45.6, -1.3); this.hydrant(9.3, -46.2); s.put('signpost', -6.8, -40.2, 0.4); s.put('cypress', -23.6, -48); s.put('bush_pink', -25.8, -47.8); this.wall(-27, -47.1, -21, -47.1, 1.5); this.wall(7.6, -50.9, 9.1, -50.9, 1.7);
     s.lights([-3.4, 5.9, -47], [7.4, 5.9, -47], 0.5); s.lights([9.1, 7.4, -46.8], [-3.2, 8.2, -50.8], 0.9); s.lights([17.2, 8, -46.8], [26, 8, -46.8], 0.8);
     // Home: a patio full of toys.
-    this.table(5.5, -49, 'home', [PI / 2, -PI / 2], ['juice', 'cupcake']); this.add('drumkit', -1.9, -49.6, { ry: 0.3 }); this.add('xylophone', -0.6, -48, { ry: -0.3 }); this.add('teddy', 0.3, -50.3); this.add('octopus', 3.7, -50.2, { ry: 0.4 }); this.add('robot', 0.5, -48.7, { ry: 0.7 });
+    this.table(6.4, -48.8, 'home', [PI / 2, -PI / 2], ['juice', 'cupcake']); this.add('drumkit', -1.9, -49.6, { ry: 0.3 }); this.add('xylophone', -0.6, -48, { ry: -0.3 }); this.add('teddy', 0.3, -50.3); this.add('octopus', 3.7, -50.2, { ry: 0.4 }); this.add('robot', 0.5, -48.7, { ry: 0.7 });
     this.add('wagon', 4.7, -44.1, { ry: 0.3 }); this.add('skateboard', -0.6, -44.6, { ry: 1.2 }); this.add('scooter', 7.8, -45.6, { ry: 0.5 }); this.add('football', 1.4, -43.4); this.add('frisbee', -2.6, -45.2); this.add('kite', -2.8, -46.4); this.add('dice', 9.8, -44.8, { ry: 0.5 });
     this.add('balloon', 7, -46.3); this.add('box', 12.2, -45.6, { ry: 0.3 }); this.add('parcel', 12.8, -46, { ry: 1 }); this.add('poinsettia', 11, -46.2); this.add('poinsettia', 36.3, -46.2); this.add('pot', 21.6, -46.3); this.add('chair', 28, -45.6, { ry: 0.2, owner: 'vecina' }); this.add('cone', 45.2, -41.3); this.add('bin', 43.6, -45.6); this.add('newspaper', 38, -45.8); this.add('bananaPeel', 15.2, -43.6); this.add('bananaPeel', -20, -43.4); this.add('wreath', 24, -46.2);
     this.balloons(3.6, -45.4);
@@ -144,9 +146,16 @@ export class Village {
   }
   // ---------------------------------------------------------------- the little square of the Ermita, with a nativity scene
   protected ermita() {
-    const s = this.scenery; s.put('belen', -61.6, -49.6); s.put('tree_olive', -77.4, -47.4); s.put('tree_olive', -58.6, -39.2); s.put('cypress', -74.8, -51.4); s.put('cypress', -65.2, -51.4); this.lamps([-75, -40], [-63.6, -44.6]); this.bench(-78.6, -42.4, PI / 2); this.bench(-68.4, -38, PI);
-    this.add('hay', -64.2, -48.6, { ry: 0.3 }); this.add('hay', -58.6, -47.6, { ry: 1.2 }); for (const [x, z] of [[-73, -49.8], [-67, -49.8], [-60.2, -47.4]]) this.add('poinsettia', x, z); this.add('star', -61.6, -47.2); this.add('candle', -71.6, -49.6); this.add('candle', -68.4, -49.6); this.add('zambomba', -76.8, -43.6); this.add('tambourine', -77.4, -41.2); this.add('basket', -65, -47.2); this.add('carrot', -65.1, -47.2, { y: heightAt(-65, -47) + 0.2 }); this.add('carrot', -64.9, -47.2, { y: heightAt(-65, -47) + 0.3 }); this.add('stick', -72, -42); s.put('bollard', -66.6, -36.4); s.put('bollard', -76.6, -36.8); s.put('planter', -79, -50.6); s.put('cactus_pear', -79.8, -37.4);
+    const s = this.scenery; s.put('belen', -61.6, -49.6); this.halt(); s.put('tree_olive', -58.6, -39.2); s.put('cypress', -65.2, -51.4); this.lamps([-75, -40], [-63.6, -44.6]); this.bench(-78.6, -42.4, PI / 2); this.bench(-68.4, -38, PI);
+    this.add('hay', -64.2, -48.6, { ry: 0.3 }); this.add('hay', -58.6, -47.6, { ry: 1.2 }); for (const [x, z] of [[-71.2, -50.6], [-67, -49.8], [-60.2, -47.4]]) this.add('poinsettia', x, z); this.add('star', -61.6, -47.2); this.add('candle', -71.6, -49.6); this.add('candle', -68.4, -49.6); this.add('zambomba', -76.8, -43.6); this.add('tambourine', -77.4, -41.2); this.add('basket', -65, -47.2); this.add('carrot', -65.1, -47.2, { y: heightAt(-65, -47) + 0.2 }); this.add('carrot', -64.9, -47.2, { y: heightAt(-65, -47) + 0.3 }); this.add('stick', -72, -42); s.put('bollard', -66.6, -36.4); s.put('bollard', -76.6, -36.8); s.put('cactus_pear', -79.8, -37.4);
     s.lights([-73, 6.4, -50.4], [-61.6, 5.2, -49.4], 1); this.wall(-84.5, -52.6, -73.6, -52.6, 1.6); this.wall(-66.4, -52.6, -56.2, -52.6, 1.6);
+  }
+  // ---------------------------------------------------------------- the railway station
+  /** Platform, rails to the edge of the world, a buffer, a sign and a clock. The train itself is alive, see Travel. */
+  protected halt() {
+    const { x, z, dir } = STATION!, s = this.scenery, y = heightAt(x, z), tz = z - 3.1, end = x - dir * 7.6, m = new Model(), L = 84, cold = PL; m.box(L, 0.1, 3.6, cold ? 0xd9dde4 : 0xbfb3a4, L / 2, 0, 0); for (const q of [0.72, -0.72]) m.box(L, 0.12, 0.09, 0x848d95, L / 2, 0.14, q); for (let i = 0; i < 112; i++) m.box(0.24, 0.08, 2.5, 0x7d5638, 0.4 + i * 0.75, 0.08, 0); s.model(m, end, tz, dir > 0 ? 0 : PI, y);
+    s.put('kozly', end, tz, dir > 0 ? 0 : PI, 1, y); s.model(new Model().box(10.6, 0.4, 2.5, 0xb9b1a6, 0, 0.02, 0).box(10.6, 0.03, 0.22, 0xf5c83e, 0, 0.225, -0.95).box(10.7, 0.1, 0.16, 0x9a9288, 0, 0.19, 1.2), x, z, 0, y); mound(x, y, z, 5.3, 1.25, 0.23);
+    s.put(PL ? 'tablica_pila' : 'tablica_nerja', x + dir * 3.7, z - 0.3, 0, 0.92, y + 0.2, false); solidCyl(x + dir * 3.7 - 1.2, y + 1, z - 0.3, 0.09, 2); solidCyl(x + dir * 3.7 + 1.2, y + 1, z - 0.3, 0.09, 2); s.put('zegar_st', x - dir * 4.8, z - 0.2, 0, 1, y + 0.2); solidCyl(x - dir * 4.8, y + 1.6, z - 0.2, 0.14, 3.2); this.bench(x - dir * 3, z + 0.1, 0); this.add('suitcase', x - dir * 1.4, z + 0.7, { ry: 0.4 }); this.add('suitcase', x + dir * 1.9, z + 0.7, { ry: -0.5 });
   }
   // ---------------------------------------------------------------- orange grove on the hill
   protected grove() {
@@ -270,8 +279,12 @@ export class Village {
     s.put('easel', x + 5.2, 31.2, -0.5, 1, 0); for (const [i, id] of (['paintRed', 'paintBlue', 'paintYellow', 'brush'] as PropId[]).entries()) this.add(id, x + 3.7 + i * 0.42, 32.6 + (i % 2) * 0.35, { owner: 'pintora' }); this.add('stool', x + 4, 31.2, { owner: 'pintora' });
     s.put('icecart', CART.x, CART.z, 0, 1, 0, false); solid(CART.x, 0.6, CART.z, 1.7, 1.2, 0.9); this.add('cordobes', x + 5.2, 19.8, { owner: 'rafa' }); this.add('castanets', x + 5.9, 20.6, { owner: 'rafa' }); this.add('newspaper', x + 7.6, 28.2, { y: 0.5 }); this.add('camera', x - 2, 38.8); this.balloons(x + 8, 25.4, 5); this.add('crown', x + 2.2, 38.6); this.add('balloon', x - 3.4, 28.4); this.add('balloon', x - 3.9, 28.8); this.add('orange', x + 6.4, 39.6); this.add('orange', x - 6.2, 39.8); this.add('football', x + 1, 34.4);
     // A piano you play with your feet.
-    const K = PIANO; for (let i = 0; i < K.keys; i++) { const w = K.w / K.keys, m = new Model().box(w - 0.06, 0.06, K.d, 0xffffff, 0, 0.03).mesh(new THREE.MeshToonMaterial({ color: [0xf07a6a, 0xf5a94e, 0xf6d55c, 0x9acb6a, 0x5cc2b5, 0x6aa9e0, 0x9a86d6, 0xec83b4][i] })); m.position.set(K.x - K.w / 2 + (i + 0.5) * w, 0, K.z); m.castShadow = false; this.scene.add(m); this.keys.push(m); } s.model(new Model().box(K.w + 0.3, 0.05, K.d + 0.3, P.dark, 0, 0.012), K.x, K.z, 0, 0);
+    this.keyboard();
     s.lights([x - 6, 5.2, 20.6], [x + 6, 5.2, 20.6], 1.1); s.lights([x - 6, 5.2, 30.6], [x + 6, 5.2, 30.6], 1.1);
+  }
+  /** Big coloured keys for feet. */
+  protected keyboard() {
+    const s = this.scenery, K = PIANO; for (let i = 0; i < K.keys; i++) { const w = K.w / K.keys, m = new Model().box(w - 0.06, 0.06, K.d, 0xffffff, 0, 0.03).mesh(new THREE.MeshToonMaterial({ color: [0xf07a6a, 0xf5a94e, 0xf6d55c, 0x9acb6a, 0x5cc2b5, 0x6aa9e0, 0x9a86d6, 0xec83b4][i] })); m.position.set(K.x - K.w / 2 + (i + 0.5) * w, 0, K.z); m.castShadow = false; this.scene.add(m); this.keys.push(m); } s.model(new Model().box(K.w + 0.3, 0.05, K.d + 0.3, P.dark, 0, 0.012), K.x, K.z, 0, 0);
   }
   // ---------------------------------------------------------------- Calle Carabeo
   protected carabeo() {
@@ -320,7 +333,7 @@ export class Village {
     // Closed: the empty backs of the houses.
     this.wall(43, -47.2, 46.1, -47.2, 1.7); this.wall(-29, -47.1, -26.6, -47.1, 1.5); this.wall(-57.4, -40.3, -46, -40.3, 1.1); this.wall(-57.4, -40.3, -57.4, -35.4, 1.1); this.wall(-50.8, -24.3, -48, -19.8, 1.2); this.wall(-21, -40.2, -21, -38.6, 1.1); this.wall(-29.2, -11.9, -30.8, -9.4, 1.7); this.wall(-23, -30.8, -18.5, -30.8, 1.2); this.wall(-29.1, 1.6, -30.6, 0, 1.4);
     // The border itself: a garden wall with orchards behind it.
-    { const r = seeded(31); for (const q of [1, -1]) { for (const [z0, z1] of q > 0 ? [[-64, -47.3], [-40.1, -20], [-20, 0], [0, 3.4], [8.6, 19.6]] : [[-52, -36], [-36, -18], [-18, 0], [0, 19.6]]) for (let z = z0; z < z1 - 0.1; z += 4) this.wall(q * 83.3, z, q * 83.3, Math.min(z1, z + 4.02), 1); for (let z = -66; z < 18.5; z += 2.3) { if (q > 0 && z > -47.6 && z < -39.6) continue; const id = ['cypress', 'tree_orange', 'bush_green', 'cypress', 'tree_olive', 'bush_pink', 'tree_lemon', 'tree_round'][Math.floor(r() * 8)]; s.put(id, q * (84.7 + r() * 0.9), z + r(), r() * 6, 0.9 + r() * 0.3, undefined, false); } } }
+    { const r = seeded(31); for (const q of [1, -1]) { for (const [z0, z1] of q > 0 ? [[-64, -47.3], [-40.1, -20], [-20, 0], [0, 3.4], [8.6, 19.6]] : [[-48, -36], [-36, -18], [-18, 0], [0, 19.6]]) for (let z = z0; z < z1 - 0.1; z += 4) this.wall(q * 83.3, z, q * 83.3, Math.min(z1, z + 4.02), 1); for (let z = -66; z < 18.5; z += 2.3) { if (q > 0 ? z > -47.6 && z < -39.6 : z > -53.4 && z < -46.6) { if (q < 0) { r(); r(); r(); r(); r(); } continue; } const id = ['cypress', 'tree_orange', 'bush_green', 'cypress', 'tree_olive', 'bush_pink', 'tree_lemon', 'tree_round'][Math.floor(r() * 8)]; s.put(id, q * (84.7 + r() * 0.9), z + r(), r() * 6, 0.9 + r() * 0.3, undefined, false); } } }
 
     // The far end of Calle Huertos is closed to cars, so it belongs to everything with small wheels.
     s.put('cartel_pista', 53.6, -46.7); this.ramp(57.6, -43.8, PI / 2); this.ramp(65.6, -43.8, -PI / 2); for (const x of [60.4, 61.6, 62.8]) this.add('cone', x, -43.8 + (x === 61.6 ? 0.5 : -0.4)); this.add('bananaPeel', 61.6, -44.8);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { audio } from '../core/audio';
-import { PL } from '../core/level';
+import { PL, TOY, TRAIN } from '../core/level';
+import { passengers } from './pasazerowie';
 import { rand } from '../core/model';
 import type { Game } from '../game/game';
 import { fx } from '../game/fx';
@@ -56,7 +57,7 @@ const beside = (g: Game, id: string, off: number) => (n: Npc) => { const a = g.n
 const hopper = (x: number, z: number, off: number) => (n: Npc) => { const t = (n.game.time + off) * 1.25 % 1; n.place(x + Math.sin(n.game.time * 0.7 + off) * 0.5, heightAt(x, z) + 0.6 + 4 * t * (1 - t) * 0.85, z); n.rig.anim = 'cheer'; };
 
 export function villagers(g: Game): Cast[] {
-  if (PL) return neighbours(g);
+  if (TOY) return []; if (TRAIN) return passengers(g); if (PL) return neighbours(g);
   const v = g.village, chairs = v.props.filter(p => p.id === 'chair'), at = (x: number, z: number) => chairs.find(c => Math.hypot(c.home.p.x - x, c.home.p.z - z) < 0.3)!;
   const ramonChair = at(-16.58, 11.6), gr = grump(g), L = v.mish, shop = (x: number, z: number, face: number, o: Partial<Step> & { for: number }): Step => ({ at: L(x, z), face: g.mishYaw + face, ...o });
   const pour = (dx: number, dz: number) => (n: Npc) => { if (Math.random() < 0.3) fx.bit(n.pos.x + dx * 0.65, n.pos.y + 0.8, n.pos.z + dz * 0.65, dx * 0.9, 0.3, dz * 0.9, 0xbfeaf2, 0.03, 0.45); };

@@ -10,7 +10,7 @@ import type { Prop } from '../world/props';
 import { TRAMPOLINE } from '../world/map';
 import { heightAt, waterAt } from '../world/terrain';
 import { onIce, snowAt } from '../world/ziemia';
-import { PL } from '../core/level';
+import { PL, TOY, TRAIN } from '../core/level';
 import { Actor } from './actor';
 import type { Ride } from './rides';
 
@@ -43,7 +43,7 @@ export class Player extends Actor {
     if (this.charge > 0) speed *= 0.45;
     this.wantX = c.x * speed; this.wantZ = c.y * speed; this.tether();
     // Out of their depth they float, and the current brings them back from the open sea.
-    if (this.pos.z > 44) this.wantZ = Math.min(this.wantZ, (44 - this.pos.z) * 1.5);
+    if (this.pos.z > 44 && !TOY) this.wantZ = Math.min(this.wantZ, (44 - this.pos.z) * 1.5);
     const ice = PL && onIce(this.pos.x, this.pos.z); this.drive(ice ? 1.7 : undefined); if (this.wading > 0.8) this.body.setLinvel({ x: this.vel.x, y: Math.max(this.vel.y, clamp((this.wading - 0.8) * 5, 0, 3)), z: this.vel.z }, true);
     const dragging = this.held?.def.kind === 'drag';
     // Balloons and umbrellas let you drift down.
@@ -146,7 +146,7 @@ export class Player extends Actor {
       p.body.applyImpulse({ x: s * v * m, y: (p.def.ball ? 3.4 : 2.2) * m, z: c * v * m }, true); p.body.applyTorqueImpulse({ x: rand(-0.1, 0.1) * m, y: rand(-0.1, 0.1) * m, z: rand(-0.1, 0.1) * m }, true);
       p.touchedBy = this.slot; p.thrownAt = this.game.time; p.idle = 0; hit = true;
     }
-    if (this.game.mischief.kick(this, this.pos.x + s * 0.6, this.pos.z + c * 0.6) || this.game.shake(this.pos.x + s * 0.5, this.pos.z + c * 0.5)) hit = true;
+    if (this.game.mischief.kick(this, this.pos.x + s * 0.6, this.pos.z + c * 0.6) || this.game.extras.some(e => e.kick?.(this, this.pos.x + s * 0.6, this.pos.z + c * 0.6)) || this.game.shake(this.pos.x + s * 0.5, this.pos.z + c * 0.5)) hit = true;
     if (hit) { audio.impact('soft', 6); input.rumble(this.slot, 0.5, 80); }
   }
   /** Shouting takes breath: one call at a time, and after a few in a row a child has to rest. */
@@ -155,6 +155,7 @@ export class Player extends Actor {
   ola() {
     const g = this.game, now = g.time, tool = this.held?.def.plays;
     if (tool && tool !== 'megaphone') { if (now < this.toyAt) return; this.toyAt = now + (tool === 'gadget' ? 0.5 : 0.26); this.act = { anim: 'ola', until: now + 0.3 }; g.playToy(this, this.held!); input.rumble(this.slot, 0.3, 60); return; }
+    if (this.held && now > this.toyAt && g.extras.some(e => e.call?.(this))) { this.toyAt = now + 0.24; this.act = { anim: 'ola', until: now + 0.25 }; input.rumble(this.slot, 0.3, 50); return; }
     if (g.toys.ola(this)) { this.hush = now + 1.5; return; }
     this.taps = g.megaReady >= 1 ? [...this.taps.filter(t => now - t < 0.75), now] : [];
     if (this.taps.length >= 3) { this.taps = []; if (g.together(this, true)) { this.act = { anim: 'ola', until: now + 0.6 }; return; } }
@@ -218,5 +219,5 @@ export class Player extends Actor {
     // Glance at whatever is within reach.
     this.rig.look.yaw = this.target ? clamp(angDiff(this.yaw, Math.atan2(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z)), -0.8, 0.8) : 0; this.rig.look.pitch = this.target && this.target.pos.y < this.pos.y + 0.7 ? 0.25 : 0;
   }
-  rescue(t: number) { if (this.active && !this.ride && (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9)) { this.drop(); if (PL) { this.teleport(-8, 0.4, 26); return; } const x = clamp(this.pos.x, 3, 78); this.teleport(x, heightAt(x, 28) + 0.4, 28); fx.splash(x, heightAt(x, 28), 28, 0.6); } }
+  rescue(t: number) { if (this.active && !this.ride && (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9)) { this.drop(); if (PL) { this.teleport(-8, 0.4, 26); return; } if (TOY) { this.teleport(20, 0.4, 25); return; } if (TRAIN) { this.teleport(...this.game.backAboard(this.pos.x)); return; } const x = clamp(this.pos.x, 3, 78); this.teleport(x, heightAt(x, 28) + 0.4, 28); fx.splash(x, heightAt(x, 28), 28, 0.6); } }
 }

@@ -16,17 +16,19 @@ const SOLID: Record<string, 'box' | [r: number, h: number]> = {
 };
 const FRUIT = new Set(['tree_orange', 'tree_lemon', 'tree_round', 'tree_olive', 'palm_a', 'palm_b', 'tree_pine', 'araucaria', 'cypress', 'swierk_a', 'swierk_b', 'swierk_c', 'brzoza', 'drzewo_zima']);
 
+/** Height of the light, how far it leans out, and how wide it falls. */
+const SHINES: Record<string, [number, number, number]> = { lamp: [2.8, 0, 3.4], latarnia: [4.6, 1, 4.2], lampa_stojaca: [1.5, 0, 2.4], jupiter: [8.4, 0.8, 8], zegar_st: [3.3, 0, 2.4], grzybek: [3.4, 0, 9] };
 /** Merges everything that never moves into a few big meshes, one per block of the map. */
 export class Scenery {
   private chunks = new Map<string, Put[]>();
-  readonly bulbs: THREE.Vector3[] = []; readonly trees: { x: number; z: number; id: string }[] = [];
+  readonly bulbs: THREE.Vector3[] = []; /** Everything that gives light after dark: where the light is, and the ground below it. */ readonly lamps: { x: number; y: number; z: number; floor: number; r: number }[] = []; readonly trees: { x: number; z: number; id: string }[] = [];
   /** Roofs over rooms: they melt away while a child is inside. */
   readonly roofs: { box: THREE.Box3; more?: THREE.Box3[]; inv: THREE.Matrix4; gone: { value: number }; shade?: THREE.Object3D }[] = [];
   constructor(readonly scene: THREE.Scene) {}
   private add(g: THREE.BufferGeometry, x: number, y: number, z: number, ry: number, s: number) { const tall = g.boundingBox && g.boundingBox.max.y * s < 2.6 ? 'low' : 'see', k = `${tall},${Math.floor(x / 22)},${Math.floor(z / 22)}`; let c = this.chunks.get(k); if (!c) this.chunks.set(k, (c = [])); c.push({ g, ry, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s)) }); }
   /** Place a baked model, with its collider. */
   put(id: string, x: number, z: number, ry = 0, s = 1, y = heightAt(x, z), hard = true) {
-    this.add(geo(id), x, y, z, ry, s); const k = SOLID[id]; if (FRUIT.has(id)) this.trees.push({ x, z, id });
+    this.add(geo(id), x, y, z, ry, s); const k = SOLID[id]; if (FRUIT.has(id)) this.trees.push({ x, z, id }); const L = SHINES[id]; if (L) this.lamps.push({ x: x + Math.sin(ry) * L[1] * s, z: z + Math.cos(ry) * L[1] * s, y: y + L[0] * s, floor: y, r: L[2] * s });
     if (hard && k === 'box') this.block(id, x, z, ry, s, y); else if (hard && k) { const [kr, kh] = k as [number, number]; solidCyl(x, y + (kh * s) / 2, z, kr * s, kh * s); };
     return this;
   }

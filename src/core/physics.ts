@@ -29,6 +29,11 @@ export function solid(x: number, y: number, z: number, w: number, h: number, d: 
     RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z)
       .setRotation({ x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) }).setFriction(0.8).setCollisionGroups(G.world));
 }
+/** Something low with sloping sides, so that small feet can walk straight onto it. `round` makes it a disc. */
+export function mound(x: number, y: number, z: number, hx: number, hz: number, h: number, skirt = 0.5, round = false) {
+  const p: number[] = [], n = round ? 18 : 4; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, sx = round ? Math.sin(a) : i < 2 ? 1 : -1, sz = round ? Math.cos(a) : i % 3 ? 1 : -1; p.push(sx * hx, h, sz * hz, sx * (hx + skirt), -0.02, sz * (hz + skirt)); }
+  return world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(p))!.setTranslation(x, y, z).setFriction(0.8).setCollisionGroups(G.world));
+}
 export function solidCyl(x: number, y: number, z: number, r: number, h: number) {
   return world.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y, z).setFriction(0.8).setCollisionGroups(G.world));
 }

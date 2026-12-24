@@ -1,24 +1,26 @@
 import * as THREE from 'three';
 import { clamp } from '../core/model';
-import { toon } from '../core/look';
+import { HAZE, NIGHT, toon } from '../core/look';
 import { G, RAPIER, world } from '../core/physics';
-import { PL } from '../core/level';
+import { PL, TOY, TRAIN } from '../core/level';
 import { GROUND, PAK } from './assets';
+import { TUB, carpet, floorHeights } from './pokoj';
 import { groundHeights, groundMasks, winter } from './ziemia';
 
 /** The playable rectangle, in metres. +x is east, +z is south towards the sea and the camera. */
-export const B = PL ? { x0: -66, x1: 54, z0: -60, z1: 47 } : { x0: -82, x1: 83, z0: -64, z1: 47 };
-/** There is no sea in the winter level: it lies far below everything. */
-export const SEA = PL ? -50 : -5.4;
+export const B = TOY ? { x0: -56, x1: 56, z0: -40, z1: 37 } : TRAIN ? { x0: -40, x1: 40, z0: -14, z1: 14 } : PL ? { x0: -66, x1: 54, z0: -60, z1: 47 } : { x0: -82, x1: 83, z0: -64, z1: 47 };
+/** Only Nerja has a sea; elsewhere it lies far below everything. */
+const DRY = PL || TOY || TRAIN;
+export const SEA = DRY ? -50 : -5.4;
 /** Height of the car park terrace, and of Calle Huertos above it. */
 export const CP = 1.5, HU = 3;
 const AWAY = 9999;
-export const POND = { x: PL ? AWAY : 74, z: -29.5, rx: 6, rz: 4.4, y: CP - 0.27 };
-export const FOUNTAIN = { x: PL ? AWAY : -28, z: 13.4, r: 2.1, y: 0.42 };
-export const BALCON = { x: PL ? AWAY : -14, hw: 10, z: 36 };
+export const POND = { x: DRY ? AWAY : 74, z: -29.5, rx: 6, rz: 4.4, y: CP - 0.27 };
+export const FOUNTAIN = { x: DRY ? AWAY : -28, z: 13.4, r: 2.1, y: 0.42 };
+export const BALCON = { x: DRY ? AWAY : -14, hw: 10, z: 36 };
 
 const GX0 = -84, GX1 = 84, GZ0 = -66, GZ1 = 60, CELL = 0.5, NX = (GX1 - GX0) / CELL, NZ = (GZ1 - GZ0) / CELL;
-if (PL) { GROUND.heights = groundHeights(GX0, GZ0, CELL, NX, NZ); }
+if (PL) GROUND.heights = groundHeights(GX0, GZ0, CELL, NX, NZ); else if (DRY) GROUND.heights = floorHeights(GX0, GZ0, CELL, NX, NZ, TRAIN);
 export function heightAt(x: number, z: number): number {
   const u = clamp((x - GX0) / CELL, 0, NX - 0.001), v = clamp((z - GZ0) / CELL, 0, NZ - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = GROUND.heights, k = j * (NX + 1) + i;
   // Same two triangles as the mesh and the collider.
@@ -31,7 +33,8 @@ export const swell = { v: 0, t: 0 };
 export const seaLevel = (x: number, t: number) => SEA + Math.sin(t * 0.8 + x * 0.05) * 0.05 + swell.v * (0.75 + 0.25 * Math.sin(x * 0.12 + t));
 /** Surface height of any water at this spot, or null on dry land. */
 export function waterAt(x: number, z: number, t: number): number | null {
-  if (PL) return null;
+  if (TOY && Math.hypot(x - TUB.x, z - TUB.z) < TUB.r) return TUB.y + Math.sin(t * 1.4 + x) * 0.02;
+  if (DRY) return null;
   if (z > 19.5) return seaLevel(x, t);
   if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1) return POND.y;
   if (Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r) return FOUNTAIN.y;
@@ -45,7 +48,7 @@ const c = (hex: number) => { C.set(hex); return `vec3(${C.r.toFixed(4)}, ${C.g.t
 function groundMaterial() {
   const m = toon({ color: 0xffffff });
   m.onBeforeCompile = s => {
-    GROUND.paving.forEach((t, i) => (s.uniforms['uP' + i] = { value: t }));
+    GROUND.paving?.forEach((t, i) => (s.uniforms['uP' + i] = { value: t }));
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP = transformed;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP; uniform sampler2D uP0, uP1, uP2;
@@ -81,7 +84,7 @@ vec3 plaza(vec2 p) {
 }
 vec3 patio(vec2 p) { vec2 id; float t = tile(p, vec2(0.42), 0.013, 0.0, id), n = h1(id); return mix(${c(0xc99a7b)}, n < 0.5 ? ${c(0xe0946b)} : n < 0.8 ? ${c(0xd98a62)} : ${c(0xe7a37c)}, t); }
 vec3 groundColour(vec3 w) {
-  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); ${PL ? winter(c) + '}\nvec3 summer(vec3 w, vec2 p, vec2 uv) {' : ''} vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
+  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); ${PL || TOY ? (TOY ? carpet : winter)(c) + '}\nvec3 summer(vec3 w, vec2 p, vec2 uv) {' : ''} vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
   vec3 col = mix(${c(0xbcc07a)}, ${c(0xadb56c)}, blot(p * 0.16, 0.52)); col = mix(col, ${c(0xcdc68c)}, blot(p * 0.22 + 40.0, 0.66));
   vec3 lawn = mix(${c(0xa3c46a)}, ${c(0x97ba60)}, blot(p * 0.2, 0.5)); lawn = mix(lawn, ${c(0xb1cf77)}, blot(p * 0.31 + 11.0, 0.66));
   float tuft = step(0.93, h1(floor(p * 3.1))) * step(length(fract(p * 3.1) - 0.5), 0.16); lawn = mix(lawn, ${c(0x86ab54)}, tuft); col = mix(col, ${c(0x9fa85f)}, tuft);
@@ -113,16 +116,16 @@ function level() {
 }
 
 export function buildTerrain(scene: THREE.Scene) {
-  if (PL) { const [a, b] = groundMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else level();
+  if (PL) { const [a, b] = groundMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (!DRY) level();
   const pos = new Float32Array((NX + 1) * (NZ + 1) * 3), idx = new Uint32Array(NX * NZ * 6), heights = new Float32Array((NX + 1) * (NZ + 1)); let n = 0;
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
     const k = j * (NX + 1) + i, h = GROUND.heights[k] / 1000; pos[k * 3] = GX0 + i * CELL; pos[k * 3 + 1] = h; pos[k * 3 + 2] = GZ0 + j * CELL; heights[i * (NZ + 1) + j] = h;
     if (i < NX && j < NZ) { idx.set([k, k + NX + 1, k + 1, k + 1, k + NX + 1, k + NX + 2], n); n += 6; }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
-  const mat = groundMaterial(), ground = new THREE.Mesh(g, mat); ground.receiveShadow = true; scene.add(ground);
+  const mat = TRAIN ? null : groundMaterial(); if (mat) { const ground = new THREE.Mesh(g, mat); ground.receiveShadow = true; scene.add(ground); }
   // The land goes on past the border, so there is never a hole at the edge of the picture.
-  if (PL) for (const [x0, x1, z0, z1] of [[GX0 - 90, GX1 + 90, GZ0 - 120, GZ0], [GX0 - 90, GX1 + 90, GZ1, GZ1 + 60], [GX0 - 90, GX0, GZ0, GZ1], [GX1, GX1 + 90, GZ0, GZ1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), mat); m.receiveShadow = true; scene.add(m); }
+  if (!mat) { /* the train draws its own */ } else if (DRY) for (const [x0, x1, z0, z1] of [[GX0 - 90, GX1 + 90, GZ0 - 120, GZ0], [GX0 - 90, GX1 + 90, GZ1, GZ1 + 60], [GX0 - 90, GX0, GZ0, GZ1], [GX1, GX1 + 90, GZ0, GZ1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), mat); m.receiveShadow = true; scene.add(m); }
   else for (const [x0, x1] of [[GX0 - 70, GX0 + 0.02], [GX1 - 0.02, GX1 + 70]]) {
     const nx = 14, nz = NZ, q = new THREE.PlaneGeometry(1, 1, nx, nz).rotateX(-Math.PI / 2), a = q.attributes.position as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const x = x0 + (a.getX(i) + 0.5) * (x1 - x0), z = GZ0 + (a.getZ(i) + 0.5) * (GZ1 - GZ0); a.setXYZ(i, x, heightAt(x < 0 ? GX0 + 0.01 : GX1 - 0.01, Math.min(z, GZ1 - 0.01)), z); } q.computeVertexNormals(); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; scene.add(m);
   }
@@ -136,11 +139,11 @@ export function buildTerrain(scene: THREE.Scene) {
 export function buildWater(scene: THREE.Scene) {
   const half = new Uint16Array(GROUND.heights.length); GROUND.heights.forEach((h, i) => (half[i] = THREE.DataUtils.toHalfFloat(h / 1000 - SEA)));
   const depth = new THREE.DataTexture(half, NX + 1, NZ + 1, THREE.RedFormat, THREE.HalfFloatType); depth.minFilter = depth.magFilter = THREE.LinearFilter; depth.needsUpdate = true;
-  const u = { uT: { value: 0 }, uSwell: { value: 0 }, uH: { value: depth }, uCalm: { value: 0 }, uFog: { value: new THREE.Color(0xcfe9ee) } };
+  const u = { uT: { value: 0 }, uSwell: { value: 0 }, uH: { value: depth }, uCalm: { value: 0 }, uFog: { value: HAZE }, uNight: NIGHT };
   const make = (calm: number) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { ...u, uCalm: { value: calm } },
     vertexShader: `uniform float uT, uSwell, uCalm; varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); if (uCalm < 0.5) w.y = ${SEA.toFixed(2)} + sin(uT * 0.8 + w.x * 0.05) * 0.05 + uSwell * (0.75 + 0.25 * sin(w.x * 0.12 + uT)); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uT, uCalm; uniform sampler2D uH; uniform vec3 uFog; varying vec3 vW;
+    fragmentShader: `uniform float uT, uCalm, uNight; uniform sampler2D uH; uniform vec3 uFog; varying vec3 vW;
       float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
       void main() {
@@ -152,7 +155,7 @@ export function buildWater(scene: THREE.Scene) {
         float w2 = fwidth(n2) + 0.01; col = mix(col, vec3(1.0), smoothstep(0.83 - w2, 0.83 + w2, n2) * (uCalm > 0.5 ? 0.18 : 0.3));
         // The edge of the water runs up and down the sand, with a white lip.
         float lap = 0.1 + 0.055 * sin(uT * 0.9 + vW.x * 0.35) + 0.04 * sin(uT * 0.5 - vW.x * 1.1) + 0.16 * (n - 0.5), f = 1.0 - smoothstep(0.07 - aa, 0.07 + aa, d - lap), l2 = lap + 0.3 + 0.1 * sin(uT * 0.7 + vW.x * 0.2); f = max(f, (1.0 - smoothstep(0.02, 0.02 + aa, abs(d - l2) - 0.03 * n)) * 0.65); if (uCalm > 0.5) { f = 0.0; lap = -1.0; }
-        col = mix(col, vec3(0.97, 0.98, 0.95), f); float dist = length(vW - cameraPosition); col = mix(col, uFog, smoothstep(70.0, 190.0, dist));
+        col = mix(col, vec3(0.97, 0.98, 0.95), f); col = mix(col, col * vec3(0.17, 0.25, 0.5) + vec3(0.35, 0.4, 0.5) * step(0.86, n2) * 0.5, uNight); float dist = length(vW - cameraPosition); col = mix(col, uFog, smoothstep(70.0, 190.0, dist));
         gl_FragColor = vec4(col, max(f, mix(0.72, 0.97, smoothstep(0.0, 1.4, d))) * smoothstep(-aa, aa, d - lap));
         #include <colorspace_fragment>
       }`

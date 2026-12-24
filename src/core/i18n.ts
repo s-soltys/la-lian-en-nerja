@@ -1,8 +1,8 @@
-import { PL } from './level';
+import { LEVEL, PL, POL, TOY, TRAIN, type Level } from './level';
 
 export type Lang = 'es' | 'pl' | 'en';
-/** In Piła everything is in Polish. */
-export const LANGS: Lang[] = PL ? ['pl'] : ['es', 'pl', 'en'];
+/** In Piła everything is in Polish, and so is wherever they go from there. */
+export const LANGS: Lang[] = POL ? ['pl'] : ['es', 'pl', 'en'];
 const T = {
   join: { es: 'Pulsa un botón', pl: 'Naciśnij przycisk', en: 'Press a button' },
   start: { es: '¡A jugar!', pl: 'Gramy!', en: "Let's play!" },
@@ -57,16 +57,36 @@ const T = {
   t_domino: { es: 'Tira todas las fichas de dominó', pl: 'Przewróć wszystkie domina', en: 'Topple all the dominoes' },
   a_dom: { es: 'La casa', pl: 'Dom pełen zabawek', en: 'The house' }, a_podworko: { es: 'El patio', pl: 'Podwórko', en: 'The yard' }, a_ulica: { es: 'La calle', pl: 'Nasza ulica', en: 'The street' }, a_stadion: { es: 'El estadio', pl: 'Stadion', en: 'The stadium' }, a_las: { es: 'El bosque', pl: 'Las', en: 'The forest' },
   t_golebie: { es: 'Suelta las palomas', pl: 'Wypuść gołębie dziadka', en: "Let grandpa's pigeons out" }, t_sniezka: { es: 'Bolas de nieve a 5 personas', pl: 'Traf śnieżką 5 osób', en: 'Hit 5 people with snowballs' }, t_sanki: { es: 'Baja la cuesta en trineo', pl: 'Zjedź z górki na sankach', en: 'Sledge down the hill' },
+  a_noc: { es: 'De noche y de viaje', pl: 'Nocą i w drogę', en: 'After dark, and away' },
+  t_swietlik: { es: 'Atrapa 5 luciérnagas de noche', pl: 'Złap 5 świetlików po zmroku', en: 'Catch 5 fireflies after dark' }, t_spioch: { es: 'Despierta a un dormilón de noche', pl: 'Obudź w nocy śpiocha', en: 'Wake a sleepyhead at night' }, t_fuegos: { es: 'Fuegos artificiales de noche', pl: 'Odpal nocą fajerwerki', en: 'Set off fireworks at night' }, t_viaje: { es: 'Coge el tren', pl: 'Wsiądź do pociągu', en: 'Take the train' }, t_caja_magica: { es: 'Métete en la caja mágica', pl: 'Wskocz do magicznego pudła', en: 'Climb into the magic box' },
+  a_lozko: { es: 'La cama y la estantería', pl: 'Łóżko i regał', en: 'The bed and the shelf' }, a_dywan: { es: 'La alfombra de la ciudad', pl: 'Dywan z ulicami', en: 'The street rug' }, a_zamek: { es: 'El castillo de bloques', pl: 'Zamek z klocków', en: 'The castle of bricks' }, a_dino: { es: 'Dinosaurios y barreño', pl: 'Dinozaury i miska', en: 'Dinosaurs and the tub' }, a_papel: { es: 'La mesa de dibujo', pl: 'Kącik rysowania', en: 'The drawing corner' }, a_musica: { es: 'La orquesta', pl: 'Orkiestra', en: 'The band' }, a_domek: { es: 'La casa de muñecas', pl: 'Domek dla lalek', en: 'The dollhouse' },
+  t_oso: { es: 'Despierta al oso gigante', pl: 'Obudź wielkiego misia', en: 'Wake the giant teddy' }, t_tirolina: { es: 'Tírate en percha desde la cama', pl: 'Zjedź z łóżka na wieszaku', en: 'Ride a coat hanger off the bed' }, t_pelusas: { es: 'Asusta 5 pelusas', pl: 'Przestrasz 5 kłębków kurzu', en: 'Startle 5 dust bunnies' }, t_luz: { es: 'Apaga la luz', pl: 'Zgaś światło', en: 'Switch off the light' }, t_canicas: { es: 'Echa canicas por el circuito', pl: 'Puść kulki po torze', en: 'Send marbles down the run' },
+  t_avion: { es: 'Vuela en la avioneta', pl: 'Przeleć się samolotem', en: 'Fly the toy plane' }, t_torre: { es: 'Derriba la torre', pl: 'Zburz wieżę', en: 'Knock down the tower' }, t_volcan: { es: 'Despierta al volcán', pl: 'Obudź wulkan', en: 'Wake the volcano' }, t_dino: { es: 'Cabalga un dinosaurio', pl: 'Pogalopuj na dinozaurze', en: 'Gallop on a dinosaur' }, t_patitos: { es: 'Lleva 4 patitos al agua', pl: 'Zaprowadź 4 kaczuszki do wody', en: 'Lead 4 ducklings to the water' },
+  t_dibujo: { es: 'Dibuja con una cera', pl: 'Narysuj coś kredką', en: 'Draw with a crayon' }, t_huellas: { es: 'Deja huellas de pintura', pl: 'Zostaw kolorowe ślady stóp', en: 'Leave painted footprints' }, t_iman: { es: 'Atrae 5 cosas con el imán', pl: 'Przyciągnij magnesem 5 rzeczy', en: 'Catch 5 things with the magnet' }, t_caja: { es: 'Dale cuerda a la caja de música', pl: 'Nakręć pozytywkę', en: 'Wind the music box' }, t_peonza: { es: 'Gira en la peonza', pl: 'Zakręć się na bąku', en: 'Spin on the top' }, t_pajac: { es: 'Abre la caja sorpresa', pl: 'Otwórz pudełko z pajacem', en: 'Open the jack-in-the-box' },
+  t_amigos: { es: 'Junta 5 parejas de juguetes', pl: 'Zaprzyjaźnij 5 par zabawek', en: 'Make 5 pairs of toys play' }, t_desfile: { es: 'Haz un desfile de 5 juguetes', pl: 'Poprowadź paradę 5 zabawek', en: 'Lead a parade of 5 toys' }, t_cuerda: { es: 'Da cuerda a 3 juguetes', pl: 'Nakręć 3 zabawki', en: 'Wind up 3 toys' }, t_globo: { es: 'Regala un globo: ¡a volar!', pl: 'Daj zabawce balon: poleci!', en: 'Give a toy a balloon: it flies!' },
+  a_pociag: { es: 'En el tren', pl: 'W pociągu', en: 'On the train' }, t_wegiel: { es: 'Echa carbón a la caldera', pl: 'Dorzuć węgla do pieca', en: 'Shovel coal into the fire' }, t_gwizd: { es: 'Haz sonar el silbato', pl: 'Zagwiżdż gwizdkiem', en: 'Blow the whistle' }, t_dach: { es: 'Corre por los techos', pl: 'Przebiegnij po dachach', en: 'Run along the roofs' }, t_walizki: { es: 'Guarda 4 maletas en el furgón', pl: 'Zanieś 4 walizki do bagażowego', en: 'Stow 4 suitcases in the van' }, t_bilet: { es: 'Dale un billete al revisor', pl: 'Daj konduktorowi bilet', en: 'Hand the guard a ticket' }, t_bufet: { es: 'Lleva comida a 3 pasajeros', pl: 'Poczęstuj 3 pasażerów', en: 'Bring food to 3 passengers' },
+  night: { es: 'Que sea de noche 🌙', pl: 'Niech będzie noc 🌙', en: 'Make it night 🌙' }, dawn: { es: 'Que sea de día ☀️', pl: 'Niech będzie dzień ☀️', en: 'Make it day ☀️' },
   t_mega: { es: '¡MEGA HOLA juntos o 3 veces!', pl: 'MEGA HOLA razem albo 3× szybko!', en: 'MEGA HOLA, together or 3× fast!' }
 };
 export type Key = keyof typeof T;
 /** What is called something else in Piła. */
 const P: Partial<Record<Key, string>> = {
+  t_swietlik: 'Złap 5 spadających gwiazd',
   ola: 'HEJ!', title1: 'Gaia i Elian', title2: 'psocą w Pile', subtitle: 'Zimowe psoty w śniegu', loading: 'Rozpalamy w piecu…', fiestaGo: 'Wszystko zrobione! Biegiem na podwórko!',
-  t_tree: 'Zanieś 3 prezenty pod choinkę', t_baby: 'Rozśmiesz Dafne', t_dress: 'Przebierz się przy szafie', t_chair: 'Zabierz krzesło dziadkowi', t_huevo: 'Nastrasz kurę: będzie jajko!', t_king: 'Załóż bałwanowi czapkę', t_train: 'Przejedź się kuligiem', t_hat: 'Załóż czyjąś czapkę', t_fetch: 'Porzucaj psu patyk', t_picnic: 'Przynieś 3 smakołyki do ogniska', t_all: 'Przywitaj się z 15 osobami', t_mega: 'MEGA HEJ razem albo 3× szybko!', t_lap: 'Okrążenie bieżni autkiem na pedały', t_hoop: 'Traf piłką do kosza przy podjeździe'
+  t_tree: 'Zanieś 3 prezenty pod choinkę', t_baby: 'Rozśmiesz Dafne', t_dress: 'Przebierz się przy szafie', t_chair: 'Zabierz krzesło dziadkowi', t_huevo: 'Nastrasz kurę: będzie jajko!', t_king: 'Załóż bałwanowi czapkę', t_train: 'Przejedź się kuligiem', t_hat: 'Załóż czyjąś czapkę', t_fetch: 'Porzucaj psu patyk', t_picnic: 'Przynieś 3 smakołyki do ogniska', t_all: 'Przywitaj się z 20 osobami', t_mega: 'MEGA HEJ razem albo 3× szybko!', t_lap: 'Okrążenie bieżni autkiem na pedały', t_hoop: 'Traf piłką do kosza przy podjeździe'
 };
 let stored: string | null = null;
-try { stored = PL ? 'pl' : localStorage.getItem('ola-lang'); } catch { /* private window */ }
+try { stored = POL ? 'pl' : localStorage.getItem('ola-lang'); } catch { /* private window */ }
 export let lang: Lang = LANGS.includes(stored as Lang) ? (stored as Lang) : 'es';
-export const t = (k: Key) => (PL && P[k]) || T[k][lang];
-export function setLang(l: Lang) { lang = l; document.documentElement.lang = l; if (PL) return; try { localStorage.setItem('ola-lang', l); } catch { /* private window */ } }
+/** What is called something else among the toys, and on the train. */
+const O: Partial<Record<Level, Partial<Record<Key, Record<Lang, string>>>>> = {
+  zabawki: {
+    title2: { es: 'la lían entre juguetes', pl: 'la lían entre juguetes', en: 'la lían entre juguetes' }, subtitle: { es: 'Pequeños como un soldadito de plomo', pl: 'Mali jak ołowiane żołnierzyki', en: 'No taller than a tin soldier' }, loading: { es: 'Despertando a los juguetes…', pl: 'Budzimy zabawki…', en: 'Waking up the toys…' }, fiesta: { es: '¡FIESTA DE JUGUETES!', pl: 'BAL ZABAWEK!', en: 'TOY PARTY!' }, fiestaGo: { es: '¡Todo hecho! ¡Corred a la alfombra!', pl: 'Wszystko zrobione! Biegiem na dywan!', en: 'All done! Run to the rug!' },
+    t_all: { es: 'Saluda a 20 juguetes', pl: 'Przywitaj się z 20 zabawkami', en: 'Say HOLA! to 20 toys' }, t_kind: { es: 'Regala algo a 5 juguetes', pl: 'Daj coś 5 zabawkom', en: 'Give something to 5 toys' }, t_king: { es: 'Ponle un sombrero al general', pl: 'Załóż generałowi czapkę', en: 'Put a hat on the general' }, t_picnic: { es: 'Lleva 3 cosas ricas a la merienda', pl: 'Przynieś 3 smakołyki na herbatkę', en: 'Bring 3 treats to the tea party' }, t_dress: { es: 'Pruébate ropa en la casita', pl: 'Przebierz się w domku', en: 'Dress up in the dollhouse' }, t_bolos: { es: 'Haz un pleno', pl: 'Zbij wszystkie kręgle', en: 'Bowl a strike' }, t_huevo: { es: 'Rompe un huevo de dinosaurio', pl: 'Rozbij jajko dinozaura', en: 'Hatch a dinosaur egg' },
+    t_swietlik: { es: 'A oscuras, atrapa 5 estrellas', pl: 'Po ciemku złap 5 gwiazdek', en: 'Catch 5 stars in the dark' }, t_train: { es: 'Súbete al tren de madera', pl: 'Przejedź się drewnianą kolejką', en: 'Ride the wooden train' }
+  },
+  pociag: { title2: { es: 'la lían en el tren', pl: 'la lían en el tren', en: 'la lían en el tren' }, subtitle: { es: 'De la playa a la nieve', pl: 'Z plaży w śniegi', en: 'From the beach to the snow' }, loading: { es: '¡Viajeros al tren!', pl: 'Proszę wsiadać!', en: 'All aboard!' }, fiestaGo: { es: '¡Todo hecho!', pl: 'Wszystko zrobione!', en: 'All done!' }, t_all: { es: 'Saluda a 6 pasajeros', pl: 'Przywitaj 6 pasażerów', en: 'Say HOLA! to 6 passengers' }, t_kind: { es: 'Regala algo a 3 pasajeros', pl: 'Daj coś 3 pasażerom', en: 'Give something to 3 passengers' } }
+};
+const HOME: Partial<Record<Key, string>> = { ola: 'HEJ!', title1: 'Gaia i Elian', title2: TOY ? 'psocą wśród zabawek' : 'psocą w pociągu', t_mega: 'MEGA HEJ razem albo 3× szybko!' };
+export const t = (k: Key) => (PL && P[k]) || (POL && (TOY || TRAIN) && HOME[k]) || (O[LEVEL]?.[k] ?? T[k])[lang];
+export function setLang(l: Lang) { lang = l; document.documentElement.lang = l; if (POL) return; try { localStorage.setItem('ola-lang', l); } catch { /* private window */ } }

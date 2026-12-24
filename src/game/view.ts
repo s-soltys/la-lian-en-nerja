@@ -3,13 +3,14 @@ import { KIDS, SUN, addLights } from '../core/look';
 import { clamp, damp } from '../core/model';
 import { heightAt } from '../world/terrain';
 import { SIGHTS } from '../world/map';
-import { PL } from '../core/level';
+import { here } from '../core/level';
 import type { Game } from './game';
 
 const PITCH = 0.7, SKY = 0xcfe9ee;
 /** One camera for both children. They cannot walk out of each other's picture, so it never splits. */
 export class View {
   readonly renderer: THREE.WebGLRenderer; private cam = new THREE.PerspectiveCamera(30, 1, 1, 340); private mid = new THREE.Vector3(); private dist = 20; private sun: THREE.DirectionalLight; private fresh = true;
+  private up = 0;
   /** Where the camera looks. */
   readonly focus = this.mid;
   constructor(canvas: HTMLCanvasElement, private scene: THREE.Scene) {
@@ -45,12 +46,13 @@ export class View {
   render(g: Game, dt: number, title: boolean) {
     const ps = g.players.filter(p => p.active), k = this.fresh ? 999 : 5.5, v = new THREE.Vector3();
     if (title || !ps.length) {
-      const t = performance.now() / 1000; if (PL) this.mid.set(-3 + Math.sin(t * 0.07) * 4, 1, 22 + Math.sin(t * 0.05) * 2); else this.mid.set(-26 + Math.sin(t * 0.07) * 5, 1.4, 11 + Math.sin(t * 0.05) * 2); this.aim(this.mid, PL ? 32 : 27, 0.5); this.light(this.mid, 32); for (const q of KIDS.value) q.w = 0; this.fresh = true;
+      const t = performance.now() / 1000; const [x, y, z, sx, d, pitch] = here([-26, 1.4, 11, 5, 27, 0.5], { pila: [-3, 1, 22, 4, 32, 0.5], zabawki: [24, 2, 8, 9, 46, 0.46], pociag: [6, 2, 0, 8, 26, 0.34] }); this.mid.set(x + Math.sin(t * 0.07) * sx, y, z + Math.sin(t * 0.05) * 2); this.aim(this.mid, d, pitch); this.light(this.mid, 32); for (const q of KIDS.value) q.w = 0; this.fresh = true;
     } else {
       const a = ps[0].pos, b = (ps[1] ?? ps[0]).pos, wide = this.cam.aspect, sep = Math.hypot((a.x - b.x) / Math.max(1, wide * 0.72), (a.z - b.z) * 1.05), high = Math.max(0, Math.max(a.y - heightAt(a.x, a.z), b.y - heightAt(b.x, b.z)) - 2.5);
       let back = 0; const lean = new THREE.Vector3(); for (const s of SIGHTS) { const u = Math.max(...ps.map(p => clamp((s.r - p.dist(s.x, s.z)) / 3))), w = u * u * (3 - 2 * u); back += s.back * w; lean.x += s.dx * w; lean.z += s.dz * w; }
-      this.dist = damp(this.dist, 15.5 + back + clamp(sep - 3, 0, 12) * 1.25 + Math.min(high, 12) * 1.1, this.fresh ? 999 : 2.6, dt); this.mid.lerp(v.addVectors(a, b).multiplyScalar(0.5).add(lean), 1 - Math.exp(-k * dt)); this.fresh = false;
-      this.aim(this.mid, this.dist); this.light(v.copy(this.mid).setZ(this.mid.z - 3), Math.round((16 + this.dist * 0.46) / 2) * 2);
+      this.dist = damp(this.dist, 15.5 + back + clamp(sep - 3, 0, 12) * 1.25 + Math.min(high, 12) * 1.1, this.fresh ? 999 : 2.6, dt); this.mid.lerp(v.addVectors(a, b).multiplyScalar(0.5).add(lean), 1 - Math.exp(-k * dt)); if (dt > 0) this.fresh = false;
+      // Looking up at the fireworks.
+      this.up = damp(this.up, g.night.sky, 3, dt); if (this.up > 0.002) { const u = this.up; this.aim(v.copy(this.mid).setY(this.mid.y + u * 4.6), this.dist + u * 9, PITCH + (0.13 - PITCH) * u); } else this.aim(this.mid, this.dist); this.light(v.copy(this.mid).setZ(this.mid.z - 3), Math.round((16 + this.dist * 0.46) / 2) * 2);
       g.players.forEach((p, i) => { const q = KIDS.value[i]; if (p.active) { const r = p.rig.root.position; q.set(r.x, r.y + 0.6, r.z, 2.25); } else q.w = 0; });
     }
     this.watch(dt); const every = View.LEVELS[this.level][2]; if (every > 1) this.renderer.shadowMap.needsUpdate = this.tick % every === 0; this.tick++;

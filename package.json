@@ -1,13 +1,13 @@
 {
   "name": "la-lian-en-nerja",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/play.mjs && node tests/solo.mjs && node tests/pila.mjs && node tests/joycon.mjs",
+    "test": "node tests/play.mjs && node tests/solo.mjs && node tests/pila.mjs && node tests/zabawki.mjs && node tests/podroz.mjs && node tests/joycon.mjs",
     "deploy": "npm run build && node tools/deploy.mjs"
   },
   "dependencies": {

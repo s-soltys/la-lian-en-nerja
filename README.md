@@ -2,7 +2,7 @@
 
 [Play](https://s-soltys.github.io/la-lian-en-nerja/)
 
-It is Christmas in Nerja. Gaia and Elian have a whole seaside village to themselves, a list of 40 bits of mischief, and one very loud "¡HOLA!".
+It is Christmas in Nerja. Gaia and Elian have a whole seaside village to themselves, a list of 45 bits of mischief, and one very loud "¡HOLA!".
 
 A co-op sandbox for two children on one screen. One camera follows both of them, and neither can walk out of the picture unless the other moves with them.
 
@@ -38,7 +38,7 @@ A small, playful version of the streets between Calle Huertos and the Balcón de
 
 ## The winter level
 
-Hold the stick sideways on the title screen, or pick it with the mouse, and the game moves to a small, invented corner of Piła in the snow, with its own list of tasks and everything said and written in Polish.
+Take the train, hold the stick sideways on the title screen, or pick it with the mouse, and the game moves to a small, invented corner of Piła in the snow, with its own list of tasks and everything said and written in Polish.
 
 | Place | Things to try |
 |---|---|
@@ -47,6 +47,27 @@ Hold the stick sideways on the title screen, or pick it with the mouse, and the 
 | The street | A shop with doughnuts, a bus stop, a Christmas tree seller, doorbells |
 | The stadium | Football, a running track, volleyball, a hall and an ice rink |
 | The forest | A sledging hill, a campfire, animal tracks, Santa's sleigh |
+
+## The toy world
+
+Climb into the magic box, in the patio in Nerja or in the children's room in Piła, and come out as tall as a tin soldier. There are no people here. Fifty-odd wind-up toys live on the floor of a child's room, and any two of them that meet have something to do together: the bear hugs, the frogs leapfrog, the mouse steals the robot's key, eight soldiers drill, and now and then they build a pyramid. Carry one toy to another and they start at once. Snow globes lead back to the towns.
+
+| Place | Things to try |
+|---|---|
+| The bed and the shelf | A sleeping giant bear, fluff bunnies in the dust below, a zip line on coat hangers, a marble run, the light switch |
+| The city rug | Pedal cars, a wooden railway the toys ride too, a toy plane for two, a ramp |
+| The block castle | Two cannons aimed at a tower of blocks, a general who needs a hat, bowling between crayons |
+| Dinosaur land and the tub | A volcano, eggs that hatch, dinosaurs to ride, ducklings to take swimming |
+| The drawing table | A sheet of paper that keeps every crayon line and painted footprint, a magnet, forty-six dominoes |
+| The band and the doll's house | A piano to walk on, a music box, a spinning top, jack-in-the-boxes, a tea party |
+
+## The train
+
+The station in each town has a steam train to the other. It leaves when everybody is on board, and the ride takes about a minute and a half: shovel coal, pull the whistle, find the inspector a ticket, stow the suitcases, raid the buffet or run along the roofs, while the beach turns into orange groves, a tunnel, and then snow.
+
+## Day and night
+
+The sun goes down every few minutes, or when somebody asks for it in the pause menu. Windows and street lamps light up, many people go home to bed (doorbells still work), the children carry lanterns, and there are fireflies or falling stars to catch and a box of fireworks to light. The time of day travels with the children.
 
 ## Who lives there
 
@@ -66,7 +87,7 @@ Three.js draws, Rapier handles the physics.
 | `src/actors` | Character rig, players, villagers, animals, things to ride |
 | `src/game` | Rules, toys and contraptions, to-do list, camera, effects, menus |
 
-`npm ci`, then `npm run dev` to play locally. `npm run build && npm test` plays the production build with a simulated Joy-Con pair, finishes every task, runs four minutes of village life, and then plays alone on the keyboard. The picture gets simpler by itself on a slow computer. `node tools/peek.mjs plaza:-26,16` takes a picture of any spot. `npm run deploy` publishes to GitHub Pages. To change a model, install Blender and run `tools/bl.sh art/props.py chair`.
+`npm ci`, then `npm run dev` to play locally. `npm run build && npm test` plays the production build with a simulated Joy-Con pair, finishes every task, runs four minutes of village life and four of toy life, travels by train and magic box, and then plays alone on the keyboard. The picture gets simpler by itself on a slow computer. `node tools/peek.mjs plaza:-26,16` takes a picture of any spot. `npm run deploy` publishes to GitHub Pages. To change a model, install Blender and run `tools/bl.sh art/props.py chair`.
 
 ## Credits
 

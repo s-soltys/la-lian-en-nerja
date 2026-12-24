@@ -51,8 +51,8 @@ export class Seesaw implements Ride {
 }
 export class Roundabout {
   a = 0; w = 0; seats: Ride[]; private click = 0;
-  constructor(readonly mesh: THREE.Object3D) {
-    this.seats = [0, 1, 2, 3].map(i => { const me = this, at = { x: 0, y: mesh.position.y + 0.5, z: 0 }; return { who: null, at, tick(p, c) { me.push(c); const q = me.a + i * Math.PI / 2 + Math.PI / 4; p.yaw = q + Math.PI; p.place(mesh.position.x + Math.sin(q) * 0.86, mesh.position.y + 0.31, mesh.position.z + Math.cos(q) * 0.86); p.rig.anim = Math.abs(me.w) > 4 ? 'cheer' : 'reach'; }, leave(p) { const f = me.w * 0.7; if (Math.abs(me.w) > 3.4) p.dizzy = 1.8; return new THREE.Vector3(Math.sin(p.yaw + Math.PI) * 2.2 + Math.cos(p.yaw) * f, 3, Math.cos(p.yaw + Math.PI) * 2.2 - Math.sin(p.yaw) * f); }, thrill: () => Math.abs(me.w) > 5 } as Ride; });
+  constructor(readonly mesh: THREE.Object3D, r = 0.86, h = 0.31) {
+    this.seats = [0, 1, 2, 3].map(i => { const me = this, at = { x: 0, y: mesh.position.y + 0.5, z: 0 }; return { who: null, at, tick(p, c) { me.push(c); const q = me.a + i * Math.PI / 2 + Math.PI / 4; p.yaw = q + Math.PI; p.place(mesh.position.x + Math.sin(q) * r, mesh.position.y + h, mesh.position.z + Math.cos(q) * r); p.rig.anim = Math.abs(me.w) > 4 ? 'cheer' : 'reach'; }, leave(p) { const f = me.w * 0.7; if (Math.abs(me.w) > 3.4) p.dizzy = 1.8; return new THREE.Vector3(Math.sin(p.yaw + Math.PI) * 2.2 + Math.cos(p.yaw) * f, 3, Math.cos(p.yaw + Math.PI) * 2.2 - Math.sin(p.yaw) * f); }, thrill: () => Math.abs(me.w) > 5 } as Ride; });
   }
   private push(c: Controls) { const m = Math.hypot(c.x, c.y); if (m > 0.3) this.w = clamp(this.w + (this.w < 0 ? -1 : 1) * m * STEP * 3.2, -8, 8); }
   kick(k: number) { this.w = clamp(this.w + k, -8, 8); }
@@ -148,12 +148,14 @@ const A = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion
 export class Traffic {
   s: number; speed = 0; units: Unit[] = []; loop: Loop; private wait = 0; private honkAt = -9; seats: Ride[] = []; stopFor = 0; alarm = 0; readonly pos = new THREE.Vector3(); yaw = 0; private roll = 0; stopsAt: number[] = []; private nextStop = 0;
   constructor(readonly game: Game, path: [number, number][], readonly cruise: number, start: number, readonly horn: number) { this.loop = new Loop(path); this.s = start; }
-  add(id: string, back: number, len: number, w: number, h: number, paint?: number) {
+  add(id: string, back: number, len: number, w: number, h: number, paint?: number, wheel = 'wheel_car') {
     const root = new THREE.Group(), m = meta(id), b = part(id); if (paint) b.geometry = repaint(geo(id), 0xd64a40, paint); root.add(b); const wheels: THREE.Object3D[] = [];
-    for (const p of m.wheels ?? []) { const o = part('wheel_car'); o.position.set(p[0], p[1], p[2]); root.add(o); wheels.push(o); } this.game.scene.add(root);
+    for (const p of m.wheels ?? []) { const o = part(wheel); o.position.set(p[0], p[1], p[2]); root.add(o); wheels.push(o); } this.game.scene.add(root);
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, len / 2).setTranslation(0, h / 2 + 0.08, 0).setCollisionGroups(G.world), body);
     const u: Unit = { root, body, wheels, back, wr: m.wr ?? 0.3, len, yaw: 0 }; this.units.push(u); this.pose(u, true); return u;
   }
+  /** How far along the loop this spot is. */
+  near(x: number, z: number) { let best = 0, bd = 1e9; for (let s = 0; s < this.loop.length; s += 0.5) { this.loop.at(s, A); const d = Math.hypot(A.x - x, A.z - z); if (d < bd) { bd = d; best = s; } } return best; }
   private pose(u: Unit, snap = false) { this.loop.at(this.s - u.back + u.len * 0.3, A); this.loop.at(this.s - u.back - u.len * 0.3, Z); u.yaw = Math.atan2(A.x - Z.x, A.z - Z.z); const x = (A.x + Z.x) / 2, y = (A.y + Z.y) / 2, z = (A.z + Z.z) / 2, p = -Math.atan2(A.y - Z.y, u.len * 0.6); Q.setFromEuler(E.set(p, u.yaw, 0, 'YXZ')); if (snap) { u.body.setTranslation({ x, y, z }, true); u.body.setRotation(Q, true); } else { u.body.setNextKinematicTranslation({ x, y, z }); u.body.setNextKinematicRotation(Q); } u.root.position.set(x, y, z); u.root.quaternion.copy(Q); }
   fixed() {
     const g = this.game, f = this.units[0], x = f.root.position.x, z = f.root.position.z, sx = Math.sin(f.yaw), cz = Math.cos(f.yaw); let clear = 9; this.pos.set(x, f.root.position.y, z); this.yaw = f.yaw;

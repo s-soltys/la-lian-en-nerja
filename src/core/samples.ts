@@ -1,10 +1,10 @@
-import { PL, tr } from './level';
+import { POL, tr } from './level';
 import { clamp, pick, rand } from './model';
 
 /** kind, bubble text, start, length */
 type Line = [string, string, number, number];
 export interface Said { text: string; len: number }
-const BASE = import.meta.env.BASE_URL + 'audio/', RATE = 24000, KEEP = 11, VOZ = PL ? 'voz-pl' : 'voz', KIDS = [`${VOZ}/gaia`, `${VOZ}/elian`];
+const BASE = import.meta.env.BASE_URL + 'audio/', RATE = 24000, KEEP = 11, VOZ = POL ? 'voz-pl' : 'voz', KIDS = [`${VOZ}/gaia`, `${VOZ}/elian`];
 const plain = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').replace(/([a-z])\1+/g, '$1').replace(/\s+/g, ' ').trim();
 const LETTERS = /\p{L}/u, NAMES = /Eli|Ga[ij]/;
 export const SONGS = ['rumba', 'salsa', 'charanga', 'surf', 'disco', 'tema', 'chip', 'ska'] as const;

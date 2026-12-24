@@ -4,7 +4,7 @@ import { audio, type Surface } from '../core/audio';
 import { G, GRAVITY, RAPIER, STEP, world } from '../core/physics';
 import { fx } from '../game/fx';
 import type { Song } from '../core/samples';
-import { geo, part } from './assets';
+import { geo, meta, part } from './assets';
 import { heightAt, waterAt } from './terrain';
 
 type Shape = ['ball', number] | ['box', number, number, number, number?, number?, number?] | ['cyl', number, number, number?];
@@ -24,7 +24,7 @@ export interface Def {
   /** A sound toy: shouting while holding it plays it. */
   plays?: 'drum' | 'bells' | 'brass' | 'shake' | 'pluck' | 'rumble' | 'squeak' | 'camera' | 'megaphone' | 'gadget';
   /** Soaks whoever it bursts on. */
-  splash?: boolean; /** Covers whoever it bursts on. */ messy?: boolean; paint?: number; slip?: boolean;
+  splash?: boolean; /** Colour of a crayon. */ draws?: number; /** Covers whoever it bursts on. */ messy?: boolean; paint?: number; slip?: boolean;
   /** Turn when carried. */
   turn?: [number, number, number];
 }
@@ -43,6 +43,10 @@ const gift = (o: Partial<Def> = {}): Def => D('hold', 1.2, 'soft', 'box', { floa
 const cloth = (o: Partial<Def> = {}): Def => D('hold', 0.5, 'soft', 'box', { damp: 2, float: 1.05, ...o });
 const hat = (o: Partial<Def> = {}): Def => D('hat', 0.25, 'soft', 'cyl', { damp: 1.4, float: 1.8, ...o });
 const china = (mass: number, shards: number, o: Partial<Def> = {}): Def => D('hold', mass, 'clay', 'cyl', { breaks: 6, shards, ...o });
+
+const living = (mass: number, snd: Surface, o: Partial<Def> = {}): Def => D('hold', mass, snd, 'cyl', { damp: 1.2, float: 1.5, friction: 0.4, bounce: 0.15, ...o });
+const crayon = (c: number): Def => toy(0.3, 'box', { draws: c, turn: [0, 1.57, -0.7] });
+const marble = (): Def => D('hold', 0.25, 'ball', 'ball', { bounce: 0.55, damp: 0.7, float: 2 });
 
 export const DEFS = {
   orange: food(0.4), lemon: food(0.4), apple: food(0.4), tomato: food(0.4, 'ball', { breaks: 8.5, wet: true, shards: 0xd9493a, splash: false }), avocado: food(0.4), mango: food(0.4), egg: food(0.15, 'ball', { breaks: 4.5, wet: true, shards: 0xf6e3b0 }),
@@ -66,17 +70,23 @@ export const DEFS = {
   fizz: D('hold', 0.6, 'glass', 'cyl', { plays: 'gadget', float: 1.4 }), ketchup: D('hold', 0.4, 'soft', 'cyl', { plays: 'gadget', float: 1.2 }), mustard: D('hold', 0.4, 'soft', 'cyl', { plays: 'gadget', float: 1.2 }), extinguisher: D('hold', 1.3, 'metal', 'cyl', { plays: 'gadget' }), marbles: D('hold', 0.6, 'glass', 'cyl', { plays: 'gadget' }), whoopee: D('hold', 0.3, 'soft', 'box', { plays: 'gadget', damp: 3 }),
   flour: D('hold', 1.2, 'soft', 'box', { breaks: 4, shards: 0xfaf5ea, messy: true }), cremosa: D('hold', 0.5, 'soft', 'cyl', { breaks: 3, shards: 0xfff7ea, messy: true, damp: 1.5 }), rake: D('hold', 0.9, 'wood', 'box', { damp: 2 }), domino: D('drag', 2.2, 'wood', 'box', { friction: 0.55, damp: 0.15 }),
   bolo: D('hold', 0.7, 'wood', () => [['cyl', 0.1, 0.84]], { friction: 0.5, damp: 0.3 }), bola: D('hold', 3.4, 'wood', 'ball', { ball: true, bounce: 0.05, damp: 0.25, float: 0.9 }), valla: D('drag', 3, 'metal', 'box', { friction: 0.5 }),
-  bici_a: D('drag', 6, 'metal', bike, { friction: 0.3 }), bici_b: D('drag', 6, 'metal', bike, { friction: 0.3 }), salta_a: D('drag', 1.6, 'ball', 'ball', { bounce: 0.6, damp: 1.5, float: 3 }), salta_b: D('drag', 1.6, 'ball', 'ball', { bounce: 0.6, damp: 1.5, float: 3 }),
+  wegiel: D('hold', 0.5, 'stone', 'ball', { damp: 1.4 }), bilet: D('hold', 0.1, 'soft', 'box', { damp: 2.5 }), bici_a: D('drag', 6, 'metal', bike, { friction: 0.3 }), bici_b: D('drag', 6, 'metal', bike, { friction: 0.3 }), salta_a: D('drag', 1.6, 'ball', 'ball', { bounce: 0.6, damp: 1.5, float: 3 }), salta_b: D('drag', 1.6, 'ball', 'ball', { bounce: 0.6, damp: 1.5, float: 3 }),
   parasol: D('drag', 7, 'metal', shade, { float: 1.3 }), deckchair: D('drag', 4, 'wood', (w, h, d) => [['box', w, h * 0.45, d, 0, -h * 0.27, 0]], { float: 1.5 }), lounger: D('drag', 6, 'wood', (w, h, d) => [['box', w, h * 0.5, d, 0, -h * 0.25, 0]], { float: 1.5 }), flamingo: D('drag', 1.5, 'ball', (w, h) => [['cyl', w * 0.48, 0.32, -h / 2 + 0.17]], { bounce: 0.5, damp: 1, float: 4 }), cooler: D('drag', 4, 'soft', 'box', { float: 1.6 }), menuboard: D('drag', 3, 'wood', 'box', { float: 1.3 }), mannequin: D('drag', 5, 'wood', 'cyl', { float: 1.2 }), bigpot: D('drag', 12, 'clay', (w, h) => [['cyl', 0.34, h * 0.45, -h * 0.27]], {}), surfboard: D('drag', 3, 'wood', 'box', { float: 3 }), pouffe: D('drag', 2, 'soft', 'cyl', { float: 1.3 }), drumkit: D('drag', 6, 'wood', 'box'), xylophone: toy(1, 'box', { plays: 'bells' }), hay: D('drag', 6, 'soft', 'box', { float: 1.5 }), scarecrow: D('drag', 4, 'wood', (w, h) => [['cyl', 0.24, h * 0.96]], { float: 1.4 })
   ,
   // The winter level.
   sniezka: D('hold', 0.22, 'soft', 'ball', { breaks: 2.6, messy: true, shards: 0xffffff, damp: 0.8 }), klocekA: toy(0.3, 'box'), klocekB: toy(0.3, 'box'), klocekC: toy(0.3, 'box'), klocekD: toy(0.3, 'box'), pierogi: food(0.8, 'cyl', { snd: 'clay' }), paczek: food(0.2, 'cyl', { snd: 'soft' }), dino: toy(0.6, 'box', { snd: 'soft', plays: 'squeak' }), ciuchcia: toy(0.6, 'box', { friction: 0.06 }), lalka: toy(0.3, 'box', { snd: 'soft', plays: 'squeak' }),
-  lopata: toy(0.9, 'box', { damp: 1.5 }), krazek: D('hold', 0.3, 'wood', 'cyl', { friction: 0.03, ball: true, damp: 0.6 }), sanki: D('hold', 2.2, 'wood', 'box', { friction: 0.08, damp: 1.5 }), jabluszko: D('hold', 0.8, 'soft', 'box', { friction: 0.05, damp: 1.5 })
+  lopata: toy(0.9, 'box', { damp: 1.5 }), krazek: D('hold', 0.3, 'wood', 'cyl', { friction: 0.03, ball: true, damp: 0.6 }), sanki: D('hold', 2.2, 'wood', 'box', { friction: 0.08, damp: 1.5 }), jabluszko: D('hold', 0.8, 'soft', 'box', { friction: 0.05, damp: 1.5 }),
+  // Toys with a mind of their own, and what lies about on the floor of a children's room.
+  zolnierz: living(0.7, 'metal'), myszka: living(0.5, 'metal'), zabka: living(0.4, 'metal'), pingwin: living(0.6, 'metal'), kurzak: living(0.15, 'soft'), piesek: living(0.2, 'ball', { bounce: 0.6 }), lala: living(0.5, 'soft'), misio: living(0.6, 'soft'), robocik: living(1, 'metal'), dinek: living(0.7, 'soft'), kaczka: living(0.3, 'ball', { float: 2.2 }), kaczka_b: living(0.5, 'ball', { float: 2.2 }), osmiornica: living(0.5, 'soft'),
+  kredka_r: crayon(0xe2453c), kredka_y: crayon(0xf2b92e), kredka_g: crayon(0x5aa552), kredka_b: crayon(0x3f7fc4), kredka_p: crayon(0xe87fb0), kredka_o: crayon(0xf08a35),
+  guzik: toy(0.2, 'cyl', { friction: 0.2 }), naparstek: hat({ snd: 'metal' }), spinacz: D('hold', 0.1, 'metal', 'box'), magnes: D('hold', 0.8, 'metal', 'box'), gumka: toy(0.8, 'box', { snd: 'soft', bounce: 0.5 }), kosc: toy(0.3, 'box'), jajo: D('hold', 0.6, 'clay', 'ball', { damp: 1, float: 1.2 }), kluczyk: D('hold', 0.2, 'metal', 'box', { plays: 'bells' }),
+  kulka_r: marble(), kulka_b: marble(), kulka_y: marble(), kulka_g: marble()
 } satisfies Record<string, Def>;
 export type PropId = keyof typeof DEFS;
 
 function shapes(id: PropId): Shape[] {
   const f = (DEFS[id] as Def).fit, b = geo(id).boundingBox!, w = b.max.x - b.min.x, h = b.max.y - b.min.y, d = b.max.z - b.min.z, cy = (b.max.y + b.min.y) / 2;
+  const foot = meta(id).foot as number | undefined; if (foot !== undefined) return [['cyl', Math.max(0.16, (w + d) / 4 * 0.78), b.max.y - foot, (b.max.y + foot) / 2]];
   if (typeof f === 'function') return f(w, h, d);
   if (f === 'ball') return [['ball', Math.min((w + h + d) / 6, Math.min(w, h) / 2 + 0.02) * 0.97]];
   if (f === 'cyl') return [['cyl', (w + d) / 4 * 0.94, h * 0.98, cy]];
@@ -95,7 +105,7 @@ export class Prop {
   holder: (Holder & object) | null = null;
   /** Name of the villager who wants it back. */
   owner?: string;
-  pinned = false; dead = false; worn = false;
+  pinned = false; dead = false; worn = false; /** Set when this is a toy with a mind of its own. */ alive: object | null = null;
   /** Seconds since a child or a knock last moved it. */
   idle = 0; touchedBy = -1; thrownAt = -99; wetFor = 0; /** Villager who threw it. */ flungBy: object | null = null;
   /** Force of the last bump, for things that go off. */

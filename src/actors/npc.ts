@@ -45,6 +45,7 @@ export class Npc extends Actor {
   wear(h: Prop) { h.take(this); h.worn = true; this.hat = h; }
   private kidDist() { let d = 999; for (const p of this.game.players) if (p.active) d = Math.min(d, this.dist(p.pos.x, p.pos.z)); return d; }
   say(text: string, voice?: Tone, life = 1.5, ambient = false) {
+    if (this.rest === 'bed') return;
     if (ambient && (this.kidDist() > 6.5 || this.game.time < this.ambientAt || fx.ambientCount >= 2)) return;
     if (ambient) this.ambientAt = this.game.time + rand(12, 24);
     const near = this.game.nearness(this.pos), vol = near > 0.1 ? near ** 1.3 * 0.95 : 0, said = voice || ambient || /\p{L}/u.test(text) ? audio.rec.say(this.id, text, voice === 'jo' ? 'hoho' : voice, vol, (this.pos.x - this.game.focus.x) / 14, ambient) : null;
@@ -56,7 +57,7 @@ export class Npc extends Actor {
   get sitting() { return this.ghost || !!this.seated; }
   get busy() { return this.beats.length > 0 || !!this.script; }
   /** Play a short run of reactions, then carry on with the day. */
-  react(beats: Beat[]) { this.beats = beats; this.beatLeft = 0; this.stand(); }
+  react(beats: Beat[]) { if (this.rest === 'bed') return; this.beats = beats; this.beatLeft = 0; this.stand(); }
   private setTool(id?: PropId) {
     if (id === this.toolId) return; if (this.tool) { this.rig.hold.remove(this.tool); this.tool = null; } this.toolId = id; if (!id) return;
     this.tool = part(id); const t = (DEFS[id] as { turn?: number[] }).turn; if (t) this.tool.rotation.set(t[0], t[1], t[2]); this.rig.hold.add(this.tool);
@@ -79,12 +80,14 @@ export class Npc extends Actor {
   }
   fixed() {
     const g = this.game; this.cool -= STEP; this.think -= STEP; this.wantX = this.wantZ = 0;
+    if (this.rest === 'bed') { if (g.night.n < 0.35 || g.party) this.rise(); return; }
     if (this.script) { if (this.script(STEP)) { this.script = null; this.stand(); } return; }
     if (this.beats.length) {
       const b = this.beats[0]; if (this.beatLeft === 0) { this.beatLeft = b.for; this.setTool(b.tool); if (b.say) this.say(b.say, b.voice, b.for + 0.5, b.ambient); else if (b.voice) { const v = this.game.nearness(this.pos); if (v > 0.12 && !audio.rec.say(this.id, '', b.voice === 'jo' ? 'hoho' : b.voice, v, 0)) audio.mumble(this.cast.voice[0], this.cast.voice[1], b.voice); } }
       this.rig.anim = b.anim; if (b.face && b.face !== 'keep') this.turn(Math.atan2(b.face.pos.x - this.pos.x, b.face.pos.z - this.pos.z), 10);
       this.drive(); this.beatLeft -= STEP; if (this.beatLeft <= 0) { this.beatLeft = 0; this.beats.shift(); b.then?.(); } return;
     }
+    if (this.sleeps && this.toBed()) return;
     if (g.party) { this.stand(); this.rig.anim = this.goTo(...g.partySpot(this), 3.6, 0.8) ? 'dance' : 'idle'; if (this.rig.anim === 'dance') this.turn(Math.atan2((PL ? -8 : TREE.x) - this.pos.x, (PL ? 25.6 : TREE.z) - this.pos.z), 5); this.drive(); return; }
     if (this.quest) { this.doQuest(); this.drive(); return; }
     if (this.errand) { const e = this.errand; this.rig.anim = 'idle'; if (this.goTo(e.x, e.z, e.run, 0.6)) { this.errand = null; e.there(); } else if (g.time > e.until) { this.errand = null; e.fail?.(); } this.drive(); return; }
@@ -166,6 +169,7 @@ export class Npc extends Actor {
   letGo(v = new THREE.Vector3(0, 1.5, 0)) { const p = this.held; if (!p) return; this.held = null; p.release(v, 3); }
   private pestered: number[] = []; private deaf = 0; private chatty = rand(6, 24); private ambientAt = rand(2, 10);
   hear(p: Player, d: number, mega: boolean) {
+    if (this.rest === 'bed') { if (d < (mega ? 12 : 3.4)) this.wake(this.bed[0], this.bed[1]); return; }
     if (!this.greeted) { this.greeted = true; this.game.tasks.greet(this.id); }
     if (this.script || this.cast.onOla?.(this, p, d, mega) || this.quest) return;
     // Shouted at again and again? Fingers in the ears.
@@ -207,7 +211,19 @@ export class Npc extends Actor {
   go(x: number, z: number, run: number, limit: number, there: () => void, fail?: () => void) { this.stand(); this.errand = { x, z, until: this.game.time + limit, run, there, fail }; }
   /** Somebody points out a thief. */
   warned(slot: number) { const kid = this.game.players[slot as 0 | 1], p = kid?.held?.owner === this.id ? kid.held : kid?.hat?.owner === this.id ? kid.hat : null; if (!kid || !p || this.busy || this.quest) return; this.quest = { prop: p, phase: 'chase', from: kid, until: this.game.time + 10 }; this.react([{ anim: 'startle', for: 0.5, say: '😮❗', voice: 'oye', face: kid }]); }
-  answer(x: number, z: number) { if (this.busy || this.quest) return; this.stand(); this.errand = { x, z, until: this.game.time + 16, run: 2.3, there: () => { const kid = this.game.players.find(p => p.active && p.dist(this.pos.x, this.pos.z) < 3.2); this.yaw = 0; this.react(kid ? [{ anim: 'point', for: 1.1, say: '¡Os pillé! 😄', voice: 'oye', face: kid }, { anim: 'laugh', for: 1.2, voice: 'hoho', face: kid }] : [{ anim: 'think', for: 1.3, say: '¿Quién es? 🤔', voice: 'hm' }, { anim: 'crossed', for: 1.4, say: '¡Otra vez!', voice: 'oye' }]); } }; this.say('🔔❓', 'hm'); }
+  // ---------------------------------------------------------------- the night
+  /** Goes home when it gets dark. */ sleeps = false; rest: 'up' | 'going' | 'bed' = 'up'; private bed: [number, number] = [0, 0]; private upTill = 0; private late = 0;
+  /** On the way to bed. True while there is nothing else to do. */
+  private toBed(): boolean {
+    const g = this.game; if (g.night.n < 0.6 || g.party || this.quest || this.errand || g.time < this.upTill) { if (this.rest === 'going') { this.rest = 'up'; this.rig.mood = null; } return false; }
+    if (this.rest === 'up') { this.stand(); this.rest = 'going'; this.late = 0; const d = g.village.homes.map(h => [h, this.dist(h[0], h[1])] as const).sort((a, b) => a[1] - b[1])[0]; this.bed = d && d[1] < 30 ? d[0] : [this.pos.x, this.pos.z]; if (Math.random() < 0.6) this.say('🥱💤'); }
+    this.late += STEP; this.rig.anim = 'idle'; const there = this.goTo(this.bed[0], this.bed[1], 1.9, 0.9), far = this.kidDist() > 19; if ((there && this.dist(...this.bed) < 1.6) || far || (this.late > 40 && this.kidDist() > 12)) { if (there && !far) { this.say('💤', undefined, 1); audio.impact('wood', 3); fx.dust(this.pos.x, this.pos.y, this.pos.z, 4); } this.letGo(new THREE.Vector3(0, 1, 0)); this.rest = 'bed'; this.setGhost(true); this.rig.root.visible = false; this.teleport(this.bed[0], -60, this.bed[1]); return true; }
+    this.drive(); return true;
+  }
+  private rise(x = this.bed[0], z = this.bed[1]) { this.rest = 'up'; this.setGhost(false); this.rig.root.visible = true; this.teleport(x, floorAt(x, z, heightAt(x, z)) + 0.05, z); if (this.game.night.n < 0.35 && this.kidDist() < 12) this.say('🥱☀️'); }
+  /** Somebody rang the bell in the middle of the night. */
+  wake(x: number, z: number) { if (this.rest !== 'bed') return; this.rise(x, z); this.upTill = this.game.time + 7; const kid = this.game.players.filter(p => p.active).sort((a, b) => this.dist(a.pos.x, a.pos.z) - this.dist(b.pos.x, b.pos.z))[0]; this.yaw = kid ? Math.atan2(kid.pos.x - x, kid.pos.z - z) : 0; audio.impact('wood', 6); this.react([{ anim: 'startle', for: 0.7, say: '😴❗', voice: 'ay', face: kid }, { anim: 'think', for: 1.5, say: pick(['🥱❓', '😴🕯️', '🌙🤨']), voice: 'hm', face: kid }, { anim: 'wave', for: 1.2, say: '🌙💤', face: kid }]); this.game.tasks.done('spioch', this.pos); }
+  answer(x: number, z: number) { if (this.rest === 'bed') { this.wake(x, z); return; } if (this.busy || this.quest) return; this.stand(); this.errand = { x, z, until: this.game.time + 16, run: 2.3, there: () => { const kid = this.game.players.find(p => p.active && p.dist(this.pos.x, this.pos.z) < 3.2); this.yaw = 0; this.react(kid ? [{ anim: 'point', for: 1.1, say: '¡Os pillé! 😄', voice: 'oye', face: kid }, { anim: 'laugh', for: 1.2, voice: 'hoho', face: kid }] : [{ anim: 'think', for: 1.3, say: '¿Quién es? 🤔', voice: 'hm' }, { anim: 'crossed', for: 1.4, say: '¡Otra vez!', voice: 'oye' }]); } }; this.say('🔔❓', 'hm'); }
   inspect(x: number, z: number) { if (this.busy || this.quest || this.dist(x, z) > 45) return; this.stand(); this.errand = { x, z, until: this.game.time + 20, run: 3, there: () => this.react([{ anim: 'whistle', for: 1, say: '¡Piii!' }, { anim: 'crossed', for: 1.4, say: '¿Quién ha sido? 🧐', voice: 'oye' }]) }; this.say('🚨❗', 'oye'); }
   /** A child holds something out. */
   offer(p: Player, o: Prop): boolean {

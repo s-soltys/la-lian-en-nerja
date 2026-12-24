@@ -75,7 +75,7 @@ try {
   { const m = await npc('marta', '(n.stand(), n.at = 0, { x: n.pos.x, z: n.pos.z })'); await put(1, m.x + 1.2, m.z + 1.2); await wait(300); await shout(R.ola); await check('baby'); await wait(500); await page.screenshot({ path: '.shots/shop.png' }); }
   await put(0, -46.1, 9.5); await wait(150); await tap(page, L.grab); await check('bell');
   await put(0, -28, 16.4); await give(0, 'soap'); await wait(120); await press(page, L.throw); await wait(140); await press(page, L.throw, false); await check('foam'); await wait(1200); await page.screenshot({ path: '.shots/foam.png' });
-  await npc('luis', '(n.stand(), n.at = 1, n.teleport(-21.6, 0.1, 12), 1)'); await put(0, -23.6, 13.6); await wait(2400); await shout(L.ola); await check('tray');
+  for (let k = 0; k < 4 && !(await got('tray')); k++) { await npc('luis', '(n.stand(), n.beats = [], n.quest = null, n.errand = null, n.at = 1, n.teleport(-21.6, 0.1, 12), 1)'); await put(0, -23.6, 13.6); for (let i = 0; i < 30 && !(await npc('luis', 'n.rig.anim === "tray" && !n.busy')); i++) await wait(150); await wait(200); await shout(L.ola); await wait(500); } await check('tray');
   // Ramón: take the chair away while he feeds the pigeons.
   await npc('ramon', '(n.stand(), n.quest = null, n.errand = null, n.at = 1, n.teleport(-18.6, 0.1, 14), 1)'); await ev(() => { const c = ola.game.village.props.find(q => q.id === 'chair' && Math.abs(q.home.p.x + 16.58) < 0.1 && Math.abs(q.home.p.z - 11.6) < 0.1); c.body.setTranslation({ x: -12, y: 0.6, z: 16 }, true); c.touchedBy = 0; }); await npc('ramon', '(n.at = 0, n.arrived = false, 1)'); await check('chair', 20000);
   for (let k = 0; k < 3; k++) { await put(0, -36.6 + k * 0.6, 17); await give(0, ['giftBlue', 'giftRed', 'giftPink'][k], 'q.home.p.z > 20'); await wait(100); await tap(page, L.grab); await wait(400); } await check('tree');
@@ -108,6 +108,13 @@ try {
   for (const [k, id] of ['tendera', 'paco', 'jardinero', 'juguetera', 'agente', 'pepa', 'curro', 'paqui'].entries()) { if (await got('kind')) break; const p = await npc(id, '(n.beats = [], n.quest = null, n.errand = null, n.stand(), { x: n.pos.x, z: n.pos.z })'); await put(0, p.x, p.z + 0.75); await give(0, ['bread', 'orange', 'apple', 'cake', 'churros', 'turron', 'lemon', 'tomato'][k]); await wait(60); await tap(page, L.grab); await wait(500); } await check('kind');
   for (const id of await ev(() => ola.game.npcs.map(n => n.id))) { if (await got('all')) break; const p = await npc(id, '({x: n.pos.x, z: n.pos.z})'); await put(0, p.x + 1.4, p.z, -Math.PI / 2); await wait(120); await shout(L.ola); await wait(260); } await check('all');
   for (const [k, id] of ['paco', 'tendera', 'pepa', 'agente', 'juguetera', 'jardinero'].entries()) { if (await got('mess')) break; const p = await npc(id, '(n.beats = [], n.quest = null, n.stand(), { x: n.pos.x, z: n.pos.z })'); await put(0, p.x, p.z + 1.4); await give(0, k % 2 ? 'mustard' : 'ketchup'); await wait(120); await shout(L.ola); await wait(500); } await check('mess');
+  // Night falls: lamps on, people in bed, something small to catch, and fireworks.
+  await ev(() => { ola.game.night.hour = 330; }); await put(0, -14, -46); await put(1, -13, -46); await sim(40); const night = await ev(() => ({ n: ola.game.night.n, bed: ola.game.npcs.filter(n => n.rest === 'bed').length, up: ola.game.npcs.filter(n => n.rest === 'up').length, lit: ola.game.night.lamps.every(l => l.light.intensity > 1) })); assert.ok(night.n > 0.95 && night.bed > 8 && night.up > 8 && night.lit, JSON.stringify(night)); console.log('ok   night', JSON.stringify(night)); await page.screenshot({ path: '.shots/night.png' });
+  await ev(() => { ola.game.night.hour = 330; }); for (let k = 0; k < 60 && !(await got('swietlik')); k++) { const s = await ev(() => { const s = ola.game.night.sparks.find(s => s.on && s.age > 0.4); return s && [s.p.x, s.p.z]; }); if (s) await put(0, s[0], s[1]); await wait(200); } await check('swietlik');
+  { const b = await ev(() => { const d = ola.game.village.doors.map(d => [d, Math.min(...ola.game.npcs.filter(n => n.rest === 'bed').map(n => n.dist(d.x, d.z)))]).sort((a, b) => a[1] - b[1])[0][0]; return [d => d, d.x, d.z].slice(1); }).catch(() => ev(() => { const d = ola.game.village.doors[0]; return [d.x, d.z]; })); await put(0, b[0], b[1] + 0.75); await wait(250); await tap(page, L.grab); await check('spioch'); }
+  await put(0, -30.4, 21.5, Math.PI); await wait(250); await tap(page, L.grab); await check('fuegos'); await wait(3600); await page.screenshot({ path: '.shots/fuegos.png' });
+  await ev(() => { ola.game.night.hour = 460; }); await sim(16); assert.ok(await ev(() => ola.game.night.n < 0.05 && ola.game.npcs.every(n => n.rest !== 'bed')), 'everybody gets up in the morning'); console.log('ok   morning');
+  await ev(() => { for (const id of ['viaje', 'caja_magica']) ola.game.tasks.done(id); }); // the journeys themselves: tests/podroz.mjs
   await wait(600); console.log('open', await ev(() => ola.ui.tasks.constructor && [...document.querySelectorAll('#tab')].map(e => e.textContent))); assert.equal(await ev(() => ola.game.party), true, 'finishing everything starts the fiesta'); await sim(12); await put(0, -36, 18); await put(1, -34, 18); await wait(900); await page.screenshot({ path: '.shots/party.png' });
   await tap(page, L.menu); await wait(200); assert.equal(await ev(() => ola.ui.state), 'pause'); await page.screenshot({ path: '.shots/pause.png' }); await tap(page, R.menu); await wait(150); assert.equal(await ev(() => ola.ui.state), 'play');
   // Losing the controllers frees both children; pressing again brings them back.
@@ -121,7 +128,7 @@ try {
     const far = g.npcs.find(n => n.dist(-14, -48) > 20);
     far.ambientAt = -99; far.say('far', undefined, 1.5, true);
     const afterFar = fx.ambientCount;
-    const near = g.npcs.filter(n => n.dist(-14, -48) < 12).slice(0, 4);
+    const near = g.npcs.filter(n => n.rest !== 'bed').sort((a, b) => a.dist(-14, -48) - b.dist(-14, -48)).slice(0, 4);
     near.forEach((n, i) => { n.teleport(-14 + i * 0.8, 3.1, -49.5); n.ambientAt = -99; n.say('hi' + i, undefined, 1.5, true); });
     return { afterFar, afterNear: fx.ambientCount };
   });

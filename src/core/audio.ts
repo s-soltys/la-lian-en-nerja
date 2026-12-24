@@ -40,6 +40,7 @@ class AudioEngine {
     this.sea(); this.rec.start(c, this.out);
     const order: Song[] = ['rumba', 'salsa', 'charanga', 'surf', 'disco']; let at = 0; this.base = new Deck(c, this.out, () => order[++at % order.length]); this.base.play(order[0]); this.set = new Deck(c, this.out, () => this.tuned, true); this.hot = new Deck(c, this.out, () => (this.mood >= 2 ? 'tema' : null));
   }
+  get awake() { return this.ctx?.state === 'running'; }
   toggleMute() { this.muted = !this.muted; if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05); }
 
   private seaGain?: GainNode;
@@ -159,6 +160,18 @@ class AudioEngine {
   step(water: boolean) { water ? this.burst(rand(700, 1100), 1.2, 0.12, 0.09, 'bandpass', 0.6) : this.burst(rand(500, 900), 1, 0.035, 0.05); }
   grab() { this.tone(420, 0.07, 0.16, 'sine', 1.6); }
   drop() { this.tone(520, 0.08, 0.12, 'sine', 0.6); }
+  /** Any pitch, gliding. */
+  hum(f: number, secs: number, vol = 0.3, sweep = 0.8, type: OscillatorType = 'triangle') { this.tone(f, secs, vol, type, sweep); }
+  /** One note of a music box. */
+  tinkle(semi: number, vol = 0.5) { this.pluck(84 + semi, vol, this.now + 0.001, this.out); this.tone(440 * 2 ** ((semi + 15) / 12), 0.5, vol * 0.18, 'sine', 1, this.now + 0.001); }
+  /** The voices of the night: crickets by the sea, an owl in the snow, a clock on the wall. */
+  night(kind: 'cricket' | 'owl' | 'clock', v = 1) { if (kind === 'cricket') { const f = rand(3900, 4500); for (let i = 0; i < 4; i++) this.tone(f, 0.035, 0.035 * v, 'sine', 1, this.now + i * 0.06 + 0.001); } else if (kind === 'owl') { this.tone(390, 0.24, 0.13 * v, 'sine', 0.92); this.tone(400, 0.6, 0.15 * v, 'sine', 0.82, this.now + 0.42); } else this.tone(rand(1500, 1600), 0.02, 0.09 * v, 'triangle', 0.6); }
+  /** A steam whistle: three notes that slide into place. */
+  steam(v = 1) { for (const [f, w] of [[466, 0], [587, 0.02], [698, 0.04]]) { this.tone(f * 0.94, 0.16, 0.13 * v, 'sawtooth', 1.06, this.now + w + 0.001); this.tone(f, 1, 0.11 * v, 'triangle', 0.97, this.now + w + 0.15); } this.burst(2400, 0.5, 1.1, 0.12 * v, 'bandpass', 0.8); }
+  /** One stroke of the engine. */
+  chuff(v = 1) { this.burst(rand(520, 640), 0.7, 0.13, 0.3 * v, 'bandpass', 0.5); }
+  clack(v = 1) { this.burst(240, 1.4, 0.05, 0.4 * v, 'lowpass', 0.6); this.burst(260, 1.4, 0.05, 0.32 * v, 'lowpass', 0.6, this.now + 0.13); }
+  firework(v = 1) { this.tone(130, 0.5, 0.4 * v, 'sine', 0.3); this.burst(900, 0.5, 0.6, 0.4 * v, 'lowpass', 0.3); for (let i = 0; i < 9; i++) this.burst(rand(2500, 5200), 2, 0.03, 0.09 * v, 'bandpass', 0.8, this.now + 0.2 + rand(0.7)); }
   whoosh() { this.burst(600, 1.2, 0.2, 0.2, 'bandpass', 2.6); }
   jump() { this.tone(260, 0.13, 0.11, 'sine', 1.9); }
   boing() { if (this.rec.fx('boing', 0.7)) return; this.tone(150, 0.38, 0.3, 'triangle', 2.7); }
@@ -203,6 +216,19 @@ class AudioEngine {
     else if (kind === 'drum') for (const w of [0, 0.12, 0.24]) { this.tone(180, 0.16, 0.5, 'sine', 0.5, t + w); this.burst(1400, 0.8, 0.07, 0.3, 'bandpass', 1, t + w); }
     else if (kind === 'shake') for (let i = 0; i < 4; i++) this.burst(5200, 2, 0.06, 0.4, 'bandpass', 1, t + i * 0.09);
     else if (kind === 'rumble') this.tone(95, 0.6, 0.6, 'sawtooth', 0.8, t); else { this.tone(900, 0.13, 0.3, 'square', 1.5, t); this.tone(1300, 0.12, 0.25, 'square', 0.7, t + 0.13); }
+  }
+
+  /** What a living toy says, quite without words. */
+  chirp(kind: string, v = 1) {
+    if (!this.ctx) return; const t = this.now + 0.001, p = rand(0.94, 1.08);
+    switch (kind) {
+      case 'mouse': for (const w of [0, 0.1]) this.tone(2100 * p, 0.09, 0.14 * v, 'sine', 1.45, t + w); break; case 'robot': for (let i = 0; i < 4; i++) this.tone(pick([520, 660, 780, 990, 1240]) * p, 0.07, 0.09 * v, 'square', 1, t + i * 0.085); break;
+      case 'drum': for (const w of [0, 0.09, 0.16, 0.25]) this.burst(1500, 0.9, 0.06, 0.22 * v, 'bandpass', 1, t + w); break; case 'frog': for (const w of [0, 0.13]) { this.tone(230 * p, 0.1, 0.2 * v, 'sawtooth', 0.7, t + w); this.tone(118 * p, 0.1, 0.14 * v, 'square', 1.2, t + w); } break;
+      case 'penguin': this.tone(420 * p, 0.2, 0.16 * v, 'sawtooth', 1.25, t); this.tone(630 * p, 0.16, 0.08 * v, 'square', 0.8, t + 0.14); break; case 'dino': this.tone(210 * p, 0.42, 0.26 * v, 'sawtooth', 0.5, t); this.burst(500, 0.8, 0.36, 0.2 * v, 'bandpass', 0.5, t); break;
+      case 'doll': this.tone(660 * p, 0.16, 0.16 * v, 'triangle', 1.08, t); this.tone(523 * p, 0.24, 0.16 * v, 'triangle', 0.95, t + 0.19); break; case 'bear': this.tone(170 * p, 0.34, 0.26 * v, 'triangle', 0.8, t); this.tone(255 * p, 0.3, 0.1 * v, 'sawtooth', 0.8, t); break;
+      case 'balloon': this.tone(760 * p, 0.12, 0.14 * v, 'sawtooth', 1.7, t); this.tone(1200 * p, 0.09, 0.1 * v, 'sawtooth', 0.6, t + 0.12); break; case 'octopus': for (let i = 0; i < 4; i++) this.tone((300 + i * 130) * p, 0.07, 0.17 * v, 'sine', 1.7, t + i * 0.075); break;
+      case 'duckling': for (const w of [0, 0.13, 0.25]) this.tone(1500 * p, 0.07, 0.11 * v, 'triangle', 1.3, t + w); break; case 'duck': if (!this.rec.fx('quack', 0.45 * v)) this.tone(350 * p, 0.14, 0.14 * v, 'sawtooth', 0.72, t); break; case 'puff': this.burst(900, 0.6, 0.22, 0.2 * v, 'bandpass', 0.4, t); break;
+    }
   }
 
   // ---------- guitar ----------

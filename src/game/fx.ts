@@ -68,6 +68,8 @@ class Effects {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const out = { t, w, h }; this.tex.set(key, out); return out;
   }
+  /** Paint and footprints do not shine after dark. */
+  dim(k: number) { for (const m of [this.marks, this.prints]) (m.material as THREE.MeshBasicMaterial).color.setRGB(1 - k * 0.68, 1 - k * 0.62, 1 - k * 0.36); }
   get ambientCount() { return this.bubbles.filter(b => b.ambient && b.age < b.life).length; }
   say(at: THREE.Object3D, h: number, text: string, opt: { life?: number; size?: number; bg?: string; fg?: string; ambient?: boolean } = {}) {
     text = tr(text);

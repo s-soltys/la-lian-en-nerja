@@ -4,7 +4,7 @@ import { G, RAPIER, STEP, ray, world } from '../core/physics';
 import { audio } from '../core/audio';
 import { fx } from '../game/fx';
 import type { Prop } from '../world/props';
-import { PL } from '../core/level';
+import { PL, TOY, TRAIN } from '../core/level';
 import { snowAt } from '../world/ziemia';
 import { heightAt, waterAt } from '../world/terrain';
 import { Rig, type LookId } from './person';
@@ -26,11 +26,12 @@ export abstract class Actor {
     this.col = world.createCollider(RAPIER.ColliderDesc.capsule(this.half, r).setMass(mass).setFriction(0).setRestitution(0).setCollisionGroups(G.actor), this.body);
     this.rig.onStep = () => { if (!this.grounded) return; this.tread(); audio.step(this.wading > 0.05); if (this.wading > 0.05) fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.05); else if (this.rig.speed > 3.4) fx.dust(this.pos.x, this.pos.y, this.pos.z, 2); };
   }
-  private foot = 1; private wetTill = 0; private ink: { c: number; left: number } | null = null;
+  private foot = 1; private wetTill = 0; private ink: { c: number; left: number } | null = null; /** Told about every painted footprint. */ onPrint: ((x: number, z: number, yaw: number, c: number) => void) | null = null;
+  /** Step into paint. */ dip(c: number, left = 14) { this.ink = { c, left }; }
   /** Sand, water and paint all leave tracks. */
   private tread() {
     const { x, y, z } = this.pos, g = heightAt(x, z); if (this.wading > 0.05) { this.wetTill = this.t + 7; this.ink = null; return; } if (y > g + 0.12) return; this.foot = -this.foot; const px = x + Math.cos(this.yaw) * 0.09 * this.foot, pz = z - Math.sin(this.yaw) * 0.09 * this.foot;
-    const c = fx.paintAt(x, z); if (c !== null) this.ink = { c, left: 14 }; if (this.ink) { fx.mark(px, pz, 0.065, 0.11, this.yaw, this.ink.c, 45); if (--this.ink.left <= 0) this.ink = null; } else if (this.t < this.wetTill) fx.print(px, pz, this.yaw, 6); else if (PL ? snowAt(x, z) : g < -3.2 && z > 22) fx.print(px, pz, this.yaw, 18);
+    const c = fx.paintAt(x, z); if (c !== null) this.ink = { c, left: 14 }; if (this.ink) { fx.mark(px, pz, 0.065, 0.11, this.yaw, this.ink.c, 45); this.onPrint?.(px, pz, this.yaw, this.ink.c); if (--this.ink.left <= 0) this.ink = null; } else if (this.t < this.wetTill) fx.print(px, pz, this.yaw, 6); else if (PL ? snowAt(x, z) : TOY || TRAIN ? false : g < -3.2 && z > 22) fx.print(px, pz, this.yaw, 18);
   }
   /** Ghosts are moved by hand: sitting on something, falling into the sea. */
   setGhost(on: boolean) {

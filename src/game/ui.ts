@@ -1,12 +1,12 @@
 import { LANGS, lang, setLang, t, type Key } from '../core/i18n';
-import { LEVEL, goLevel, type Level } from '../core/level';
+import { LEVEL, POL, goLevel, type Level } from '../core/level';
 import { input } from '../core/input';
 import { audio } from '../core/audio';
 import { AREAS, TASKS, type TaskId, type Tasks } from './tasks';
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const NAMES = ['Gaia', 'Elian'];
-const PLACES: [Level, string][] = [['nerja', '🌊 Nerja'], ['pila', '⛄ Piła']];
+const PLACES: [Level, string][] = [['nerja', '🌊 Nerja'], ['zabawki', `🧸 ${POL ? 'Zabawki' : 'Juguetes'}`], ['pila', '⛄ Piła']];
 /** Four face buttons as they sit under a child's thumb, with one lit. */
 const dot = (i: 'up' | 'left' | 'right' | 'down') => `<i class="dots ${i}"><b></b><b></b><b></b><b></b></i>`;
 const WHERE = { ola: 'up', grab: 'left', throw: 'right', jump: 'down' } as const;
@@ -24,7 +24,7 @@ const FS_ICON = [
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M15 20v-5h5M9 20v-5H4"/></svg>'
 ];
 export class UI {
-  state: 'load' | 'title' | 'play' | 'pause' = 'load'; private row = 0; onStart = () => {}; onResume = () => {}; onRestart = () => {}; private queue: TaskId[] = []; private showing = false;
+  state: 'load' | 'title' | 'play' | 'pause' = 'load'; private row = 0; onStart = () => {}; onResume = () => {}; onRestart = () => {}; /** Lets the menu turn day into night. */ night: { day: boolean; skip(): void } | null = null; private queue: TaskId[] = []; private showing = false;
   constructor(private tasks: Tasks) {
     $('#ui').innerHTML = `<div id="flash"></div><div id="tab"></div><div id="note"></div><div id="banner"></div><div id="hints"></div>
       <section id="title"><h1><span></span><em></em></h1><p class="sub"></p><div class="cards"><article id="c0" class="card gaia"></article><article id="c1" class="card elian"></article></div><button id="go"></button><p class="tip"></p><nav class="levels"></nav><nav class="langs"></nav></section>
@@ -59,7 +59,7 @@ export class UI {
   private line(id: TaskId) { const k = TASKS.find(x => x.id === id)!, done = this.tasks.got.has(id), n = k.total && !done ? ` <small>${this.tasks.count[id] ?? 0}/${k.total}</small>` : ''; return `<span class="ic">${k.icon}</span><span class="tx ${done ? 'done' : ''}">${t(k.key as Key)}${n}</span>`; }
   paper() {
     $('#pause h2').textContent = t('todo'); $('#pause ol').innerHTML = AREAS.map(a => `<li class="area"><h3>${t(a.key)}</h3><ul>${a.list.map(k => `<li>${this.line(k.id)}</li>`).join('')}</ul></li>`).join('');
-    const items: [string, () => void][] = [[t('resume'), () => this.onResume()], [`${t('sound')} ${audio.muted ? '🔇' : '🔊'}`, () => { audio.toggleMute(); this.paper(); }], ...(canFull() ? [[`${t('full')} ${isFull() ? '✓' : '⛶'}`, () => toggleFull()] as [string, () => void]] : []), ...(LANGS.length > 1 ? [[{ es: 'Español', pl: 'Polski', en: 'English' }[lang], () => { setLang(LANGS[(LANGS.indexOf(lang) + 1) % 3]); this.words(); this.paper(); }] as [string, () => void]] : []), [`→ ${PLACES.find(p => p[0] !== LEVEL)![1]}`, () => goLevel(PLACES.find(p => p[0] !== LEVEL)![0])], [t('restart'), () => this.onRestart()]];
+    const items: [string, () => void][] = [[t('resume'), () => this.onResume()], [`${t('sound')} ${audio.muted ? '🔇' : '🔊'}`, () => { audio.toggleMute(); this.paper(); }], ...(canFull() ? [[`${t('full')} ${isFull() ? '✓' : '⛶'}`, () => toggleFull()] as [string, () => void]] : []), ...(LANGS.length > 1 ? [[{ es: 'Español', pl: 'Polski', en: 'English' }[lang], () => { setLang(LANGS[(LANGS.indexOf(lang) + 1) % 3]); this.words(); this.paper(); }] as [string, () => void]] : []), ...(this.night ? [[t(this.night.day ? 'night' : 'dawn'), () => { this.night!.skip(); this.onResume(); }] as [string, () => void]] : []), ...PLACES.filter(p => p[0] !== LEVEL).map(p => [`→ ${p[1]}`, () => goLevel(p[0])] as [string, () => void]), [t('restart'), () => this.onRestart()]];
     $('.menu').innerHTML = items.map(([l], i) => `<button class="${i === this.row ? 'on' : ''}">${l}</button>`).join('') + [0, 1].map(i => this.help(i, true)).join('');
     document.querySelectorAll<HTMLElement>('.menu button').forEach((b, i) => (b.onclick = () => { this.row = i; items[i][1](); })); this.pick = items.map(x => x[1]);
   }
@@ -78,7 +78,7 @@ export class UI {
       if (c.some(x => x.hit.throw)) { input.swap(); this.seen = ''; }
       const d = c.some(x => x.hit.down) ? 1 : c.some(x => x.hit.up) ? 2 : 0; if (d) { setLang(LANGS[(LANGS.indexOf(lang) + d) % LANGS.length]); this.words(); }
       // Hold the stick sideways to travel; a nudge is not enough.
-      const lean = c.find((x, i) => input.slots[i] && Math.abs(x.x) > 0.75)?.x ?? 0, side = Math.sign(lean), now = performance.now(); if (side !== this.leaning) { this.leaning = side; this.leanAt = now; } if (side && now - this.leanAt > 700) goLevel(side > 0 ? 'pila' : 'nerja');
+      const lean = c.find((x, i) => input.slots[i] && Math.abs(x.x) > 0.75)?.x ?? 0, side = Math.sign(lean), now = performance.now(); if (side !== this.leaning) { this.leaning = side; this.leanAt = now; } if (side && now - this.leanAt > 700) { const n = PLACES.findIndex(p => p[0] === LEVEL) + side; if (n >= 0 && n < PLACES.length) goLevel(PLACES[n][0]); }
     } else if (this.state === 'pause') {
       const n = this.pick.length || 1, d = c.some(x => x.hit.down) ? 1 : c.some(x => x.hit.up) ? n - 1 : 0; if (d) { this.row = (this.row + d) % n; this.paper(); }
       if (c.some(x => x.hit.menu)) this.onResume(); else if (c.some(x => x.hit.grab || x.hit.jump)) this.pick[this.row]?.();

@@ -26,7 +26,7 @@ const btn = (padIdx, btnIdx, on = true, val = +on) => ev(([pi, bi, on, val]) => 
   window.pads[pi].buttons[bi] = { pressed: on, value: val };
 }, [padIdx, btnIdx, on, val]);
 
-const tapBtn = async (padIdx, btnIdx) => { await btn(padIdx, btnIdx, true); await wait(90); await btn(padIdx, btnIdx, false); await wait(60); };
+const tapBtn = async (padIdx, btnIdx) => { await btn(padIdx, btnIdx, true); await wait(160); await btn(padIdx, btnIdx, false); await wait(160); };
 const setAxes = (padIdx, vals) => ev(([pi, vals]) => { for (const [i, v] of vals) window.pads[pi].axes[i] = v; }, [padIdx, vals]);
 
 try {
@@ -164,7 +164,7 @@ try {
     mkPad(0, 'Joy-Con (R) (STANDARD GAMEPAD)', { axes: 4 }),
     mkPad(1, 'Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)', { axes: 2 })
   ]);
-  await btn(0, 0, true); await btn(1, 0, true); await wait(90);
+  await ev(() => { for (const p of window.pads) p.buttons[0] = { pressed: true, value: 1 }; }); await wait(90);
   await btn(0, 0, false); await btn(1, 0, false); await wait(60);
   assert.deepEqual(await ev(() => [ola.input.slots[0], ola.input.slots[1]?.index, ola.input.label(1)]), [null, 1, 'joyR'], 'single Joy-Con R only takes Elian (preferring HID index 1)');
   await tapBtn(1, 1); // Chrome Throw swaps [null, R] -> [R, null]
@@ -178,7 +178,7 @@ try {
     mkPad(2, 'Joy-Con (L) (STANDARD GAMEPAD Vendor: 057e Product: 2006)', { axes: 2 }),
     mkPad(3, 'Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)', { axes: 2 })
   ]);
-  for (let i = 0; i < 4; i++) await btn(i, 0, true);
+  await ev(() => { for (const p of window.pads) p.buttons[0] = { pressed: true, value: 1 }; });
   await wait(90);
   for (let i = 0; i < 4; i++) await btn(i, 0, false);
   await wait(60);

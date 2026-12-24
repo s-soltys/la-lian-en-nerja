@@ -12,7 +12,15 @@ import { Rig } from '../actors/person';
 import { Player } from '../actors/player';
 import { PAK, has } from '../world/assets';
 import { PilaVillage } from '../world/pila';
-import { PL } from '../core/level';
+import { PL, TOY, TRAIN, here } from '../core/level';
+import { ZabawkiVillage } from '../world/zabawki';
+import { PociagVillage } from '../world/pociag';
+import { START_TOY } from '../world/pokoj';
+import { ToyLand } from './zabawki';
+import { TrainRide } from './pociag';
+import { Night } from './noc';
+import { Travel } from './podroz';
+import type { Extra } from './extra';
 import { BAR, CART, COOP, GOALS, LOFT, LAIR, PICNIC, ROPE, SLEIGH, SPRINKLER, TREE, VALVE, Village } from '../world/map';
 import { buildNav } from '../world/nav';
 import type { News } from '../actors/mind';
@@ -26,32 +34,36 @@ import { Radios } from './radios';
 import { Toys, hoopShot, type Use } from './toys';
 
 /** Outside the children's own front gate, or in their own room. */
-export const START: [number, number][] = PL ? [[6.5, 5.6], [8.1, 6]] : [[0.6, -44.9], [2.6, -44.6]];
+export const START: [number, number][] = here<[number, number][]>([[0.6, -44.9], [2.6, -44.6]], { pila: [[6.5, 5.6], [8.1, 6]], zabawki: START_TOY as [number, number][], pociag: [[0.2, 0.3], [1.6, -0.3]] });
 /** Where everybody gathers for the party. */
-const HUB = PL ? { x: -8, z: 25.6 } : TREE;
+const HUB = here(TREE, { pila: { x: -8, z: 25.6 }, zabawki: { x: 0, z: 2 }, pociag: { x: 0, z: 0 } });
 const V = new THREE.Vector3();
 export class Game {
   time = 0; chased = -99; playing = false; party = false; private partyLeft = 0; private partied = false; readonly focus = new THREE.Vector3(-26, 0, 11); readonly mishYaw = (PAK.town.extra.mish as { ry: number }).ry;
-  readonly village: Village; readonly players: [Player, Player]; readonly npcs: Npc[] = []; readonly dog: Dog; readonly dogs: Dog[]; readonly birds: Bird[] = []; readonly dolphins: Dolphins; readonly baby = new Rig('dafne'); private babyFor = 0; readonly toys: Toys; readonly cats: Cat[]; readonly donkeys: Donkey[]; private deer: Reindeer; readonly tasks = new Tasks(); readonly mischief = new Mischief(this); readonly radios = new Radios(this);
+  readonly village: Village; readonly players: [Player, Player]; readonly npcs: Npc[] = []; readonly dog: Dog | undefined; readonly dogs: Dog[] = []; readonly birds: Bird[] = []; readonly dolphins: Dolphins | null; readonly baby = new Rig('dafne'); private babyFor = 0; readonly toys: Toys; readonly cats: Cat[] = []; readonly donkeys: Donkey[] = []; private deer: Reindeer | null = null; /** What only this world has. */ readonly extras: Extra[] = []; readonly land: ToyLand | null = null; readonly ride: TrainRide | null = null; readonly night: Night; readonly travel: Travel; readonly tasks = new Tasks(); readonly mischief = new Mischief(this); readonly radios = new Radios(this);
   private water: (t: number) => void; private sprinkle = 0; private wheel = 0; private bellSwing = 0; private bellHit = 0; private fixedUses: Use[]; private respawn: { p: Prop; at: number }[] = []; private pins = new Set<Prop>(); private sleighGifts: Prop[]; private delivered = new Set<Prop>(); private cans: Prop[]; private tidyAt = 0; private goalAt = -9; private iceAt = -9;
   onParty: () => void = () => {};
   constructor(readonly scene: THREE.Scene) {
-    fx.init(scene); buildTerrain(scene); this.water = PL ? () => {} : buildWater(scene);
-    this.village = new (PL ? PilaVillage : Village)(scene); this.village.build(); const props = this.village.props;
+    fx.init(scene); buildTerrain(scene); this.water = PL || TOY || TRAIN ? () => {} : buildWater(scene);
+    this.village = new (TOY ? ZabawkiVillage : TRAIN ? PociagVillage : PL ? PilaVillage : Village)(scene); this.village.build(); const props = this.village.props;
     for (const p of props) if (p.pinned) this.pins.add(p);
     this.sleighGifts = props.filter(p => p.def.gift && Math.hypot(p.home.p.x - SLEIGH.x, p.home.p.z - SLEIGH.z) < 2); this.cans = props.filter(p => p.id === 'can');
     buildNav(); this.tasks.onCheer = () => { const p = this.players.filter(q => q.active); if (p.length) setTimeout(() => p[Math.floor(rand(p.length))].cry('bien', 7), 900); };
-    this.players = [new Player(this, 0, ...START[0]), new Player(this, 1, ...START[1])]; this.dolphins = new Dolphins(this); this.toys = new Toys(this, has);
-    for (const c of villagers(this)) this.npcs.push(new Npc(this, c)); this.dogs = DOGS.map(d => new Dog(this, d)); this.dog = this.dogs[0]; this.cats = PL ? [new Cat(this, [4.5, 9.4], 'Frózia', [[4.5, 9.4], [0.5, 15], [-1.1, 4.4], [7.5, 4.6], [-6.5, 14.4], [-14.6, 10], [-8, 27], [19, 36.6], [22, 40], [1, 35]]), new Cat(this, [-31, 10])] : [[-23, 16], [43.4, 24.6], [-3, -20]].map(([x, z]) => new Cat(this, [x, z])); this.donkeys = PL ? [] : [new Donkey(this, [-66.5, -45.2]), new Donkey(this, [71.6, -54.6])]; this.toys.all.push(...this.donkeys); this.deer = new Reindeer(this);
+    this.players = [new Player(this, 0, ...START[0]), new Player(this, 1, ...START[1])]; this.dolphins = PL || TOY || TRAIN ? null : new Dolphins(this); this.toys = new Toys(this, has);
+    for (const c of villagers(this)) this.npcs.push(new Npc(this, c)); if (!TOY && !TRAIN) this.dogs.push(...DOGS.map(d => new Dog(this, d))); this.dog = this.dogs[0]; if (!TOY && !TRAIN) this.cats.push(...(PL ? [new Cat(this, [4.5, 9.4], 'Frózia', [[4.5, 9.4], [0.5, 15], [-1.1, 4.4], [7.5, 4.6], [-6.5, 14.4], [-14.6, 10], [-8, 27], [19, 36.6], [22, 40], [1, 35]]), new Cat(this, [-31, 10])] : [[-23, 16], [43.4, 24.6], [-3, -20]].map(([x, z]) => new Cat(this, [x, z])))); if (!PL && !TOY && !TRAIN) this.donkeys.push(new Donkey(this, [-66.5, -45.2]), new Donkey(this, [71.6, -54.6])); this.toys.all.push(...this.donkeys); if (!TOY && !TRAIN) this.deer = new Reindeer(this);
     // Marta carries the baby everywhere.
-    const arms = this.npcs.find(n => n.id === 'marta')!.rig.crook; this.baby.anim = 'sit'; this.baby.root.position.set(-0.03, -0.12, 0.1); this.baby.root.rotation.set(-0.12, -0.5, 0.12); arms.add(this.baby.root);
+    const arms = this.npcs.find(n => n.id === 'marta')?.rig.crook; this.baby.anim = 'sit'; this.baby.root.position.set(-0.03, -0.12, 0.1); this.baby.root.rotation.set(-0.12, -0.5, 0.12); arms?.add(this.baby.root);
     const flock = (kind: 'pigeon' | 'gull' | 'duck' | 'hen', n: number, x: number, z: number, rx: number, rz: number) => { for (let i = 0; i < n; i++) this.birds.push(new Bird(this, kind, x + rand(-rx, rx), z + rand(-rz, rz))); };
-    if (PL) { flock('pigeon', 14, LOFT.x - 1, LOFT.z + 3.4, 3.4, 1); flock('pigeon', 6, -30, -1, 4, 0.6); flock('hen', 8, COOP.x, COOP.z + 2.7, 3, 1.2); }
+    if (TOY || TRAIN) { /* nobody with feathers */ } else if (PL) { flock('pigeon', 14, LOFT.x - 1, LOFT.z + 3.4, 3.4, 1); flock('pigeon', 6, -30, -1, 4, 0.6); flock('hen', 8, COOP.x, COOP.z + 2.7, 3, 1.2); }
     else { flock('pigeon', 7, -26, 17, 3, 1.4); flock('pigeon', 5, -68, -43, 3, 2); flock('pigeon', 5, 8, -30.6, 5, 1); flock('gull', 4, 16, 33, 9, 1.4); flock('gull', 4, 62, 33, 9, 1.4); flock('gull', 3, BALCON.x, 39, 4, 1); flock('duck', 6, POND.x, POND.z, 3, 2); flock('hen', 7, COOP.x, COOP.z + 2.6, 2.6, 1.2); }
-    this.fixedUses = PL ? [{ x: LOFT.x + 1.7, y: 1.2, z: LOFT.z + 1.7, r: 0.7, use: p => this.release(p) }] : [{ ...VALVE, y: HU + 0.8, use: () => { this.sprinkle = 11; audio.spray(); } }, { ...ROPE, y: 1, use: () => this.ring() }, { ...CART, y: 1.1, r: 0.6, use: p => this.iceCream(p) }];
+    this.fixedUses = TOY || TRAIN ? [] : PL ? [{ x: LOFT.x + 1.7, y: 1.2, z: LOFT.z + 1.7, r: 0.7, use: p => this.release(p) }] : [{ ...VALVE, y: HU + 0.8, use: () => { this.sprinkle = 11; audio.spray(); } }, { ...ROPE, y: 1, use: () => this.ring() }, { ...CART, y: 1.1, r: 0.6, use: p => this.iceCream(p) }];
+    if (TOY) this.extras.push((this.land = new ToyLand(this))); if (TRAIN) this.extras.push((this.ride = new TrainRide(this))); this.extras.push((this.night = new Night(this)), (this.travel = new Travel(this)));
+    if (this.land) for (const p of this.players) p.onPrint = (x, z, yaw, c) => this.land!.tread(p, x, z, yaw, c);
   }
+  /** Where somebody who fell off the train climbs back on. */
+  backAboard(x: number): [number, number, number] { return this.ride?.back(x) ?? [0, 1.2, 0]; }
   get traffic() { return this.toys.traffic; }
-  uses(p: Player) { const out = this.toys.uses(p); for (const u of this.fixedUses) if (p.dist(u.x, u.z) < 3) out.push(u); for (const c of this.cats) if (p.dist(c.pos.x, c.pos.z) < 1.6) out.push({ x: c.pos.x, y: c.pos.y + 0.3, z: c.pos.z, r: 0.55, use: q => c.pet(q) }); return out; }
+  uses(p: Player) { const out = this.toys.uses(p); for (const u of this.fixedUses) if (p.dist(u.x, u.z) < 3) out.push(u); for (const c of this.cats) if (p.dist(c.pos.x, c.pos.z) < 1.6) out.push({ x: c.pos.x, y: c.pos.y + 0.3, z: c.pos.z, r: 0.55, use: q => c.pet(q) }); for (const e of this.extras) e.uses?.(p, out); return out; }
   nearness(p: { x: number; y: number; z: number }) { let n = 0; for (const q of this.players) if (q.active) n = Math.max(n, 1 - q.dist(p.x, p.z) / 24); return clamp(n); }
   /** Whether a spot could be in the picture. */
   seen(p: THREE.Vector3) { return Math.hypot(p.x - this.focus.x, p.z - this.focus.z) < 40; }
@@ -75,7 +87,7 @@ export class Game {
   }
   /** The grab button while carrying something. True if somebody or something took it. */
   accept(p: Player, o: Prop): boolean {
-    if (this.toys.accept(p, o)) return true; const burro = o.def.food && this.donkeys.find(d => p.dist(d.pos.x, d.pos.z) < 2); if (burro) { burro.feed(p, o); return true; } if (o.def.kind === 'drag') return false;
+    if (this.toys.accept(p, o) || this.extras.some(e => e.accept?.(p, o))) return true; const burro = o.def.food && this.donkeys.find(d => p.dist(d.pos.x, d.pos.z) < 2); if (burro) { burro.feed(p, o); return true; } if (o.def.kind === 'drag') return false;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best: Npc | null = null, bd = 1.7;
     for (const n of this.npcs) { const dx = n.pos.x - p.pos.x, dz = n.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d < bd && (d < 0.6 || (dx * s + dz * c) / d > 0.45) && Math.abs(n.pos.y - p.pos.y) < 1.2) { bd = d; best = n; } }
     return best ? best.offer(p, o) : false;
@@ -93,7 +105,7 @@ export class Game {
     for (const n of this.npcs) if (!n.busy && !n.quest && n.dist(p.pos.x, p.pos.z) < 5 && Math.random() < 0.5) n.react([{ anim: Math.random() < 0.5 ? 'dance' : 'clap', for: 1.6, face: p }]);
   }
   /** A loud bang or alarm: birds leave and people turn round. */
-  noise(x: number, z: number, r: number) { for (const b of this.birds) b.scare(x, z, r); for (const n of this.npcs) if (n.dist(x, z) < r) n.startled(x, z); }
+  noise(x: number, z: number, r: number) { for (const e of this.extras) e.noise?.(x, z, r); for (const b of this.birds) b.scare(x, z, r); for (const n of this.npcs) if (n.dist(x, z) < r) n.startled(x, z); }
   alarm(x: number, y: number, z: number) { fx.ring(x, y, z, 4, 0xf5a94e); for (const b of this.birds) b.scare(x, z, 9); this.npcs.find(n => n.id === (PL ? 'zbyszek' : 'agente'))?.inspect(x, z + 3); }
   /** People watch their step for a while after falling over something nobody put there on purpose. */
   private slipped = new WeakMap<object, number>();
@@ -113,7 +125,7 @@ export class Game {
   }
   /** Kicking a trunk shakes the fruit loose; kicking a car wakes its alarm. */
   shake(x: number, z: number) {
-    if (this.toys.bump(x, heightAt(x, z) + 0.6, z)) return true; const R = this.village.roundabout.position; if (Math.hypot(x - R.x, z - R.z) < 1.7) { this.toys.round.kick(4); return true; }
+    if (this.toys.bump(x, heightAt(x, z) + 0.6, z)) return true; const R = this.village.roundabout?.position; if (R && Math.hypot(x - R.x, z - R.z) < 1.7) { this.toys.round.kick(4); return true; }
     const t = this.village.scenery.trees.find(q => Math.hypot(q.x - x, q.z - z) < 0.75); if (!t) return false;
     const y = heightAt(t.x, t.z); for (let i = 0; i < 14; i++) fx.bit(t.x + rand(-1, 1), y + rand(1.8, 2.8), t.z + rand(-1, 1), rand(-0.6, 0.6), 0, rand(-0.6, 0.6), 0x86a35a, 0.05, rand(1, 1.8), 3);
     let n = 0; for (const p of this.village.props) if (p.pinned && n < 3 && Math.hypot(p.pos.x - t.x, p.pos.z - t.z) < 1.5 && p.pos.y > y + 1) { n++; p.unpin(new THREE.Vector3(rand(-1, 1), 0.6, rand(-1, 1))); p.idle = 0; }
@@ -128,14 +140,14 @@ export class Game {
     const o = fast ? p : this.players[p.slot ? 0 : 1]; if (!o.active || (!fast && (Math.abs(this.time - o.askAt) > 0.38 || o.dist(p.pos.x, p.pos.z) > 10))) return false;
     const c = p.pos.clone().add(o.pos).multiplyScalar(0.5); this.megaAt = this.time; for (const q of new Set([p, o])) { audio.ola(q.slot, true); q.spent(4); q.rig.talk = 1.6; fx.say(q.rig.head, 0.75, '¡¡HOLAAAA!!', { life: 1.7, size: 1.6, bg: '#eebf45' }); } audio.boom(); for (const k of [5, 9, 14]) fx.ring(c.x, c.y + 0.05, c.z, k, 0xeebf45);
     for (const q of this.village.props) { const dx = q.pos.x - c.x, dz = q.pos.z - c.z, d = Math.hypot(dx, dz); if (q.holder || q.pinned || d > 6.5 || d < 0.1) continue; const m = q.body.mass(), k = (1 - d / 7) * clamp(7 - m * 0.55, 1, 7) * m; q.body.applyImpulse({ x: (dx / d) * k, y: k * 0.8, z: (dz / d) * k }, true); q.touchedBy = p.slot; q.idle = 0; }
-    if (!PL && c.z > 18) swell.t = 7.5; this.shakeAll(c); this.tasks.done('mega', c); this.carry(p, true, 15); return true;
+    if (!PL && !TOY && !TRAIN && c.z > 18) swell.t = 7.5; this.shakeAll(c); this.tasks.done('mega', c); this.carry(p, true, 15); return true;
   }
   /** An ordinary shout. */
   shout(p: Player) { this.carry(p, false, 6.5); }
-  private carry(p: Player, mega: boolean, r: number) {
+  private carry(p: Player, mega: boolean, r: number) { for (const e of this.extras) e.shout?.(p, r, mega);
     for (const n of this.npcs) { const d = n.dist(p.pos.x, p.pos.z); if (d < r) n.hear(p, d, mega); }
     for (const b of this.birds) b.scare(p.pos.x, p.pos.z, mega ? 14 : 4.6);
-    for (const d of this.dogs) d.hear(p, Math.hypot(d.pos.x - p.pos.x, d.pos.z - p.pos.z)); this.deer.hear(Math.hypot(this.deer.at.x - p.pos.x, this.deer.at.z - p.pos.z)); for (const c of this.cats) c.hear(Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z), p.pos.x, p.pos.z); for (const b of this.donkeys) b.hear(p.dist(b.pos.x, b.pos.z));
+    for (const d of this.dogs) d.hear(p, Math.hypot(d.pos.x - p.pos.x, d.pos.z - p.pos.z)); if (this.deer) this.deer.hear(Math.hypot(this.deer.at.x - p.pos.x, this.deer.at.z - p.pos.z)); for (const c of this.cats) c.hear(Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z), p.pos.x, p.pos.z); for (const b of this.donkeys) b.hear(p.dist(b.pos.x, b.pos.z));
   }
   /** What a child would call out right here and now. */
   words(p: Player): [kind: string, exact?: string] {
@@ -144,7 +156,7 @@ export class Game {
     if (p.wild) return maybe(both ? 0.62 : 0.25) ? ['mira'] : ['yuju'];
     if (both && o.wild && !p.ride && maybe(0.5)) return ['sube', '¡Ahora yo, ahora yo!'];
     if (this.donkeys.some(b => b.who === p)) return ['burro'];
-    const marta = this.npcs.find(n => n.id === 'marta')!; if (near(marta.pos, 4) && Math.abs(marta.pos.y - p.pos.y) < 2) return ['bebe'];
+    const marta = this.npcs.find(n => n.id === 'marta'); if (marta && near(marta.pos, 4) && Math.abs(marta.pos.y - p.pos.y) < 2) return ['bebe'];
     const who = this.npcs.filter(n => n.id !== 'refunfuno' && Math.abs(n.pos.y - p.pos.y) < 1.5).sort((a, b) => p.dist(a.pos.x, a.pos.z) - p.dist(b.pos.x, b.pos.z))[0], d = who ? p.dist(who.pos.x, who.pos.z) : 99;
     if (d < 2.4 && Math.abs(Math.atan2(Math.sin(Math.atan2(p.pos.x - who.pos.x, p.pos.z - who.pos.z) - who.yaw), Math.cos(Math.atan2(p.pos.x - who.pos.x, p.pos.z - who.pos.z) - who.yaw))) > 1.9 && !who.busy) return ['bu'];
     if (d < 6 && (!who.greeted || maybe(0.7))) return ['ola'];
@@ -170,7 +182,7 @@ export class Game {
   fixed() {
     this.time += STEP; const t = this.time;
     for (const p of this.players) p.fixed(input.state[p.slot]);
-    for (const n of this.npcs) n.fixed(); for (const d of this.dogs) d.fixed(); for (const c of this.cats) c.fixed(); for (const b of this.donkeys) b.fixed(); this.toys.fixed(); this.mischief.fixed(); this.marvel();
+    for (const n of this.npcs) n.fixed(); for (const d of this.dogs) d.fixed(); for (const c of this.cats) c.fixed(); for (const b of this.donkeys) b.fixed(); this.toys.fixed(); for (const e of this.extras) e.fixed(); this.mischief.fixed(); this.marvel();
     if (swell.t > 0) { swell.t = Math.max(0, swell.t - STEP); swell.v = Math.sin((swell.t / 7.5) * Math.PI) ** 2 * 0.62; } else swell.v = 0;
     world.step();
     for (const p of this.players) if (p.active) { p.settle(t); p.rescue(t); } for (const n of this.npcs) n.settle(t);
@@ -240,7 +252,7 @@ export class Game {
     for (const p of this.village.props) p.show(alpha);
     for (const s of this.village.swingers) { const p = s.body.translation(), q = s.body.rotation(); s.mesh.position.set(p.x, p.y, p.z); s.mesh.quaternion.set(q.x, q.y, q.z, q.w); }
     for (const p of this.players) p.frame(dt, alpha); for (const n of this.npcs) n.frame(dt, alpha);
-    for (const d of this.dogs) d.frame(dt); for (const c of this.cats) c.frame(dt); for (const b of this.donkeys) b.frame(dt); this.deer.frame(dt); for (const b of this.birds) b.frame(dt); this.dolphins.frame(dt); if (this.babyFor > 0 && (this.babyFor -= dt) <= 0) { this.baby.anim = 'sit'; this.baby.mood = null; } this.baby.update(dt); this.toys.frame(dt);
+    for (const d of this.dogs) d.frame(dt); for (const c of this.cats) c.frame(dt); for (const b of this.donkeys) b.frame(dt); this.deer?.frame(dt); for (const b of this.birds) b.frame(dt); this.dolphins?.frame(dt); if (this.babyFor > 0 && (this.babyFor -= dt) <= 0) { this.baby.anim = 'sit'; this.baby.mood = null; } this.baby.update(dt); this.toys.frame(dt); for (const e of this.extras) e.frame(dt);
     // A broom in a child's hands really sweeps.
     for (const p of this.players) if (p.active && p.held?.id === 'broom' && p.rig.speed > 1) fx.clean(p.pos.x + Math.sin(p.yaw) * 0.6, p.pos.z + Math.cos(p.yaw) * 0.6, 0.6);
     // Fountain, sprinkler and bell.
@@ -253,7 +265,7 @@ export class Game {
     this.bellSwing = damp(this.bellSwing, 0, 0.9, dt); if (this.village.bell) this.village.bell.rotation.z = Math.sin((t - this.bellHit) * 6) * this.bellSwing * 0.8;
     if (this.party && Math.random() < dt * 5) fx.confetti(HUB.x + rand(-6, 6), rand(3, 6), HUB.z + rand(1, 7), 14);
     fx.update(dt);
-    const sea = PL ? 0 : Math.max(...this.players.map(p => (p.active ? clamp((p.pos.z - 8) / 22) : 0))); this.radios.frame(dt); this.mischief.frame(); const on = this.players.find(p => p.active && p.ride instanceof Board && (p.ride.prop.id === 'skateboard' || p.ride.prop.id === 'scooter') && p.grounded); audio.ambience(sea, this.nearness(BAR) ** 2.4, this.radios.level, this.radios.near?.song ?? null, on ? clamp((on.ride as Board).v / 8) : 0);
+    const sea = PL || TOY || TRAIN ? 0 : Math.max(...this.players.map(p => (p.active ? clamp((p.pos.z - 8) / 22) : 0))); this.radios.frame(dt); this.mischief.frame(); const on = this.players.find(p => p.active && p.ride instanceof Board && (p.ride.prop.id === 'skateboard' || p.ride.prop.id === 'scooter') && p.grounded); audio.ambience(sea, this.nearness(BAR) ** 2.4, this.radios.level, this.radios.near?.song ?? null, on ? clamp((on.ride as Board).v / 8) : 0);
     audio.mood = this.party ? 2 : t - this.chased < 1.2 ? 1 : 0; audio.tick();
   }
 }
