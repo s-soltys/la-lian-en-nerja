@@ -114,6 +114,36 @@ try {
   const afterItem = await page.evaluate(() => ({ s0: kart.world.racers[0].speed, spun: kart.world.racers.slice(1).some(r => r.spinTime > 0) }));
   assert.ok(afterItem.s0 > 20 && afterItem.spun, `MEGA HOLA boosted P1 (${afterItem.s0.toFixed(1)}) and hit nearby rivals`);
 
+  // 4b. Mathematical steering invariants: zero pull, pure-pursuit smart-steer edge recovery, crisp left/right response!
+  const steerCheck = await page.evaluate(() => {
+    const tr = kart.world.track;
+    const mkC = (x = 0) => ({ x, y: 0, jump: false, grab: false, ola: false, throw: false, menu: false, hit: { up: false, down: false, left: false, right: false, jump: false, grab: false, ola: false, throw: false, menu: false } });
+    const run = (startLat, steerX, ticks) => {
+      kart.world.smartSteer = true;
+      kart.world.loadStage(0, [{ driverIdx: 0, kartIdx: 0, humanSlot: 0, autoGas: true }, { driverIdx: 1, kartIdx: 1, humanSlot: -1, autoGas: true }, { driverIdx: 2, kartIdx: 2, humanSlot: -1, autoGas: true }, { driverIdx: 3, kartIdx: 3, humanSlot: -1, autoGas: true }], false);
+      kart.world.phase = 'race'; kart.world.raceTime = 2;
+      const r = kart.world.racers[0];
+      const ref = kart.world.track.sampleAt(0);
+      r.x = ref.p.x + ref.right.x * startLat;
+      r.z = ref.p.z + ref.right.z * startLat;
+      r.y = ref.p.y; r.yaw = ref.yaw; r.speed = 18; r.trackIdx = ref.idx;
+      for (let i = 0; i < ticks; i++) kart.world.fixed([mkC(steerX), mkC(0)]);
+      return +r.trackLat.toFixed(2);
+    };
+    return {
+      straight: run(0, 0, 90),
+      recoverRight: run(5.8, 0, 90),
+      recoverLeft: run(-5.8, 0, 90),
+      turnLeft: run(0, -1, 45),
+      turnRight: run(0, 1, 45)
+    };
+  });
+  assert.ok(Math.abs(steerCheck.straight) < 1.2, `Hands-off straight drive must stay centered, got lat=${steerCheck.straight}`);
+  assert.ok(steerCheck.recoverRight < 4.5, `Smart-steer must pull RIGHT edge (5.8) inward, got lat=${steerCheck.recoverRight}`);
+  assert.ok(steerCheck.recoverLeft > -4.5, `Smart-steer must pull LEFT edge (-5.8) inward, got lat=${steerCheck.recoverLeft}`);
+  assert.ok(steerCheck.turnLeft < -1.5, `Left input (-1) must turn LEFT (lat < -1.5), got lat=${steerCheck.turnLeft}`);
+  assert.ok(steerCheck.turnRight > 1.5, `Right input (+1) must turn RIGHT (lat > 1.5), got lat=${steerCheck.turnRight}`);
+
   // 5. Never-out-of-bounds autonomous steering stress test across ALL 6 stages + stage screenshots
   for (let s = 0; s < 6; s++) {
     const check = await page.evaluate(idx => {

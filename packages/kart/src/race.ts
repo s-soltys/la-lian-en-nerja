@@ -626,7 +626,7 @@ export class RaceWorld {
     }
 
     const baseTop = 21.8 + r.kart.stats.speed * 1.15;
-    const baseTurn = 2.15 + r.kart.stats.turn * 0.2;
+    const baseTurn = 1.75 + r.kart.stats.turn * 0.16;
     const baseBoost = 1.0 + r.kart.stats.boost * 0.07;
 
     let aiPace = 1.0;
@@ -719,20 +719,29 @@ export class RaceWorld {
         }
       }
 
-      // Upgraded kid-friendly Smart Steering (keeps kids cleanly around curves while allowing item/shortcut aiming!)
+      // Pure-pursuit Smart Steering (mathematically aligned with computeAI — never fights player or pulls into walls!)
       if (c && this.smartSteer && !r.finished) {
-        const edge = this.stage.halfWidth * 0.42;
-        const hardEdge = this.stage.halfWidth * 0.82;
-        const aheadRef = this.track.sampleAt(proj.s + 14);
-        const headingErr = angDiff(r.yaw, aheadRef.yaw);
-        if (Math.abs(proj.lat) > edge || Math.abs(headingErr) > 0.55) {
-          const safeCenter = inShortcut ? proj.lat : 0;
-          const toCenter = clamp((safeCenter - proj.lat) / (this.stage.halfWidth * 0.9), -1, 1);
-          const guide = clamp(headingErr * 0.9 + toCenter * 0.85, -1, 1);
-          const edgeBlend = clamp((Math.abs(proj.lat) - edge) / (hardEdge - edge + 0.6), 0, 1);
-          const turnBlend = clamp((Math.abs(headingErr) - 0.5) / 0.8, 0, 0.75);
-          const blend = inShortcut ? turnBlend * 0.45 : Math.max(edgeBlend * 0.68, turnBlend * 0.55);
-          steerIn = steerIn * (1 - blend * 0.62) + guide * blend;
+        const edge = this.stage.halfWidth * 0.76;
+        const aimRef = this.track.sampleAt(proj.s + 14);
+        const targetLat = inShortcut
+          ? proj.lat
+          : clamp(proj.lat * 0.35, -this.stage.halfWidth * 0.55, this.stage.halfWidth * 0.55);
+        const tx = aimRef.p.x + aimRef.right.x * targetLat;
+        const tz = aimRef.p.z + aimRef.right.z * targetLat;
+        const wantYaw = Math.atan2(tx - r.x, tz - r.z);
+        const guide = clamp(angDiff(r.yaw, wantYaw) * 1.65, -1, 1);
+        const headingErr = Math.abs(angDiff(r.yaw, aimRef.yaw));
+
+        const nearEdge = Math.abs(proj.lat) > edge;
+        const handsOff = Math.abs(steerIn) < 0.08;
+        const playerAgrees = Math.sign(steerIn) === Math.sign(guide);
+
+        if (nearEdge && !playerAgrees) {
+          const edgeBlend = clamp((Math.abs(proj.lat) - edge) / (this.stage.halfWidth * 0.32), 0, 0.55);
+          steerIn = steerIn * (1 - edgeBlend) + guide * edgeBlend;
+        } else if (handsOff && headingErr > 0.45) {
+          const turnBlend = clamp((headingErr - 0.45) / 0.85, 0, 0.55);
+          steerIn = steerIn * (1 - turnBlend) + guide * turnBlend;
         }
       }
 
@@ -740,7 +749,8 @@ export class RaceWorld {
       const targetSteer = r.driftDir !== 0
         ? r.driftDir * 0.82 + steerIn * 0.48
         : steerIn;
-      r.steer = damp(r.steer, targetSteer, 8.5 * grip + 2.5, STEP);
+      const steerRate = Math.abs(targetSteer) < 0.05 ? 16 : (9.5 * grip + 2.5);
+      r.steer = damp(r.steer, targetSteer, steerRate, STEP);
 
       if (brakeIn) {
         if (r.speed > 0.5) r.speed = damp(r.speed, 0, 5.5, STEP);
@@ -778,10 +788,16 @@ export class RaceWorld {
       const clampedLat = after.lat < -leftLimit ? -leftLimit : rightLimit;
       r.x = after.center.x + after.right.x * clampedLat;
       r.z = after.center.z + after.right.z * clampedLat;
-      // Rubbery deflection: keep kids gliding fast along the barrier, never stuck!
+      // Clean rubbery wall glance: never stay pointed into the barrier!
       let diff = angDiff(after.yaw, r.yaw);
-      diff = clamp(diff, -0.82, 0.82);
-      r.yaw = after.yaw + diff * 0.72;
+      if (clampedLat < 0) {
+        if (diff > -0.04) diff = -0.04;
+        else diff = Math.max(diff, -0.82);
+      } else {
+        if (diff < 0.04) diff = 0.04;
+        else diff = Math.min(diff, 0.82);
+      }
+      r.yaw = after.yaw + diff;
       if (r.speed > 5) r.speed = Math.max(r.speed * 0.88, Math.min(r.speed, 14));
       r.trackLat = clampedLat;
       r.squashV = -1.6;

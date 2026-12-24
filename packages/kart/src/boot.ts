@@ -150,14 +150,29 @@ export async function bootKart() {
     }
   };
 
-  let last = performance.now(), acc = 0;
+  let last = performance.now(), acc = 0, prevArrowUp = false;
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
 
-    const allowJoin = !ui.paused && (world.phase === 'lobby' || world.phase === 'countdown');
+    const allowJoin = !ui.paused && world.phase === 'lobby';
     input.update(allowJoin);
+    // Allow 1P keyboard players to steer seamlessly with either A/D or Arrow keys without spawning a ghost P2!
+    if (!ui.paused && (world.phase === 'race' || world.phase === 'countdown') && !ui.showTwoPlayers && input.slots[0]?.type === 'keys' && !input.slots[1]) {
+      const c0 = input.state[0];
+      const arrowX = (input.down.has('ArrowRight') ? 1 : 0) - (input.down.has('ArrowLeft') ? 1 : 0);
+      if (arrowX !== 0 && c0.x === 0) c0.x = arrowX;
+      if (input.down.has('ArrowDown')) c0.grab = true;
+      const arrowUp = input.down.has('ArrowUp');
+      if (arrowUp) {
+        c0.ola = true;
+        if (!prevArrowUp) c0.hit.ola = true;
+      }
+      prevArrowUp = arrowUp;
+    } else {
+      prevArrowUp = input.down.has('ArrowUp');
+    }
     if (!audio.awake && input.state.some(c => c.hit.grab || c.hit.ola || c.hit.jump)) wake();
 
     const wasPaused = ui.paused;

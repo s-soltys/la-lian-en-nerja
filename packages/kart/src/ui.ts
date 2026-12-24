@@ -526,7 +526,7 @@ export class KartUI {
       const lbl = input.label(r.humanSlot);
       const isKeys = lbl === 'keys1' || lbl === 'keys2';
       const chips = isKeys
-        ? `${lbl === 'keys1' ? 'A/D' : '←/→'} · ${lbl === 'keys1' ? 'H' : 'L'} ⚡ · ${lbl === 'keys1' ? 'G' : 'K'} 🦘`
+        ? `${lbl === 'keys1' ? (split ? 'A/D' : 'A/D · ←/→') : '←/→'} · ${lbl === 'keys1' ? 'H' : 'L'} ⚡ · ${lbl === 'keys1' ? 'G' : 'K'} 🦘`
         : '🕹️ · ▲ ⚡ · ▼ 🦘';
 
       pane.innerHTML = `
@@ -769,7 +769,7 @@ export class KartUI {
       }
       if (turnEl) {
         if (!r.finished && r.sharpTurnDir !== 0) {
-          turnEl.textContent = r.sharpTurnDir < 0 ? '↪' : '↩';
+          turnEl.textContent = r.sharpTurnDir < 0 ? '↩' : '↪';
           turnEl.classList.add('show');
         } else {
           turnEl.classList.remove('show');
