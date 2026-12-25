@@ -281,13 +281,32 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   box-shadow: 0 4px 0 #b98632;
 }
 
-/* Step 3: 2x3 Photo Thumbnail Stage Grid */
+/* Step 3: race pace and track */
+[data-step="stage"] #k-lobby { overflow-y: auto; gap: 10px; }
+.k-pace {
+  display: flex;
+  padding: 5px;
+  border-radius: 99px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 rgba(35, 28, 42, 0.28);
+  margin-bottom: 5px;
+}
+.k-pace button {
+  border-radius: 99px;
+  padding: 6px clamp(8px, 1.5vw, 22px);
+  font-size: clamp(14px, 2vw, 20px);
+  min-height: 40px;
+  line-height: 1.15;
+}
+.k-pace small { white-space: nowrap; }
+.k-pace [aria-pressed="true"] { background: var(--sun); }
+
 .k-photo-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
-  max-width: 960px;
+  max-width: min(960px, calc((100vh - 300px) * 2.6));
 }
 .k-photo {
   position: relative;
@@ -745,7 +764,7 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 @media (max-width: 780px) {
   .k-driver-row, .k-kart-row { flex-direction: column; align-items: center; }
   .k-avatars { gap: 6px; }
-  .k-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: min(100%, max(320px, 100vh - 300px)); }
   .k-ctrl-tip { display: none; }
 }
 
@@ -778,4 +797,11 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   .k-touch-item { width: 68px; height: 68px; font-size: 28px; }
   .k-touch-l { left: 10px; bottom: 52px; gap: 8px; }
   .k-touch-r { right: 10px; bottom: 52px; gap: 8px; }
+}
+
+@media (max-height: 580px) and (orientation: landscape) {
+  [data-step="stage"] .k-step-title { display: none; }
+  [data-step="stage"] #k-dock { gap: 8px; }
+  .k-photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: max(390px, (100vh - 250px) * 3); }
+  .k-photo-lbl { font-size: 13px; padding: 8px 4px 3px; }
 }

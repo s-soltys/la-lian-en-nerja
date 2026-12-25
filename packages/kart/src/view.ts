@@ -95,6 +95,7 @@ export class KartView {
   }
 
   punch(slot: 0 | 1, strength: number) {
+    if (this.world.gentle) return;
     this.chase[slot].punch = Math.max(this.chase[slot].punch, clamp(strength, 0.2, 1.0));
   }
 
@@ -111,7 +112,7 @@ export class KartView {
 
   /** Locked-offset polar chase camera anchored strictly to interpolated (visX, visY, visZ, visYaw) — zero lag oscillation! */
   private aimChase(cam: THREE.PerspectiveCamera, st: ChaseState, r: Racer, dt: number, split: boolean) {
-    const boostOn = r.boostTime > 0 || r.starTime > 0;
+    const boostOn = !this.world.gentle && (r.boostTime > 0 || r.starTime > 0);
     const speedFrac = clamp(Math.abs(r.speed) / 26, 0, 1.25);
     const baseFov = split ? 61 : 56;
     const targetFov = baseFov + speedFrac * 6 + (boostOn ? 8 : 0) + st.punch * 5;
@@ -154,7 +155,7 @@ export class KartView {
       ? 2.5
       : (split ? 3.1 : 2.9) + (r.grounded ? 0 : 0.35) + cdEase * 3.2;
     let wantLat = r.finished ? 0 : clamp(-r.steer * 0.55 - r.driftDir * 0.35, -0.75, 0.75);
-    const wantRoll = (r.finished || inTunnel) ? 0 : clamp(-r.steer * 0.028, -0.035, 0.035);
+    const wantRoll = (this.world.gentle || r.finished || inTunnel) ? 0 : clamp(-r.steer * 0.028, -0.035, 0.035);
 
     if (inTunnel) {
       wantDist = Math.min(wantDist, split ? 5.05 : 4.7);

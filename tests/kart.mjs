@@ -86,6 +86,14 @@ try {
   assert.equal(await page.evaluate(() => document.querySelectorAll('.k-photo').length), 6, '2x3 stage photo grid renders 6 cards');
   await page.screenshot({ path: '.shots/kart-step-stage.png' });
 
+  assert.equal(await page.locator('[data-pace="gentle"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => kart.world.laps), 2);
+  await tap(14); // Jump switches pace on the track screen
+  assert.equal(await page.evaluate(() => kart.world.pace), 'classic');
+  await page.locator('[data-pace="gentle"]').click();
+  assert.equal(await page.evaluate(() => kart.world.pace), 'gentle');
+  await page.locator('[data-pace="classic"]').click();
+
   // 4. Start a 2P split-screen Grand Prix race and verify countdown starts at 3 (NEVER 4!)
   await page.evaluate(() => { kart.ui.cupMode = true; kart.ui.onStartRace(); });
   await page.waitForTimeout(120);
@@ -93,6 +101,8 @@ try {
   assert.equal(firstCount, '3', `Countdown must start at 3, got "${firstCount}"`);
   assert.equal(await page.evaluate(() => document.querySelector('#k-hud')?.classList.contains('split')), true, '2P split screen HUD active');
   assert.equal(await page.evaluate(() => kart.world.racers.length), 4, 'All 4 family characters on track');
+
+  assert.match(await page.locator('#kh0 [data-f="lap"]').innerText(), /1\/3/);
 
   // Wait for countdown & check auto-gas cruising + KartSound active
   await page.waitForTimeout(3600);
@@ -212,8 +222,78 @@ try {
   await page.waitForTimeout(350);
   await page.screenshot({ path: '.shots/kart-podium.png' });
 
+  // 7. Gentle mode gives a solo player time to steer, brake and recover.
+  await page.evaluate(() => {
+    kart.ui.onBackLobby();
+    kart.ui.toggleAutoGas(0);
+  });
+  await page.locator('[data-pace="gentle"]').click();
+  const handling = await page.evaluate(() => {
+    const { world } = kart;
+    world.loadStage(0, [{ driverIdx: 0, kartIdx: 0, humanSlot: 0, autoGas: true }], false);
+    world.phase = 'race';
+    const p = world.racers[0];
+    const drive = (ticks, x = 0, grab = false) => {
+      const c = { x, grab, hit: {} };
+      for (let t = 0; t < ticks; t++) world.fixed([c, c]);
+    };
+    drive(30);
+    const launch = p.speed;
+    drive(65, -1);
+    const left = p.trackLat;
+    drive(100, 1);
+    const right = p.trackLat;
+    drive(120, 0, true);
+    const stopped = p.speed;
+    p.autoGas = false;
+    drive(150);
+    const idle = p.speed;
+    p.autoGas = true;
+    p.starTime = p.boostTime = 3;
+    p.boostPower = 11.8;
+    drive(90);
+    const boosted = p.speed;
+    kart.ui.onBackLobby();
+    return { launch, left, right, stopped, idle, boosted };
+  });
+  assert.ok(handling.launch > 5 && handling.launch < 10, JSON.stringify(handling));
+  assert.ok(handling.left < -2 && handling.right > 2, JSON.stringify(handling));
+  assert.ok(Math.abs(handling.stopped) < 0.1 && Math.abs(handling.idle) < 0.1, JSON.stringify(handling));
+  assert.ok(handling.boosted > 12 && handling.boosted < 22, JSON.stringify(handling));
+
+  // 8. Both children can finish every Gentle course with only auto-gas and smart steering.
+  await page.locator('#k-cup').click();
+  assert.match(await page.locator('#kh1 [data-f="lap"]').innerText(), /1\/2/);
+  for (let stage = 0; stage < 6; stage++) {
+    const stats = await page.evaluate(idx => {
+      const { world, ui } = kart;
+      if (idx > 0) ui.onNextCupStage();
+      const neutral = { x: 0, hit: {} };
+      const controls = [neutral, neutral];
+      while (world.phase === 'countdown') world.fixed(controls);
+      let peak = 0, maxLat = 0, rescued = false;
+      const players = world.racers.slice(0, 2);
+      for (let t = 0; t < 120 * 60 && world.phase === 'race'; t++) {
+        world.fixed(controls);
+        for (const r of world.racers) peak = Math.max(peak, r.speed);
+        for (const r of players) {
+          if (r.finished) continue;
+          maxLat = Math.max(maxLat, Math.abs(r.trackLat));
+          rescued ||= r.rescueFx > 0;
+        }
+      }
+      return { stage: world.stage.id, peak, maxLat, rescued, time: world.raceTime,
+        laps: players.map(r => r.lap), phase: world.phase };
+    }, stage);
+    assert.ok(stats.maxLat < 5.5, JSON.stringify(stats));
+    assert.equal(stats.phase, 'finish', JSON.stringify(stats));
+    assert.deepEqual(stats.laps, [2, 2]);
+    assert.equal(stats.rescued, false, stats.stage);
+    assert.ok(stats.peak < 24, `${stats.stage} peak speed ${stats.peak}`);
+  }
+
   assert.deepEqual(errors, [], `Zero errors/warnings: ${errors.join('; ')}`);
-  console.log('hub + kart ok — 3-step selector, countdown=3, never-out-of-bounds on 6 stages, KartSound, Joy-Con 2P split screen, items, pause & 3D podium verified');
+  console.log('hub + kart ok — 3-step selector, countdown=3, never-out-of-bounds on 6 stages, KartSound, Joy-Con 2P split screen, items, pause, 3D podium, Gentle handling and six assisted 2P finishes verified');
 } finally {
   await browser.close();
   server.close();

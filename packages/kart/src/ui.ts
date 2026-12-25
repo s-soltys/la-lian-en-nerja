@@ -2,7 +2,7 @@ import { audio } from '@kids/core/audio';
 import { input } from '@kids/core/input';
 import { ASSET_BASE, goHub } from '@kids/core/paths';
 import { KART_LANGS, kartLang, kt, setKartLang, type KartKey } from './i18n';
-import { ITEM_ICON, LAPS, type RaceWorld, type RacerConfig } from './race';
+import { ITEM_ICON, LAPS, type RacePace, type RaceWorld, type RacerConfig } from './race';
 import { DRIVERS, KARTS, kartName, type DriverId } from './roster';
 import { STAGES, stageName } from './tracks';
 import type { LobbyStep } from './view';
@@ -490,6 +490,14 @@ export class KartUI {
     });
   }
 
+  private selectPace(pace: RacePace) {
+    this.world.pace = pace;
+    document.querySelectorAll<HTMLButtonElement>('[data-pace]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.pace === pace));
+    });
+    audio.grab();
+  }
+
   private renderLobby(force = false) {
     const sig = [
       this.step, this.showTwoPlayers, input.label(0), input.label(1), kartLang, this.cupMode, this.stageIdx,
@@ -585,6 +593,13 @@ export class KartUI {
     } else {
       titleEl.textContent = kt('pickStage');
       dock.innerHTML = `
+        <div class="k-pace" role="group" aria-label="${kt('pace')}">
+          ${(['gentle', 'classic'] as const).map(pace => `
+            <button data-pace="${pace}" aria-pressed="${this.world.pace === pace}">
+              ${pace === 'gentle' ? '🐢' : '🐇'} ${kt(pace)} <small>· ${LAPS[pace]} ${kt('laps')}</small>
+            </button>
+          `).join('')}
+        </div>
         <div class="k-photo-grid">
           ${STAGES.map((st, i) => `
             <button class="k-photo ${!this.cupMode && i === this.stageIdx ? 'on' : ''}" data-st="${i}" style="--st:${st.color}">
@@ -599,6 +614,9 @@ export class KartUI {
           <button class="k-big-go" id="k-go">🏁 ${kt('ready')}</button>
         </div>
       `;
+      dock.querySelectorAll<HTMLButtonElement>('[data-pace]').forEach(b => {
+        b.onclick = () => this.selectPace(b.dataset.pace as RacePace);
+      });
       dock.querySelectorAll<HTMLElement>('[data-st]').forEach(b => {
         b.onclick = () => {
           this.cupMode = false;
@@ -641,7 +659,7 @@ export class KartUI {
           <div class="k-item-slot" data-f="item"><span>?</span><small></small></div>
           <div class="k-lap-box" style="--accent:${r.driver.color}">
             <strong>${r.driver.name}</strong>
-            <span data-f="lap">${kt('lap')} 1/${LAPS}</span>
+            <span data-f="lap">${kt('lap')} 1/${this.world.laps}</span>
           </div>
         </div>
         <div class="k-turn-warn" data-f="turn"></div>
@@ -773,6 +791,7 @@ export class KartUI {
           if (x.hit.throw) { this.setStep('driver'); return; }
           if (x.hit.grab) { this.setStep('stage'); return; }
         } else {
+          if (x.hit.jump) { this.selectPace(this.world.gentle ? 'classic' : 'gentle'); return; }
           if (x.hit.left || x.hit.up) { this.cupMode = false; this.selectStage(this.stageIdx - 1); }
           else if (x.hit.right || x.hit.down) { this.cupMode = false; this.selectStage(this.stageIdx + 1); }
           if (x.hit.throw) { this.setStep('kart'); return; }
@@ -839,7 +858,7 @@ export class KartUI {
         posEl.dataset.p = String(r.place);
         posEl.classList.toggle('pop', this.rankPopTimer[idx] > 0);
       }
-      if (lapEl) lapEl.textContent = `${kt('lap')} ${Math.min(LAPS, r.lap)}/${LAPS}`;
+      if (lapEl) lapEl.textContent = `${kt('lap')} ${r.lap}/${this.world.laps}`;
       if (itemEl) {
         const iconSpan = itemEl.querySelector('span')!;
         const nameSmall = itemEl.querySelector('small')!;
@@ -870,7 +889,7 @@ export class KartUI {
       }
       if (linesEl) {
         const boostGlow = r.boostTime > 0 || r.starTime > 0 ? 0.95 : Math.max(0, (r.speed - 24) / 14) * 0.45;
-        linesEl.style.opacity = boostGlow.toFixed(2);
+        linesEl.style.opacity = this.world.gentle ? '0' : boostGlow.toFixed(2);
       }
       if (turnEl) {
         if (!r.finished && r.sharpTurnDir !== 0) {
@@ -890,7 +909,7 @@ export class KartUI {
         }
       }
       if (creamEl) {
-        creamEl.style.opacity = r.creamTime > 0 ? String(Math.min(1, r.creamTime * 0.65)) : '0';
+        creamEl.style.opacity = r.creamTime > 0 ? String(Math.min(this.world.gentle ? 0.3 : 1, r.creamTime * 0.65)) : '0';
         creamEl.classList.toggle('show', r.creamTime > 0);
       }
       if (tipEl) tipEl.style.opacity = this.world.raceTime < 6 ? '0.92' : '0';

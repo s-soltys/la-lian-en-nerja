@@ -39,7 +39,8 @@ function rollItem(place: number): ItemId {
   return 'boost';
 }
 
-export const LAPS = 3;
+export const LAPS = { gentle: 2, classic: 3 } as const;
+export type RacePace = keyof typeof LAPS;
 export const CUP_POINTS = [10, 6, 4, 2];
 
 export interface RacerConfig {
@@ -192,6 +193,10 @@ export class RaceWorld {
   raceTime = 0;
   countdown = 3.0;
   private lastBeep = 4;
+
+  pace: RacePace = 'gentle';
+  get gentle() { return this.pace === 'gentle'; }
+  get laps() { return LAPS[this.pace]; }
 
   smartSteer = true;
   sound: KartSound | null = null;
@@ -634,6 +639,7 @@ export class RaceWorld {
       }
     }
 
+    const guided = this.gentle && this.smartSteer && !!c && !r.finished;
     const baseTop = 21.8 + r.kart.stats.speed * 1.15;
     const baseTurn = 1.75 + r.kart.stats.turn * 0.16;
     const baseBoost = 1.0 + r.kart.stats.boost * 0.07;
@@ -658,11 +664,18 @@ export class RaceWorld {
     const offMult = offroad && r.starTime <= 0 ? this.stage.offroadDrag : 1.0;
     const starBonus = r.starTime > 0 ? 7.8 : 0;
     const boostBonus = r.boostTime > 0 ? r.boostPower * baseBoost : 0;
-    const maxSpeed = (baseTop * aiPace * offMult) + starBonus + boostBonus;
+    const cruise = baseTop * aiPace * offMult;
+    // Give everyone time to react to the same bend shown by the turn arrow.
+    // Cap combined star + turbo gains so a pickup can't undo the slowdown.
+    const bend = clamp((Math.abs(turnAhead) - 0.35) / 0.9, 0, 1);
+    const bonus = starBonus + boostBonus;
+    const maxSpeed = this.gentle
+      ? (cruise * 0.65 + Math.min(4, bonus * 0.32)) * (1 - 0.24 * bend)
+      : cruise + bonus;
 
     const prevSpeed = r.speed;
 
-    if (r.spinTime > 0) {
+    if (r.spinTime > 0 && !this.gentle) {
       r.speed = damp(r.speed, 4.5, 4.5, STEP);
       r.driftDir = 0;
       r.driftCharge = 0;
@@ -728,13 +741,25 @@ export class RaceWorld {
         }
       }
 
-      // Pure-pursuit Smart Steering (mathematically aligned with computeAI — never fights player or pulls into walls!)
+      // Aim ahead on the road. In Gentle, holding a direction picks a lane
+      // instead of continually turning, and releasing follows the next bend.
       if (c && this.smartSteer && !r.finished) {
         const edge = this.stage.halfWidth * 0.76;
-        const aimRef = this.track.sampleAt(proj.s + 14);
-        const targetLat = inShortcut
-          ? proj.lat
-          : clamp(proj.lat * 0.35, -this.stage.halfWidth * 0.55, this.stage.halfWidth * 0.55);
+        const aimS = proj.s + (this.gentle ? 11 : 14);
+        const aimRef = this.track.sampleAt(aimS);
+        let targetLat: number;
+        if (this.gentle) {
+          // Leave passing room when both children let go of the wheel.
+          const split = this.racers.some(other => other !== r && other.humanSlot >= 0);
+          const lane = split ? (r.humanSlot === 0 ? -1.3 : 1.3) : 0;
+          const side = steerIn > 0 ? -1 : 1;
+          const extra = this.track.shortcutExtraAt((aimS % this.track.length) / this.track.length, side);
+          targetLat = lane * (1 - Math.abs(steerIn)) - steerIn * (edge + extra);
+        } else {
+          targetLat = inShortcut
+            ? proj.lat
+            : clamp(proj.lat * 0.35, -this.stage.halfWidth * 0.55, this.stage.halfWidth * 0.55);
+        }
         const tx = aimRef.p.x + aimRef.right.x * targetLat;
         const tz = aimRef.p.z + aimRef.right.z * targetLat;
         const wantYaw = Math.atan2(tx - r.x, tz - r.z);
@@ -745,7 +770,9 @@ export class RaceWorld {
         const handsOff = Math.abs(steerIn) < 0.08;
         const playerAgrees = Math.sign(steerIn) === Math.sign(guide);
 
-        if (nearEdge && !playerAgrees) {
+        if (this.gentle) {
+          steerIn = guide;
+        } else if (nearEdge && !playerAgrees) {
           const edgeBlend = clamp((Math.abs(proj.lat) - edge) / (this.stage.halfWidth * 0.32), 0, 0.55);
           steerIn = steerIn * (1 - edgeBlend) + guide * edgeBlend;
         } else if (handsOff && headingErr > 0.45) {
@@ -755,25 +782,28 @@ export class RaceWorld {
       }
 
       const grip = this.stage.grip;
-      const targetSteer = r.driftDir !== 0
+      // Keep drift rewards and animation without forcing a guided kart into a wall.
+      const targetSteer = r.driftDir !== 0 && !guided
         ? r.driftDir * 0.82 + steerIn * 0.48
         : steerIn;
       const steerRate = Math.abs(targetSteer) < 0.05 ? 16 : (9.5 * grip + 2.5);
       r.steer = damp(r.steer, targetSteer, steerRate, STEP);
 
       if (brakeIn) {
-        if (r.speed > 0.5) r.speed = damp(r.speed, 0, 5.5, STEP);
+        if (r.speed > 0.5 || (this.gentle && r.autoGas)) r.speed = damp(r.speed, 0, 5.5, STEP);
         else r.speed = damp(r.speed, -6.5, 4.0, STEP);
       } else if (gasIn > 0) {
-        const accel = (r.boostTime > 0 || r.starTime > 0) ? 7.2 : 2.65;
+        const boosted = r.boostTime > 0 || r.starTime > 0;
+        const accel = this.gentle ? (boosted ? 2.4 : 1.45) : (boosted ? 7.2 : 2.65);
         r.speed = damp(r.speed, maxSpeed * gasIn, accel, STEP);
       } else {
         r.speed = damp(r.speed, 0, 1.6, STEP);
       }
 
-      const speedTurn = clamp(Math.abs(r.speed) / 7.2, 0.3, 1.0);
+      const speedTurn = clamp(Math.abs(r.speed) / 7.2, this.gentle ? 0 : 0.3, 1.0);
       const revSign = r.speed < -0.2 ? -1 : 1;
-      r.yaw += r.steer * baseTurn * speedTurn * revSign * STEP;
+      const turnRate = this.gentle ? baseTurn * 0.72 : baseTurn;
+      r.yaw += r.steer * turnRate * speedTurn * revSign * STEP;
     }
 
     // Track squat/dive tilt from acceleration!
@@ -781,7 +811,7 @@ export class RaceWorld {
     r.accelTilt = damp(r.accelTilt, -accelVal * 0.0042, 8, STEP);
 
     // Move horizontally
-    const slipAngle = r.driftDir * 0.22;
+    const slipAngle = guided ? 0 : r.driftDir * 0.22;
     const moveYaw = r.yaw - slipAngle;
     r.x += Math.sin(moveYaw) * r.speed * STEP;
     r.z += Math.cos(moveYaw) * r.speed * STEP;
@@ -867,7 +897,7 @@ export class RaceWorld {
     else if (r.checkpoint === 3 && u < 0.18) {
       r.checkpoint = 0;
       if (!r.finished) {
-        if (r.lap >= LAPS) {
+        if (r.lap >= this.laps) {
           r.finished = true;
           r.finishTime = this.raceTime;
           r.mesh.rig.anim = 'cheer';
@@ -880,8 +910,8 @@ export class RaceWorld {
         } else {
           r.lap++;
           if (r.humanSlot === 0 || r.humanSlot === 1) {
-            this.sound?.lapFanfare(r.lap === LAPS);
-            if (r.lap === LAPS) {
+            this.sound?.lapFanfare(r.lap === this.laps);
+            if (r.lap === this.laps) {
               this.onFinalLap(r.humanSlot);
               this.speak(r, 'yuju');
             }
@@ -901,7 +931,7 @@ export class RaceWorld {
     }
 
     if (r.humanSlot >= 0 && !r.finished && !brakeIn && r.spinTime <= 0) {
-      if (Math.abs(r.speed) < 2.2) r.stuckTimer += STEP;
+      if (Math.abs(r.speed) < 2.2 && (!this.gentle || gasIn > 0)) r.stuckTimer += STEP;
       else r.stuckTimer = 0;
       if (r.stuckTimer > 1.8 || r.wrongTimer > 2.6) {
         this.rescueRacer(r, after);
@@ -941,7 +971,8 @@ export class RaceWorld {
         const ahead = this.aheadDist(after.s, o.trackS);
         if (ahead > 2.8 && ahead < 10.5 && Math.abs(o.trackLat - r.trackLat) < 1.9) {
           drafting = true;
-          r.speed = Math.min(r.speed + 4.5 * STEP, maxSpeed + 4.5);
+          const draft = this.gentle ? 1.2 : 4.5;
+          r.speed = Math.min(r.speed + draft * STEP, maxSpeed + draft);
           if (Math.random() < 0.35) {
             this.spawnPuff(
               r.x + Math.sin(r.yaw) * 1.6 + rand(-0.6, 0.6),
@@ -1109,6 +1140,13 @@ export class RaceWorld {
 
   private hitRacer(r: Racer, heavy = false) {
     if (r.starTime > 0 || r.spinTime > 0 || r.finished) return;
+    if (this.gentle) {
+      // A brief wobble keeps the wheel responsive and blocks repeated hits.
+      r.spinTime = 0.8;
+      r.speed *= heavy ? 0.72 : 0.82;
+      this.speak(r, 'ay');
+      return;
+    }
     r.spinTime = heavy ? 1.25 : 0.95;
     r.speed *= 0.45;
     r.vy = Math.max(r.vy, 3.8);
@@ -1157,7 +1195,7 @@ export class RaceWorld {
       for (const o of this.racers) {
         if (o === r || o.finished || o.starTime > 0) continue;
         if (o.place < r.place || r.place === 1) {
-          o.creamTime = 2.8;
+          o.creamTime = this.gentle ? 0.8 : 2.8;
           if (o.humanSlot < 0) o.speed *= 0.72;
           this.spawnPuff(o.x, o.y + 1.4, o.z, rand(-1, 1), 2.5, rand(-1, 1), 0xfff8eb, 0.5, 1.3);
         }
@@ -1426,7 +1464,9 @@ export class RaceWorld {
       const visRoll = r.prevWheelRoll + (r.wheelRoll - r.prevWheelRoll) * a;
 
       r.mesh.root.position.set(r.visX, r.visY, r.visZ);
-      const spinVisual = r.spinTime > 0 ? r.spinTime * 11 : 0;
+      const spinVisual = this.gentle
+        ? 0.32 * r.spinTime * Math.sin(r.spinTime * Math.PI * 2.5)
+        : r.spinTime * 11;
       const driftVisual = r.driftDir * 0.24;
       r.mesh.root.rotation.set(visPitch, r.visYaw + driftVisual + spinVisual, visBank, 'YXZ');
 
