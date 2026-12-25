@@ -38,6 +38,12 @@ export async function bootKart() {
   const view = new KartView(document.querySelector('canvas')!, world);
   const ui = new KartUI(world);
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !ui.paused && (world.phase === 'race' || world.phase === 'countdown')) {
+      ui.setPaused(true);
+    }
+  });
+
   const wake = () => audio.start();
   addEventListener('keydown', wake);
   addEventListener('pointerdown', wake);
@@ -179,6 +185,10 @@ export async function bootKart() {
       const c0 = input.state[0];
       const autoGas = ui.picks[0]?.autoGas ?? true;
       if (touch.steer !== 0) c0.x = touch.steer;
+      if (touch.pedal) {
+        if (autoGas) c0.grab = true;
+        else c0.jump = true;
+      }
       if (touch.hop) {
         if (autoGas) c0.jump = true;
         else c0.throw = true;

@@ -41,6 +41,7 @@ function rollItem(place: number): ItemId {
 
 export const LAPS = { gentle: 2, classic: 3 } as const;
 export type RacePace = keyof typeof LAPS;
+export const GIFT_GOAL = 3;
 export const CUP_POINTS = [10, 6, 4, 2];
 
 export interface RacerConfig {
@@ -109,6 +110,7 @@ export interface Racer {
   rescueFx: number;
   sharpTurnDir: -1 | 0 | 1;
 
+  giftStars: number;
   item: ItemId | null;
   roulette: number;
   rouletteIcon: string;
@@ -306,6 +308,7 @@ export class RaceWorld {
         stuckTimer: 0,
         rescueFx: 0,
         sharpTurnDir: 0,
+        giftStars: 0,
         item: null,
         roulette: 0,
         rouletteIcon: '',
@@ -579,7 +582,7 @@ export class RaceWorld {
     // Roulette item reveal with arcade ticks + reveal DING!
     if (r.roulette > 0) {
       r.roulette = Math.max(0, r.roulette - STEP);
-      const stepIdx = Math.floor(this.time * 16 + r.index);
+      const stepIdx = Math.floor(this.time * (this.gentle ? 6 : 16) + r.index);
       r.rouletteIcon = ITEM_ICON[ALL_ITEMS[stepIdx % ALL_ITEMS.length]];
       if (r.humanSlot >= 0) this.sound?.rouletteTick(stepIdx);
       if (r.roulette === 0) {
@@ -632,6 +635,14 @@ export class RaceWorld {
       if (r.item && r.roulette <= 0) {
         this.activateItem(r, r.item);
         r.item = null;
+        // A personal goal independent of finishing position and cup points.
+        if (this.gentle && c && r.giftStars < GIFT_GOAL) {
+          r.giftStars++;
+          if (r.giftStars === GIFT_GOAL) {
+            this.burstConfetti(r.x, r.y + 2.2, r.z, 16);
+            audio.chime();
+          }
+        }
       } else if (r.humanSlot >= 0 && r.honkCd <= 0) {
         r.honkCd = 0.65;
         audio.honk(1.35 + r.index * 0.08, 0.7);
@@ -1114,9 +1125,10 @@ export class RaceWorld {
     }
 
     if (!r.item && r.roulette <= 0 && !r.finished) {
+      const reach = this.gentle && r.humanSlot >= 0 ? 2.2 : 1.68;
       for (const box of this.track.items) {
         if (box.cooldown > 0) continue;
-        if (Math.hypot(r.x - box.pos.x, r.z - box.pos.z) < 1.68) {
+        if (Math.hypot(r.x - box.pos.x, r.z - box.pos.z) < reach) {
           box.cooldown = 4.5;
           r.roulette = 1.15;
           if (r.humanSlot >= 0) audio.grab();

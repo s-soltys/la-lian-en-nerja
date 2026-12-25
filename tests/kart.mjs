@@ -292,8 +292,80 @@ try {
     assert.ok(stats.peak < 24, `${stats.stage} peak speed ${stats.peak}`);
   }
 
+  // 9. Clicking +2P before touching a controller must fill both seats for a Cup.
+  await page.reload();
+  await page.waitForFunction(() => window.kart);
+  await page.locator('#k-p2-btn').click();
+  await page.locator('#k-steps [data-st="stage"]').click();
+  await page.locator('#k-cup').click();
+  assert.deepEqual(await page.evaluate(() => [kart.input.label(0), kart.input.label(1)]), ['keys1', 'keys2']);
+  assert.equal(await page.locator('#k-hud.split').count(), 1);
+  const rewards = await page.evaluate(() => {
+    const { world } = kart;
+    world.phase = 'race';
+    const [p1, p2] = world.racers;
+    const use = { x: 0, hit: { ola: true } };
+    const idle = { x: 0, hit: {} };
+    world.fixed([use, idle]); // Honking alone doesn't count.
+    const empty = p1.giftStars;
+    for (let i = 0; i < 4; i++) {
+      p1.item = 'boost';
+      world.fixed([use, idle]);
+    }
+    p2.item = 'boost';
+    world.fixed([idle, use]);
+    return [empty, p1.giftStars, p2.giftStars, ...world.cupScores];
+  });
+  assert.deepEqual(rewards, [0, 3, 1, 0, 0, 0, 0]);
+  await page.waitForFunction(() => document.querySelectorAll('#kh0 .earned').length === 3);
+  await page.evaluate(() => kart.ui.onRestartRace());
+  assert.equal(await page.evaluate(() => kart.world.racers[0].giftStars), 0);
+  await page.evaluate(() => kart.ui.onBackLobby());
+  await page.locator('#k-go').click();
+  assert.equal(await page.evaluate(() => kart.world.cupMode), false);
+  await page.close();
+
+  // 10. Test the narrow touch layout, including gas, braking and using a gift.
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  phone.on('pageerror', e => errors.push(String(e)));
+  await phone.goto(base + 'kart/');
+  await phone.waitForFunction(() => window.kart);
+  await phone.locator('#k-steps [data-st="stage"]').tap();
+  await phone.locator('#k-go').tap();
+  await phone.waitForFunction(() => kart.world.racers[0].speed > 10);
+  const holdPedal = async () => {
+    const b = await phone.locator('#kt-pedal').boundingBox();
+    await phone.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await phone.mouse.down();
+  };
+  await holdPedal();
+  await phone.waitForFunction(() => kart.world.racers[0].speed < 1, null, { timeout: 3000 });
+  await phone.mouse.up();
+  await phone.locator('#kt-pause').tap();
+  await phone.locator('#k-pause-list button').nth(1).tap();
+  await phone.locator('#k-pause-list button').first().tap();
+  assert.equal(await phone.evaluate(() => kart.world.racers[0].autoGas), false);
+  await holdPedal();
+  await phone.waitForFunction(() => kart.world.racers[0].speed > 10, null, { timeout: 3000 });
+  await phone.mouse.up();
+  await phone.evaluate(() => {
+    const r = kart.world.racers[0];
+    r.roulette = 0;
+    r.item = 'boost';
+  });
+  await phone.waitForSelector('#kt-item.ready');
+  await phone.screenshot({ path: '.shots/kart-phone.png' });
+  await phone.locator('#kt-item').tap();
+  await phone.waitForFunction(() => kart.world.racers[0].giftStars === 1);
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await phone.locator('#kt-pause').tap();
+  await phone.screenshot({ path: '.shots/kart-pause-phone.png' });
+  await phone.locator('#k-pause-list button').first().tap();
+  assert.equal(await phone.evaluate(() => kart.ui.paused), false);
+  await phone.close();
+
   assert.deepEqual(errors, [], `Zero errors/warnings: ${errors.join('; ')}`);
-  console.log('hub + kart ok — 3-step selector, countdown=3, never-out-of-bounds on 6 stages, KartSound, Joy-Con 2P split screen, items, pause, 3D podium, Gentle handling and six assisted 2P finishes verified');
+  console.log('hub + kart ok — 3-step selector, countdown=3, never-out-of-bounds on 6 stages, KartSound, Joy-Con 2P split screen, items, pause, 3D podium, Gentle handling, six assisted 2P finishes, gift stars, keyboard joining and touch pedals verified');
 } finally {
   await browser.close();
   server.close();

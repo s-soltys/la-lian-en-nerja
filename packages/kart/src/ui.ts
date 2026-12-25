@@ -2,12 +2,15 @@ import { audio } from '@kids/core/audio';
 import { input } from '@kids/core/input';
 import { ASSET_BASE, goHub } from '@kids/core/paths';
 import { KART_LANGS, kartLang, kt, setKartLang, type KartKey } from './i18n';
-import { ITEM_ICON, LAPS, type RacePace, type RaceWorld, type RacerConfig } from './race';
+import { GIFT_GOAL, ITEM_ICON, LAPS, type RacePace, type RaceWorld, type RacerConfig } from './race';
 import { DRIVERS, KARTS, kartName, type DriverId } from './roster';
 import { STAGES, stageName } from './tracks';
 import type { LobbyStep } from './view';
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
+const giftStars = (count: number) => `<div class="k-stars" title="${kt('giftGoal')}">${Array.from(
+  { length: GIFT_GOAL }, (_, i) => `<i class="${i < count ? 'earned' : ''}">★</i>`
+).join('')}</div>`;
 const MEDALS = ['🥇', '🥈', '🥉', '4️⃣'];
 const ORDINAL = (p: number) => {
   if (kartLang === 'es') return `${p}º`;
@@ -109,6 +112,7 @@ export class KartUI {
   private rankPopTimer: [number, number] = [0, 0];
 
   private touchSteer = 0;
+  private touchPedal = false;
   private touchHopHeld = false;
   private touchHopHit = false;
   private touchItemHit = false;
@@ -154,13 +158,14 @@ export class KartUI {
             <div id="k-count"></div>
           </div>
           <canvas id="k-mini" width="160" height="160"></canvas>
-          <div id="k-touch" aria-hidden="true">
+          <div id="k-touch">
             <button type="button" class="k-touch-pause" id="kt-pause" aria-label="Pause">⏸</button>
             <div class="k-touch-l" id="kt-steer">
               <button type="button" class="k-touch-btn" id="kt-left">◀</button>
               <button type="button" class="k-touch-btn" id="kt-right">▶</button>
             </div>
             <div class="k-touch-r">
+              <button type="button" class="k-touch-btn" id="kt-pedal"></button>
               <button type="button" class="k-touch-btn k-touch-hop" id="kt-hop">🦘</button>
               <button type="button" class="k-touch-btn k-touch-item" id="kt-item">⚡</button>
             </div>
@@ -191,12 +196,7 @@ export class KartUI {
     $('#k-home').onclick = () => goMainGame();
     $('#k-p2-btn').onclick = () => {
       this.showTwoPlayers = !this.showTwoPlayers;
-      if (this.showTwoPlayers && !input.slots[1]) {
-        // Assign second keyboard layout immediately if no second Joy-Con is attached
-        input.slots[1] = { type: 'keys', index: 1, half: 'all', id: 'keys2' };
-      } else if (!this.showTwoPlayers && input.slots[1]?.type === 'keys') {
-        input.slots[1] = null;
-      }
+      if (!this.showTwoPlayers) input.slots[1] = null;
       audio.grab();
       this.onStepChange();
       this.renderLobby(true);
@@ -254,6 +254,21 @@ export class KartUI {
       if (steerPid === e.pointerId) { steerPid = null; clearSteer(); }
     });
 
+    const pedal = $('#kt-pedal');
+    pedal.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      pedal.setPointerCapture(e.pointerId);
+      this.touchPedal = true;
+      pedal.classList.add('on');
+    });
+    const releasePedal = () => {
+      this.touchPedal = false;
+      pedal.classList.remove('on');
+    };
+    pedal.addEventListener('pointerup', releasePedal);
+    pedal.addEventListener('pointercancel', releasePedal);
+    pedal.addEventListener('lostpointercapture', releasePedal);
+
     const hopBtn = $('#kt-hop');
     hopBtn.addEventListener('pointerdown', e => {
       markTouch(e);
@@ -292,6 +307,7 @@ export class KartUI {
   consumeTouch() {
     const out = {
       steer: this.touchSteer,
+      pedal: this.touchPedal,
       hop: this.touchHopHeld,
       hopHit: this.touchHopHit,
       itemHit: this.touchItemHit
@@ -322,10 +338,13 @@ export class KartUI {
 
   /** Build the 4 racer configs (1-2 humans + AI filling remaining family characters). */
   buildConfigs(): RacerConfig[] {
-    const activeSlots = ([0, 1] as const).filter(i => !!input.slots[i]);
-    if (!activeSlots.length) {
-      input.slots[0] = { type: 'keys', index: 0, half: 'all', id: 'keys' };
-      activeSlots.push(0);
+    // Leave slots open for controllers in the lobby. Fill missing seats only
+    // when the race starts, using a distinct keyboard layout for each player.
+    const activeSlots = this.showTwoPlayers ? [0, 1] as const : [0] as const;
+    for (const slot of activeSlots) {
+      const other = input.slots[slot === 0 ? 1 : 0];
+      const index = other?.type === 'keys' ? 1 - other.index : slot;
+      input.slots[slot] ??= { type: 'keys', index, half: 'all', id: 'keys' };
     }
 
     const usedDrivers = new Set<number>();
@@ -387,7 +406,7 @@ export class KartUI {
   cycleDriver(slot: 0 | 1, delta: number) {
     const other = this.picks[slot ? 0 : 1].driverIdx;
     let next = (this.picks[slot].driverIdx + delta + DRIVERS.length) % DRIVERS.length;
-    if (next === other) next = (next + delta + DRIVERS.length) % DRIVERS.length;
+    if (this.showTwoPlayers && next === other) next = (next + delta + DRIVERS.length) % DRIVERS.length;
     this.setDriver(slot, next);
   }
 
@@ -406,6 +425,7 @@ export class KartUI {
     this.picks[slot].autoGas = !this.picks[slot].autoGas;
     const racer = this.world.racers.find(r => r.humanSlot === slot);
     if (racer) racer.autoGas = this.picks[slot].autoGas;
+    if (this.paused) this.setupHudPanes();
     audio.grab();
     this.renderSettings();
     if (this.paused) this.renderPause();
@@ -456,6 +476,9 @@ export class KartUI {
     this.paused = on;
     $('.k-root').dataset.phase = on ? 'pause' : this.world.phase;
     if (on) {
+      this.touchSteer = 0;
+      this.touchPedal = this.touchHopHeld = this.touchHopHit = this.touchItemHit = false;
+      document.querySelectorAll('#k-touch .on').forEach(el => el.classList.remove('on'));
       this.pauseRow = 0;
       this.renderPause();
     }
@@ -630,7 +653,7 @@ export class KartUI {
         this.onStartRace();
       };
       $('#k-go').onclick = () => {
-        if (!input.slots[0]) input.slots[0] = { type: 'keys', index: 0, half: 'all', id: 'keys' };
+        this.cupMode = false;
         this.onStartRace();
       };
     }
@@ -641,6 +664,11 @@ export class KartUI {
     const split = humans.length === 2;
     const hud = $('#k-hud');
     hud.classList.toggle('split', split);
+    const pedal = $('#kt-pedal');
+    const brake = this.picks[0].autoGas;
+    pedal.textContent = brake ? '🛑' : '⏩';
+    pedal.setAttribute('aria-label', kt(brake ? 'brake' : 'gas'));
+    pedal.classList.toggle('gas', !brake);
     for (const i of [0, 1] as const) {
       const pane = $('#kh' + i);
       const r = humans[i];
@@ -648,15 +676,20 @@ export class KartUI {
       pane.hidden = false;
       const lbl = input.label(r.humanSlot);
       const isKeys = lbl === 'keys1' || lbl === 'keys2';
-      const chips = isKeys
-        ? `${lbl === 'keys1' ? (split ? 'A/D' : 'A/D · ←/→') : '←/→'} · ${lbl === 'keys1' ? 'H' : 'L'} ⚡ · ${lbl === 'keys1' ? 'G' : 'K'} 🦘`
-        : '🕹️ · ▲ ⚡ · ▼ 🦘';
+      const itemKey = isKeys ? (lbl === 'keys1' ? 'H' : 'L') : lbl === 'pad' ? 'Y' : '▲';
+      const steer = isKeys ? (lbl === 'keys1' ? (split ? 'A/D' : 'A/D · ←/→') : '←/→') : '🕹️';
+      const jump = isKeys ? (lbl === 'keys1' ? 'G' : 'K') : lbl === 'pad' ? 'A' : '▼';
+      const hop = isKeys ? (lbl === 'keys1' ? 'T' : 'I') : lbl === 'pad' ? 'B' : '▶';
+      const chips = `${steer} · ${itemKey} 🎁 · ${r.autoGas ? jump : hop} 🦘${r.autoGas ? '' : ' · ' + jump + ' ⏩'}`;
 
       pane.innerHTML = `
         <div class="k-speedlines" data-f="lines"></div>
         <div class="k-hud-top">
           <div class="k-pos" data-f="pos">1º</div>
-          <div class="k-item-slot" data-f="item"><span>?</span><small></small></div>
+          <button type="button" class="k-item-slot" data-f="item" data-key="${itemKey}" ${split ? 'disabled' : ''}>
+            <span>?</span><small></small>
+            ${this.world.gentle ? giftStars(r.giftStars) : ''}
+          </button>
           <div class="k-lap-box" style="--accent:${r.driver.color}">
             <strong>${r.driver.name}</strong>
             <span data-f="lap">${kt('lap')} 1/${this.world.laps}</span>
@@ -669,9 +702,11 @@ export class KartUI {
         <div class="k-hud-bot">
           <div class="k-speed"><span data-f="spd">0</span><small>km/h</small></div>
           <div class="k-drift-bar"><b data-f="drift"></b></div>
-          <div class="k-ctrl-tip" data-f="tip">${chips}</div>
+          <div class="k-ctrl-tip" data-f="tip" data-controls="${chips}">${chips}</div>
         </div>
       `;
+      const item = pane.querySelector<HTMLElement>('[data-f="item"]')!;
+      if (!split) item.onclick = () => { this.touchItemHit = true; };
     }
   }
 
@@ -707,6 +742,7 @@ export class KartUI {
     document.querySelectorAll<HTMLElement>('#k-pause-list button').forEach((b, i) => {
       b.onclick = () => { this.pauseRow = i; items[i][1](); };
     });
+    $('#k-pause-list .on').scrollIntoView({ block: 'nearest' });
   }
 
   private renderEnd() {
@@ -731,6 +767,7 @@ export class KartUI {
           <span class="k-medal">${MEDALS[idx]}</span>
           <span class="k-rname">${r.driver.name}</span>
           <span class="k-rkart">${r.kart.icon} ${kartName(r.kart)}</span>
+          ${this.world.gentle && !podium && r.humanSlot >= 0 ? giftStars(r.giftStars) : ''}
           ${right}
         </li>
       `;
@@ -761,6 +798,7 @@ export class KartUI {
     document.querySelectorAll<HTMLElement>('#k-end-btns button').forEach((b, i) => {
       b.onclick = () => { this.endRow = i; this.endActions[i]?.(); };
     });
+    $('#k-end-btns .on').scrollIntoView({ block: 'nearest' });
   }
 
   /** Update menus & HUD every animation frame. */
@@ -859,6 +897,15 @@ export class KartUI {
         posEl.classList.toggle('pop', this.rankPopTimer[idx] > 0);
       }
       if (lapEl) lapEl.textContent = `${kt('lap')} ${r.lap}/${this.world.laps}`;
+      if (this.world.gentle) {
+        pane.querySelectorAll('.k-stars i').forEach((star, i) => star.classList.toggle('earned', i < r.giftStars));
+      }
+      if (humans.length === 1) {
+        const button = $('#kt-item');
+        const icon = r.item ? ITEM_ICON[r.item] : '📣';
+        if (button.textContent !== icon) button.textContent = icon;
+        button.classList.toggle('ready', !!r.item);
+      }
       if (itemEl) {
         const iconSpan = itemEl.querySelector('span')!;
         const nameSmall = itemEl.querySelector('small')!;
@@ -869,11 +916,13 @@ export class KartUI {
           itemEl.classList.remove('idle');
         } else if (r.item) {
           iconSpan.textContent = ITEM_ICON[r.item];
-          nameSmall.textContent = kt(`item_${r.item}` as KartKey);
+          const name = kt(`item_${r.item}` as KartKey);
+          const touch = humans.length === 1 && $('.k-root').dataset.touch;
+          nameSmall.textContent = this.world.gentle && !touch ? `${itemEl.dataset.key} · ${name}` : name;
           itemEl.classList.add('active');
           itemEl.classList.remove('spin', 'idle');
         } else {
-          iconSpan.textContent = '?';
+          iconSpan.textContent = this.world.gentle ? '🎁' : '?';
           nameSmall.textContent = '';
           itemEl.classList.add('idle');
           itemEl.classList.remove('active', 'spin');
@@ -912,7 +961,12 @@ export class KartUI {
         creamEl.style.opacity = r.creamTime > 0 ? String(Math.min(this.world.gentle ? 0.3 : 1, r.creamTime * 0.65)) : '0';
         creamEl.classList.toggle('show', r.creamTime > 0);
       }
-      if (tipEl) tipEl.style.opacity = this.world.raceTime < 6 ? '0.92' : '0';
+      if (tipEl) {
+        const explainStars = this.world.gentle && r.giftStars === 0 && !!r.item;
+        const tip = explainStars ? kt('giftGoal') : tipEl.dataset.controls!;
+        if (tipEl.textContent !== tip) tipEl.textContent = tip;
+        tipEl.style.opacity = this.world.raceTime < 6 || explainStars ? '0.92' : '0';
+      }
 
       if (this.finalBanner[idx] > 0) this.finalBanner[idx] = Math.max(0, this.finalBanner[idx] - dt);
       if (msgEl) {

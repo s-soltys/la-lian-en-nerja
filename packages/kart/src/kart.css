@@ -44,6 +44,7 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   align-items: center;
   justify-content: space-between;
   padding: 14px 20px 18px;
+  overflow-y: auto;
   pointer-events: none;
 }
 [data-step="stage"] #k-lobby {
@@ -103,6 +104,8 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   right: 20px;
   z-index: 20;
   width: 248px;
+  max-height: calc(100% - 74px);
+  overflow-y: auto;
   padding: 12px;
   border-radius: 20px;
   background: rgba(255, 250, 240, 0.97);
@@ -282,7 +285,7 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 }
 
 /* Step 3: race pace and track */
-[data-step="stage"] #k-lobby { overflow-y: auto; gap: 10px; }
+[data-step="stage"] #k-lobby { gap: 10px; }
 .k-pace {
   display: flex;
   padding: 5px;
@@ -454,7 +457,25 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   border-color: #eebf45;
   box-shadow: 0 0 18px rgba(238, 191, 69, 0.55);
 }
-.k-item-slot.spin { animation: kpulse 0.16s infinite alternate; }
+.k-item-slot:disabled { cursor: default; opacity: 1; }
+.k-item-slot.spin:not(:has(.k-stars)) { animation: kpulse 0.16s infinite alternate; }
+.k-stars {
+  display: flex;
+  gap: 2px;
+  font: bold 18px/1 system-ui, sans-serif;
+  color: #b6bec7;
+  text-shadow: none;
+}
+.k-stars i { font-style: normal; }
+.k-stars .earned {
+  color: #ffcb32;
+  text-shadow: 0 1px 0 #975016, 0 0 2px #975016;
+  animation: kpopin 0.28s ease-out;
+}
+.k-item-slot:has(.k-stars) { min-height: 92px; }
+.k-item-slot:has(.k-stars) span { font-size: 30px; }
+.k-item-slot:has(.k-stars) small { min-height: 18px; line-height: 1.4; }
+.k-item-slot.idle:has(.k-stars) span { opacity: 0.9; }
 @keyframes kpulse { to { transform: scale(1.1); } }
 @keyframes kfloat { 50% { transform: translateY(-3px); } }
 
@@ -482,6 +503,7 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   transition: transform 0.18s;
   z-index: 3;
 }
+.k-pane:has(.k-stars) .k-turn-warn { top: 114px; }
 .k-turn-warn.show { transform: translateX(-50%) scale(1); animation: kbounce 0.45s ease-in-out infinite alternate; }
 @keyframes kbounce { to { transform: translateX(-50%) scale(1.18); } }
 
@@ -636,6 +658,8 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 }
 .k-panel {
   width: min(540px, 94vw);
+  max-height: 100%;
+  overflow-y: auto;
   padding: 22px 26px;
   border-radius: 26px;
   background: rgba(255, 250, 240, 0.96);
@@ -679,7 +703,18 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 }
 .kart-mode [data-touch="1"][data-phase="countdown"] #k-touch,
 .kart-mode [data-touch="1"][data-phase="race"] #k-touch { display: block; }
-#k-hud.split #k-touch { display: none !important; }
+#k-hud.split #k-touch .k-touch-l,
+#k-hud.split #k-touch .k-touch-r { display: none; }
+#k-hud.split #kt-pause { left: calc(50% - 22px); top: auto; bottom: 12px; }
+#kt-pedal {
+  position: absolute;
+  bottom: 112%;
+  right: 0;
+  background: rgba(159, 46, 41, 0.75);
+}
+#kt-pedal.gas { background: rgba(16, 130, 77, 0.85); }
+#kt-item.ready { background: var(--paper); border-color: var(--sun); }
+
 
 .k-touch-l {
   position: absolute;
@@ -755,10 +790,10 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 }
 @media (pointer: coarse) {
   .kart-mode [data-phase="countdown"] #k-mini,
-  .kart-mode [data-phase="race"] #k-mini { inset: auto 16px 146px auto; width: 92px; height: 92px; }
+  .kart-mode [data-phase="race"] #k-mini { inset: auto 104px 146px auto; width: 82px; height: 82px; }
   .kart-mode .k-ctrl-tip { display: none; }
 }
-.kart-mode [data-touch="1"] #k-mini { inset: auto 16px 146px auto; width: 92px; height: 92px; }
+.kart-mode [data-touch="1"] #k-mini { inset: auto 104px 146px auto; width: 82px; height: 82px; }
 .kart-mode [data-touch="1"] .k-ctrl-tip { display: none; }
 
 @media (max-width: 780px) {
@@ -792,7 +827,18 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
     min-width: 0;
   }
   .k-big-go { padding: 10px 22px; }
-  #k-mini { width: 96px; height: 96px; inset: auto 10px 138px auto; }
+  #k-hud #k-mini { display: none; }
+  .k-pane { padding: 10px; }
+  .k-hud-top { gap: 4px; }
+  .k-pos { font-size: 26px; min-width: 46px; padding: 6px; }
+  .k-lap-box { padding: 5px 8px; }
+  .k-lap-box strong, .k-lap-box span { font-size: 14px; }
+  .k-touch-pause { top: 58px; left: 12px; }
+  .k-touch-btn { max-width: 18vw; max-height: 18vw; }
+  .k-panel { padding: 14px 12px; }
+  #k-end-list li { font-size: 16px; padding: 7px; gap: 5px; }
+  #k-end-list .k-stars { font-size: 15px; }
+  .k-rkart { width: 0; min-width: 0; }
   .k-touch-btn { width: 64px; height: 64px; font-size: 26px; }
   .k-touch-item { width: 68px; height: 68px; font-size: 28px; }
   .k-touch-l { left: 10px; bottom: 52px; gap: 8px; }
@@ -804,4 +850,14 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   [data-step="stage"] #k-dock { gap: 8px; }
   .k-photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: max(390px, (100vh - 250px) * 3); }
   .k-photo-lbl { font-size: 13px; padding: 8px 4px 3px; }
+}
+
+@media (max-height: 500px) {
+  #k-mini { display: none; }
+  .k-touch-l, .k-touch-r { bottom: 44px; }
+  .k-menu { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .k-menu button { font-size: 16px; padding: 5px; }
+  .k-panel { padding: 12px; }
+  .k-panel h2 { font-size: 26px; }
+  .k-turn-warn { top: 110px; font-size: 34px; }
 }
