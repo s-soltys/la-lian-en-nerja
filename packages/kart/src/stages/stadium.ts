@@ -206,7 +206,7 @@ export const STADIUM_STAGE: StageDef = {
         }
       }
       ctx.add(trimGroup);
-      for (const lat of [-8.2, 0, 8.2]) {
+      for (const lat of [-pillarHW, 0, pillarHW]) {
         const pt = ctx.atU(u, lat, lat === 0 ? 7.2 : 6.9);
         const orb = new THREE.Mesh(orbGeo, orbMats[(i + (lat === 0 ? 1 : 0)) % orbMats.length]);
         orb.position.set(pt.x, pt.y, pt.z);
@@ -346,6 +346,82 @@ export const STADIUM_STAGE: StageDef = {
       }
     }
 
+    // Crisp colorful waving corner pennant flags & viaduct transition accent pylons
+    // Strictly outside halfWidth + 2.2 and completely clear of the center-ice shortcut bay [0.12, 0.24] on side -1!
+    const pennantPoles: THREE.Mesh[] = [];
+    const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 5.4, 8);
+    const footGeo = new THREE.CylinderGeometry(0.42, 0.56, 1.35, 10);
+    const flagShape = new THREE.Shape();
+    flagShape.moveTo(0, 0.68);
+    flagShape.lineTo(2.45, 0);
+    flagShape.lineTo(0, -0.68);
+    flagShape.closePath();
+    const flagGeo = new THREE.ShapeGeometry(flagShape);
+    const footMat = toon({ color: 0x344e80 });
+    const poleMat = toon({ color: 0xeef5fc });
+    const flagMats = [0xe64858, 0x38e8d2, 0xffd23f, 0xff5ca8, 0x4ca8ff].map(c =>
+      toon({ color: c, side: THREE.DoubleSide })
+    );
+    const finialGeo = new THREE.SphereGeometry(0.24, 8, 8);
+    const finialMats = [0x45f5e8, 0xffd84a, 0xff5ca8].map(c => new THREE.MeshBasicMaterial({ color: c }));
+    ctx.trackDisposable(poleGeo, footGeo, flagGeo, footMat, poleMat, ...flagMats, finialGeo, ...finialMats);
+
+    const pennantSpots: [number, number][] = [
+      // Outer perimeter curves
+      [0.08, 10.2], [0.14, 10.2], [0.20, 10.2], [0.26, 10.2], [0.30, 10.2],
+      [0.74, 10.2], [0.82, 10.2], [0.88, 10.2], [0.94, 10.2],
+      // Inner perimeter (clear of shortcut [0.12, 0.24])
+      [0.06, -10.2], [0.10, -10.2], [0.27, -10.2], [0.30, -10.2],
+      [0.76, -10.2], [0.80, -10.2], [0.88, -10.2], [0.94, -10.2],
+    ];
+    pennantSpots.forEach(([u, lat], idx) => {
+      const pt = ctx.atU(u, lat, 0);
+      if (ctx.minClearance(pt.x, pt.z) < ctx.def.halfWidth + 2.2) return;
+      const gy = ctx.terrainY(pt.x, pt.z);
+      const pg = new THREE.Group();
+      pg.position.set(pt.x, gy, pt.z);
+      pg.rotation.y = pt.yaw + (lat > 0 ? -PI / 2 : PI / 2);
+
+      const foot = new THREE.Mesh(footGeo, footMat);
+      foot.position.y = -0.32; // Extends down ~1.0m into snow/embankment
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.y = 2.4;
+      pole.castShadow = true;
+      const finial = new THREE.Mesh(finialGeo, finialMats[idx % finialMats.length]);
+      finial.position.y = 5.18;
+      const flag = new THREE.Mesh(flagGeo, flagMats[idx % flagMats.length]);
+      flag.position.set(0.06, 4.35, 0);
+      flag.castShadow = true;
+
+      pg.add(foot, pole, finial, flag);
+      ctx.add(pg);
+      pennantPoles.push(flag);
+    });
+
+    // Glowing stadium accent pylons flanking the North Skyway Viaduct ground transition (u = 0.32, 0.73)
+    const pylonGeo = new THREE.BoxGeometry(0.95, 4.4, 0.95);
+    const pylonStripGeo = new THREE.BoxGeometry(0.28, 3.4, 1.04);
+    const pylonStripMat = new THREE.MeshBasicMaterial({ color: 0x45f5e8 });
+    ctx.trackDisposable(pylonGeo, pylonStripGeo, pylonStripMat);
+    for (const [u, lat] of [[0.32, 10.2], [0.73, 10.2]] as [number, number][]) {
+      const pt = ctx.atU(u, lat, 0);
+      if (ctx.minClearance(pt.x, pt.z) < ctx.def.halfWidth + 2.2) continue;
+      const gy = ctx.terrainY(pt.x, pt.z);
+      const pG = new THREE.Group();
+      pG.position.set(pt.x, gy, pt.z);
+      pG.rotation.y = pt.yaw;
+      const body = new THREE.Mesh(pylonGeo, footMat);
+      body.position.y = 1.65; // Sunk 0.55m into embankment
+      body.castShadow = true;
+      const strip = new THREE.Mesh(pylonStripGeo, pylonStripMat);
+      strip.position.y = 1.9;
+      const orb = new THREE.Mesh(orbGeo, orbMats[0]);
+      orb.position.y = 4.2;
+      pG.add(body, strip, orb);
+      ctx.add(pG);
+      pulseOrbs.push(orb);
+    }
+
     // Snowdrifts, snow forts, igloos, snowmen & snow-laden evergreens ringing the upper bowl
     const pineIds = ['swierk_a', 'swierk_b', 'swierk_c'] as const;
     for (let i = 0; i < 46; i++) {
@@ -431,6 +507,9 @@ export const STADIUM_STAGE: StageDef = {
       }
       for (const b of lightBeams) {
         b.mesh.rotation.z = b.baseRotZ + Math.sin(t * 0.75 + b.phase) * 0.07;
+      }
+      for (let i = 0; i < pennantPoles.length; i++) {
+        pennantPoles[i].rotation.y = Math.sin(t * 3.8 + i * 0.9) * 0.28;
       }
     });
   },

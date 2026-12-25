@@ -784,7 +784,10 @@ export class KartUI {
           callEl.classList.remove('show');
         }
       }
-      if (creamEl) creamEl.style.opacity = r.creamTime > 0 ? String(Math.min(1, r.creamTime * 0.65)) : '0';
+      if (creamEl) {
+        creamEl.style.opacity = r.creamTime > 0 ? String(Math.min(1, r.creamTime * 0.65)) : '0';
+        creamEl.classList.toggle('show', r.creamTime > 0);
+      }
       if (tipEl) tipEl.style.opacity = this.world.raceTime < 6 ? '0.92' : '0';
 
       if (this.finalBanner[idx] > 0) this.finalBanner[idx] = Math.max(0, this.finalBanner[idx] - dt);

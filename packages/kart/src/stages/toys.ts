@@ -276,6 +276,10 @@ function buildBedroomEnclosure(ctx: StageCtx) {
     ctx.add(tr);
   }
 
+  // Cheerful nursery wainscoting details (vertical panel stiles, honey accent rail & floor shoe molding)
+  // plus giant framed geometric art posters, wall shelves & 3D star cutouts flush against all 4 walls!
+  buildNurseryWallDecor(ctx, northZ + 0.7, southZ - 0.7, westX + 0.7, eastX - 0.7);
+
   // Gentle floating sunlit dust-mote sparkles drifting down from the giant North bedroom window!
   const moteCount = 120;
   const motePos = new Float32Array(moteCount * 3);
@@ -676,7 +680,7 @@ function buildBedroomFurniture(ctx: StageCtx) {
     for (let layer = 0; layer <= stack; layer++) {
       const bx = 22 + stack * 4.4;
       const bz = -72 + ((stack + layer) % 2) * 0.6;
-      const by = layer * 0.75 * bookScale;
+      const by = layer * 0.735 * bookScale;
       ctx.put(bookIds[(stack * 2 + layer) % 5], bx, by, bz, (layer - 1) * 0.06, bookScale);
     }
   }
@@ -690,7 +694,8 @@ function buildBedroomFurniture(ctx: StageCtx) {
   const houseScale = 1.55;
   ctx.put('domek_dol', houseX, 0, houseZ, -PI / 2, houseScale);
   ctx.put('domek_gora', houseX, 0, houseZ, -PI / 2, houseScale);
-  ctx.put('domek_dach', houseX, 0, houseZ, -PI / 2, houseScale);
+  // domek_dach minY is 7.74 while domek_gora maxY is 7.64 -> drop 0.10*scale for zero seam
+  ctx.put('domek_dach', houseX, -0.10 * houseScale, houseZ, -PI / 2, houseScale);
 
   // 4. Giant Toy Chest (`skrzynia`) & Giant Teddy (`mis_olb`) watching over the South straight!
   ctx.placeGrounded('skrzynia', 18, 70, { ry: PI - 0.15, scale: 2.35, minExtra: 4.5, sink: 0.02 });
@@ -951,4 +956,412 @@ function addToyFigure(
   g.rotation.y = ry;
   ctx.add(g);
   return g;
+}
+
+type PosterMotif = 'rainbow' | 'rocket' | 'mountains' | 'stars' | 'sail';
+
+/**
+ * Cheerful kid-friendly nursery wall decor mounted strictly flush (zero gap)
+ * against the four interior bedroom walls, well outside track bounds.
+ */
+function buildNurseryWallDecor(
+  ctx: StageCtx,
+  nFaceZ: number,
+  sFaceZ: number,
+  wFaceX: number,
+  eFaceX: number
+) {
+  const matCache = new Map<number, THREE.MeshToonMaterial>();
+  const getMat = (color: number) => {
+    let m = matCache.get(color);
+    if (!m) {
+      m = toon({ color });
+      ctx.trackDisposable(m);
+      matCache.set(color, m);
+    }
+    return m;
+  };
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    ctx.trackDisposable(g);
+    return g;
+  };
+
+  // 1. Wainscoting beadboard vertical stiles, warm honey accent crown strip & lower shoe molding
+  const stileGeo = trackGeo(new THREE.BoxGeometry(0.65, 6.2, 0.38));
+  const shoeNSGeo = trackGeo(new THREE.BoxGeometry(226, 0.65, 0.55));
+  const crownNSGeo = trackGeo(new THREE.BoxGeometry(226, 0.55, 0.45));
+  const shoeEWGeo = trackGeo(new THREE.BoxGeometry(0.55, 0.65, 182));
+  const crownEWGeo = trackGeo(new THREE.BoxGeometry(0.45, 0.55, 182));
+  const stileMat = getMat(0xeae0cc);
+  const honeyMat = getMat(0xf4b961);
+  const shoeMat = getMat(0xdfcfb2);
+
+  for (const [z, dir] of [[nFaceZ, 1], [sFaceZ, -1]] as [number, number][]) {
+    const skirtIn = z + dir * 1.1;
+    const crown = new THREE.Mesh(crownNSGeo, honeyMat);
+    crown.position.set(0, 7.12, z + dir * 0.22);
+    const shoe = new THREE.Mesh(shoeNSGeo, shoeMat);
+    shoe.position.set(0, 0.22, skirtIn + dir * 0.27);
+    ctx.add(crown);
+    ctx.add(shoe);
+    for (let x = -102; x <= 102; x += 12) {
+      const stile = new THREE.Mesh(stileGeo, stileMat);
+      stile.position.set(x, 3.2, skirtIn + dir * 0.14);
+      ctx.add(stile);
+    }
+  }
+  for (const [x, dir] of [[wFaceX, 1], [eFaceX, -1]] as [number, number][]) {
+    const skirtIn = x + dir * 1.1;
+    const crown = new THREE.Mesh(crownEWGeo, honeyMat);
+    crown.position.set(x + dir * 0.22, 7.12, 2);
+    const shoe = new THREE.Mesh(shoeEWGeo, shoeMat);
+    shoe.position.set(skirtIn + dir * 0.27, 0.22, 2);
+    ctx.add(crown);
+    ctx.add(shoe);
+    for (let z = -80; z <= 84; z += 12) {
+      const stile = new THREE.Mesh(stileGeo, stileMat);
+      stile.rotation.y = PI / 2;
+      stile.position.set(skirtIn + dir * 0.14, 3.2, z);
+      ctx.add(stile);
+    }
+  }
+
+  // Shared extruded 5-point star cutout geometry
+  const makeStarGeo = (outerR: number, innerR: number, depth: number) => {
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = (i / 10) * PI * 2 - PI / 2;
+      if (i === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    sh.closePath();
+    return trackGeo(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }));
+  };
+  const posterStarGeo = makeStarGeo(1.0, 0.45, 0.22);
+  const wallStarGeo = makeStarGeo(2.0, 0.9, 0.35);
+  const wallDotGeo = trackGeo(new THREE.CylinderGeometry(1.15, 1.15, 0.28, 16));
+  wallDotGeo.rotateX(PI / 2);
+
+  // Build a chunky framed geometric art poster whose back face sits at local z = 0
+  const buildPoster = (
+    motif: PosterMotif,
+    w: number,
+    h: number,
+    frameColor: number,
+    x: number,
+    y: number,
+    z: number,
+    ry: number
+  ) => {
+    const g = new THREE.Group();
+    const border = 1.25;
+    const fDepth = 0.72;
+    const fMat = getMat(frameColor);
+
+    // Cream mat backing embedded slightly into wall face (z = -0.15..0.32) for zero gap
+    const matGeo = trackGeo(new THREE.BoxGeometry(w, h, 0.47));
+    const matMesh = new THREE.Mesh(matGeo, getMat(0xfdf8ee));
+    matMesh.position.set(0, 0, 0.085);
+    g.add(matMesh);
+
+    // Chunky 4-piece painted wooden frame surrounding the canvas
+    const hBar = trackGeo(new THREE.BoxGeometry(w + border * 2, border, fDepth));
+    const vBar = trackGeo(new THREE.BoxGeometry(border, h, fDepth));
+    const topB = new THREE.Mesh(hBar, fMat);
+    topB.position.set(0, h * 0.5 + border * 0.5, fDepth * 0.5 - 0.1);
+    const botB = new THREE.Mesh(hBar, fMat);
+    botB.position.set(0, -h * 0.5 - border * 0.5, fDepth * 0.5 - 0.1);
+    const lftB = new THREE.Mesh(vBar, fMat);
+    lftB.position.set(-w * 0.5 - border * 0.5, 0, fDepth * 0.5 - 0.1);
+    const rgtB = new THREE.Mesh(vBar, fMat);
+    rgtB.position.set(w * 0.5 + border * 0.5, 0, fDepth * 0.5 - 0.1);
+    g.add(topB, botB, lftB, rgtB);
+
+    // Inset inner art canvas background (z = 0.34)
+    const iw = w - 2.0;
+    const ih = h - 2.0;
+    const bgCols: Record<PosterMotif, number> = {
+      rainbow: 0xdff3ff,
+      rocket: 0x334785,
+      mountains: 0xdff2ec,
+      stars: 0xfcecf1,
+      sail: 0xfff3d4,
+    };
+    const bg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(iw, ih, 0.14)), getMat(bgCols[motif]));
+    bg.position.set(0, 0, 0.34);
+    g.add(bg);
+
+    if (motif === 'rainbow') {
+      const arcCols = [0xf26457, 0xffa63d, 0xffe052, 0x6dd188, 0x56b9f5];
+      const baseR = Math.min(iw * 0.42, ih * 0.72);
+      const step = baseR * 0.145;
+      arcCols.forEach((col, i) => {
+        const outer = baseR - i * step;
+        const inner = Math.max(0.35, outer - step * 0.96);
+        const arc = new THREE.Mesh(
+          trackGeo(new THREE.RingGeometry(inner, outer, 28, 1, 0, PI)),
+          getMat(col)
+        );
+        arc.position.set(0, -ih * 0.28, 0.46 + i * 0.01);
+        g.add(arc);
+      });
+      // Fluffy clouds anchoring both ends of the rainbow
+      const puffGeo = trackGeo(new THREE.CylinderGeometry(1.55, 1.55, 0.26, 16));
+      puffGeo.rotateX(PI / 2);
+      for (const sx of [-1, 1]) {
+        for (const [ox, oy, sc] of [[-1.3, 0, 0.95], [0, 0.65, 1.15], [1.3, 0, 0.9]] as [number, number, number][]) {
+          const p = new THREE.Mesh(puffGeo, getMat(0xffffff));
+          p.position.set(sx * baseR * 0.76 + ox, -ih * 0.26 + oy, 0.52);
+          p.scale.set(sc, sc, 1);
+          g.add(p);
+        }
+      }
+    } else if (motif === 'rocket') {
+      const rocketG = new THREE.Group();
+      rocketG.position.set(-iw * 0.06, -0.3, 0.5);
+      rocketG.rotation.z = -0.34;
+      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 5.2, 0.32)), getMat(0xfdf8ee));
+      const nose = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.65, 2.8, 4)), getMat(0xe85046));
+      nose.rotation.y = PI / 4;
+      nose.scale.set(0.88, 1, 0.22);
+      nose.position.set(0, 3.85, 0);
+      const win = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.72, 0.72, 0.4, 16)), getMat(0x5ec8ff));
+      win.rotation.x = PI / 2;
+      win.position.set(0, 1.1, 0.08);
+      const finGeo = trackGeo(new THREE.BoxGeometry(1.3, 2.0, 0.26));
+      const finL = new THREE.Mesh(finGeo, getMat(0xe85046));
+      finL.position.set(-1.6, -1.9, 0);
+      finL.rotation.z = -0.32;
+      const finR = new THREE.Mesh(finGeo, getMat(0xe85046));
+      finR.position.set(1.6, -1.9, 0);
+      finR.rotation.z = 0.32;
+      const flame = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.15, 2.8, 4)), getMat(0xffc93d));
+      flame.rotation.set(0, PI / 4, PI);
+      flame.scale.set(0.9, 1, 0.22);
+      flame.position.set(0, -3.9, -0.02);
+      rocketG.add(body, nose, win, finL, finR, flame);
+      g.add(rocketG);
+      // Cute ringed planet & stars
+      const planet = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.5, 1.5, 0.26, 20)), getMat(0xff9f5a));
+      planet.rotation.x = PI / 2;
+      planet.position.set(iw * 0.28, ih * 0.2, 0.48);
+      const ring = new THREE.Mesh(trackGeo(new THREE.RingGeometry(1.9, 2.45, 24)), getMat(0xffe066));
+      ring.position.set(iw * 0.28, ih * 0.2, 0.54);
+      ring.scale.set(1.15, 0.4, 1);
+      ring.rotation.z = 0.32;
+      g.add(planet, ring);
+      for (const [sx, sy, sc] of [[-0.35, 0.32, 0.9], [-0.28, -0.25, 0.65], [0.16, -0.28, 0.8], [0.36, -0.1, 0.6]] as [number, number, number][]) {
+        const st = new THREE.Mesh(posterStarGeo, getMat(0xffe15c));
+        st.position.set(iw * sx, ih * sy, 0.39);
+        st.scale.setScalar(sc);
+        g.add(st);
+      }
+    } else if (motif === 'mountains') {
+      // Bright smiling sun disk
+      const sun = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(2.1, 2.1, 0.24, 20)), getMat(0xffd23f));
+      sun.rotation.x = PI / 2;
+      sun.position.set(iw * 0.25, ih * 0.22, 0.48);
+      g.add(sun);
+      // Three layered colorful geometric mountain peaks + snow caps
+      const addPeak = (px: number, pw: number, ph: number, col: number, zOff: number, cap: boolean) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(-pw * 0.5, 0);
+        sh.lineTo(0, ph);
+        sh.lineTo(pw * 0.5, 0);
+        sh.closePath();
+        const peak = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: false })), getMat(col));
+        peak.position.set(px, -ih * 0.48, zOff);
+        g.add(peak);
+        if (cap) {
+          const ch = ph * 0.32;
+          const cw = pw * 0.32;
+          const csh = new THREE.Shape();
+          csh.moveTo(-cw * 0.5, ph - ch);
+          csh.lineTo(0, ph + 0.05);
+          csh.lineTo(cw * 0.5, ph - ch);
+          csh.closePath();
+          const cMesh = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(csh, { depth: 0.22, bevelEnabled: false })), getMat(0xffffff));
+          cMesh.position.set(px, -ih * 0.48, zOff + 0.04);
+          g.add(cMesh);
+        }
+      };
+      addPeak(-iw * 0.24, iw * 0.58, ih * 0.72, 0x4ca6a8, 0.42, true);
+      addPeak(iw * 0.22, iw * 0.55, ih * 0.62, 0xf27d63, 0.46, true);
+      addPeak(0, iw * 0.64, ih * 0.52, 0x73c28d, 0.50, false);
+    } else if (motif === 'stars') {
+      const cols = [0xffd23f, 0xff7b9c, 0x5cc5ff, 0x76d68c, 0xff9f4d];
+      const spots: [number, number, number, number][] = [
+        [-0.28, 0.2, 2.0, 0.15],
+        [0.06, 0.24, 1.5, -0.2],
+        [0.3, 0.08, 1.85, 0.25],
+        [-0.12, -0.15, 2.25, -0.1],
+        [0.2, -0.24, 1.4, 0.35],
+        [-0.34, -0.24, 1.25, -0.25],
+      ];
+      spots.forEach(([sx, sy, sc, rot], i) => {
+        const st = new THREE.Mesh(posterStarGeo, getMat(cols[i % cols.length]));
+        st.position.set(iw * sx, ih * sy, 0.39);
+        st.scale.set(sc, sc, 1);
+        st.rotation.z = rot;
+        g.add(st);
+      });
+      // Soft confetti dots
+      for (const [dx, dy, col] of [[-0.08, 0.08, 0x5cc5ff], [0.16, 0.02, 0xff7b9c], [-0.24, 0.0, 0xffd23f], [0.34, 0.3, 0x76d68c]] as [number, number, number][]) {
+        const dot = new THREE.Mesh(wallDotGeo, getMat(col));
+        dot.position.set(iw * dx, ih * dy, 0.45);
+        dot.scale.set(0.65, 0.65, 0.6);
+        g.add(dot);
+      }
+    } else {
+      // 'sail': Sunny sea waves + toy sailboat!
+      const sun = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.9, 1.9, 0.22, 18)), getMat(0xffc93d));
+      sun.rotation.x = PI / 2;
+      sun.position.set(-iw * 0.26, ih * 0.22, 0.46);
+      g.add(sun);
+      const sea = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(iw, ih * 0.28, 0.18)), getMat(0x4cb5e6));
+      sea.position.set(0, -ih * 0.36, 0.46);
+      const seaTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(iw, ih * 0.08, 0.2)), getMat(0x8be0f7));
+      seaTop.position.set(0, -ih * 0.24, 0.48);
+      g.add(sea, seaTop);
+      // Boat hull
+      const hullSh = new THREE.Shape();
+      hullSh.moveTo(-4.2, 0);
+      hullSh.lineTo(4.2, 0);
+      hullSh.lineTo(3.0, -1.9);
+      hullSh.lineTo(-3.0, -1.9);
+      hullSh.closePath();
+      const hull = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(hullSh, { depth: 0.28, bevelEnabled: false })), getMat(0xe85046));
+      hull.position.set(0.4, -ih * 0.09, 0.50);
+      const mast = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.35, 6.2, 0.26)), getMat(0x8a5b35));
+      mast.position.set(0.4, -ih * 0.09 + 3.0, 0.52);
+      const sailSh1 = new THREE.Shape();
+      sailSh1.moveTo(0, 0);
+      sailSh1.lineTo(3.4, 0);
+      sailSh1.lineTo(0, 5.2);
+      sailSh1.closePath();
+      const sail1 = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(sailSh1, { depth: 0.2, bevelEnabled: false })), getMat(0xffffff));
+      sail1.position.set(0.65, -ih * 0.09 + 0.45, 0.56);
+      const sailSh2 = new THREE.Shape();
+      sailSh2.moveTo(0, 0);
+      sailSh2.lineTo(-2.5, 0);
+      sailSh2.lineTo(0, 4.1);
+      sailSh2.closePath();
+      const sail2 = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(sailSh2, { depth: 0.2, bevelEnabled: false })), getMat(0xffe066));
+      sail2.position.set(0.15, -ih * 0.09 + 0.45, 0.56);
+      g.add(hull, mast, sail1, sail2);
+    }
+
+    g.position.set(x, y, z);
+    g.rotation.y = ry;
+    ctx.add(g);
+  };
+
+  // North wall (faces +Z, interior face at nFaceZ)
+  // Window occupies x ∈ [-18, 30], bookshelf occupies x ∈ [40, 72] y < 31
+  buildPoster('rainbow', 24, 18, 0xf26f61, -76, 26, nFaceZ, 0);
+  buildPoster('rocket', 22, 18, 0xf4c44e, -42, 26, nFaceZ, 0);
+  buildPoster('mountains', 22, 18, 0x6ac49a, 92, 26, nFaceZ, 0);
+
+  // West wall (faces +X, interior face at wFaceX) — directly behind bunk bed, volcano & bath-tub!
+  buildPoster('stars', 24, 18, 0xf26f61, wFaceX, 27, -56, PI / 2);
+  buildPoster('mountains', 22, 17, 0x56b9f5, wFaceX, 25, -18, PI / 2);
+  buildPoster('sail', 22, 17, 0xf4c44e, wFaceX, 25, 24, PI / 2);
+  buildPoster('rainbow', 22, 17, 0x6ac49a, wFaceX, 25, 62, PI / 2);
+
+  // East wall (faces -X, interior face at eFaceX) — behind dollhouse & music corner
+  buildPoster('rocket', 24, 18, 0xf26f61, eFaceX, 26, -52, -PI / 2);
+  buildPoster('rainbow', 22, 17, 0xf4c44e, eFaceX, 28, -4, -PI / 2);
+  buildPoster('stars', 22, 17, 0x56b9f5, eFaceX, 25, 44, -PI / 2);
+
+  // South wall (faces -Z, interior face at sFaceZ) — behind toy chest & giant teddy
+  buildPoster('mountains', 24, 18, 0xf4c44e, -68, 26, sFaceZ, PI);
+  buildPoster('sail', 24, 18, 0xf26f61, -18, 26, sFaceZ, PI);
+  buildPoster('rainbow', 24, 18, 0x6ac49a, 32, 26, sFaceZ, PI);
+  buildPoster('rocket', 22, 18, 0x56b9f5, 78, 26, sFaceZ, PI);
+
+  // 2. Floating Toy-Room Wall Shelves anchored flush into the walls with chunky brackets & tiny seated toys!
+  const buildWallShelf = (w: number, x: number, y: number, z: number, ry: number, color: number) => {
+    const g = new THREE.Group();
+    const depth = 3.6;
+    const thick = 0.72;
+    const board = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, thick, depth)), getMat(color));
+    board.position.set(0, 0, depth * 0.5 - 0.12);
+    g.add(board);
+
+    // Chunky wooden support brackets flush against the wall & underside of the shelf board
+    const brSh = new THREE.Shape();
+    brSh.moveTo(0, 0);
+    brSh.lineTo(depth - 0.5, 0);
+    brSh.lineTo(0, -2.5);
+    brSh.closePath();
+    const brGeo = trackGeo(new THREE.ExtrudeGeometry(brSh, { depth: 0.65, bevelEnabled: false }));
+    brGeo.rotateY(-PI / 2);
+    for (const bx of [-w * 0.34, w * 0.34]) {
+      const br = new THREE.Mesh(brGeo, getMat(0xf8f1e2));
+      br.position.set(bx + 0.325, -thick * 0.5, 0);
+      g.add(br);
+    }
+
+    // Cheerful tiny wooden blocks & toy ball seated flush on top of the shelf (y = thick * 0.5)
+    const deckY = thick * 0.5;
+    const cubeA = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.1, 2.1, 2.1)), getMat(0xe8584c));
+    cubeA.position.set(-w * 0.28, deckY + 1.05, 1.75);
+    cubeA.rotation.y = 0.18;
+    const cubeB = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.75, 1.75, 1.75)), getMat(0x56b9f5));
+    cubeB.position.set(-w * 0.28, deckY + 2.1 + 0.875, 1.75);
+    cubeB.rotation.y = -0.22;
+    const ball = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.15, 14, 12)), getMat(0xffd23f));
+    ball.position.set(0.5, deckY + 1.15, 1.8);
+    const pyr = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.35, 2.5, 4)), getMat(0x6dd188));
+    pyr.position.set(w * 0.26, deckY + 1.25, 1.75);
+    pyr.rotation.y = PI / 4;
+    const miniCube = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.6, 2.8, 1.5)), getMat(0xfc8ea8));
+    miniCube.position.set(w * 0.11, deckY + 1.4, 1.85);
+    g.add(cubeA, cubeB, ball, pyr, miniCube);
+
+    g.position.set(x, y, z);
+    g.rotation.y = ry;
+    ctx.add(g);
+  };
+
+  buildWallShelf(20, -42, 11.8, nFaceZ, 0, 0xfff5e4);
+  buildWallShelf(20, 92, 11.8, nFaceZ, 0, 0xfff5e4);
+  buildWallShelf(22, wFaceX, 12.2, 4, PI / 2, 0xfff5e4);
+  buildWallShelf(20, eFaceX, 12.2, 26, -PI / 2, 0xfff5e4);
+
+  // 3. Scattered playful 3D star & polka-dot wall cutouts filling open wall bays cleanly
+  const accentCols = [0xffd84a, 0xff8ea8, 0x6ecbff, 0x7be08a, 0xffb347];
+  const wallAccents: [number, number, number, number, number, boolean][] = [
+    // North wall accents
+    [-98, 34, nFaceZ, 0, 0, true],
+    [-60, 38, nFaceZ, 0, 1, false],
+    [-25, 36, nFaceZ, 0, 2, true],
+    [35, 36, nFaceZ, 0, 3, true],
+    [56, 37, nFaceZ, 0, 4, false],
+    [76, 35, nFaceZ, 0, 0, true],
+    // West wall accents (above bed & between posters)
+    [wFaceX, 38, -74, PI / 2, 2, true],
+    [wFaceX, 38, -36, PI / 2, 0, false],
+    [wFaceX, 37, 4, PI / 2, 1, true],
+    [wFaceX, 37, 44, PI / 2, 3, false],
+    // East wall accents
+    [eFaceX, 37, -72, -PI / 2, 0, true],
+    [eFaceX, 37, -28, -PI / 2, 3, false],
+    [eFaceX, 37, 22, -PI / 2, 1, true],
+    [eFaceX, 37, 68, -PI / 2, 2, false],
+    // South wall accents
+    [-94, 34, sFaceZ, PI, 1, true],
+    [-44, 37, sFaceZ, PI, 0, false],
+    [8, 37, sFaceZ, PI, 2, true],
+    [56, 37, sFaceZ, PI, 3, false],
+    [98, 34, sFaceZ, PI, 4, true],
+  ];
+  wallAccents.forEach(([x, y, z, ry, ci, isStar], idx) => {
+    const m = new THREE.Mesh(isStar ? wallStarGeo : wallDotGeo, getMat(accentCols[ci % accentCols.length]));
+    m.position.set(x, y, z);
+    m.rotation.y = ry;
+    if (isStar) m.rotation.z = idx * 0.25;
+    ctx.add(m);
+  });
 }

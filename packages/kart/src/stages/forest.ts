@@ -280,10 +280,10 @@ function buildForestScene(ctx: StageCtx) {
     lanterns: true
   });
 
-  // Festive winter village garlands
-  ctx.addArch(0.055, { style: 'garland', color: 0x6b472e, height: 6.4 });
+  // Festive winter village garlands (kept well clear of the u ≈ 0 ± 0.05 start/finish gantry!)
+  ctx.addArch(0.175, { style: 'garland', color: 0x6b472e, height: 6.4 });
   ctx.addArch(0.365, { style: 'garland', color: 0x6b472e, height: 6.4 });
-  ctx.addArch(0.965, { style: 'garland', color: 0x6b472e, height: 6.4 });
+  ctx.addArch(0.895, { style: 'garland', color: 0x6b472e, height: 6.4 });
 
   // 3. Continuous Snowbank Guardrails on sharp alpine mountain turns
   ctx.addGuardrail(0.12, 0.40, 1, { style: 'snow', color: 0xe6eff8, accent: 0x3f7fb8, height: 1.1 });
@@ -373,22 +373,49 @@ function buildForestScene(ctx: StageCtx) {
   {
     const sx = 24;
     const sz = -10;
-    ctx.placeGrounded('sleigh', sx, sz, { ry: -0.55, scale: 1.75, minExtra: 2.6, sink: 0.26 });
-    ctx.placeGrounded('deer_body', sx - 3.2, sz - 2.4, { ry: -0.55, scale: 1.55, minExtra: 2.6, sink: 0.22 });
-    ctx.placeGrounded('deer_body', sx - 1.6, sz - 3.8, { ry: -0.55, scale: 1.55, minExtra: 2.6, sink: 0.22 });
-    ctx.placeGrounded('choinka', sx + 4.8, sz + 3.2, { ry: 0.4, scale: 1.65, minExtra: 3.5, sink: 0.34, maxSlope: 0.24 });
-    ctx.placeGrounded('latarnia', sx - 4.6, sz + 2.8, { ry: 0.2, scale: 1.4, minExtra: 3.2, sink: 0.28, maxSlope: 0.32 });
-    ctx.placeGrounded('balwan', sx + 3.8, sz - 3.4, { ry: -0.8, scale: 1.4, minExtra: 3.2, sink: 0.34, maxSlope: 0.24 });
+    ctx.placeGrounded('sleigh', sx, sz, { ry: -0.55, scale: 1.75, minExtra: 2.6, sink: 0.32 });
+    ctx.placeGrounded('deer_body', sx - 3.2, sz - 2.4, { ry: -0.55, scale: 1.55, minExtra: 2.6, sink: 0.38 });
+    ctx.placeGrounded('deer_body', sx - 1.6, sz - 3.8, { ry: -0.55, scale: 1.55, minExtra: 2.6, sink: 0.38 });
+    ctx.placeGrounded('choinka', sx + 4.8, sz + 3.2, { ry: 0.4, scale: 1.65, minExtra: 3.5, sink: 0.46, maxSlope: 0.24 });
+    ctx.placeGrounded('latarnia', sx - 4.6, sz + 2.8, { ry: 0.2, scale: 1.4, minExtra: 3.2, sink: 0.36, maxSlope: 0.32 });
+    ctx.placeGrounded('balwan', sx + 3.8, sz - 3.4, { ry: -0.8, scale: 1.4, minExtra: 3.2, sink: 0.46, maxSlope: 0.24 });
   }
 
   // 7. Cozy mountain cabins tucked into the alpine pass & forest clearings
   ctx.placeGrounded('dom_a', 72, 14, { ry: -1.7, scale: 1.45, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
-  ctx.placeGrounded('dom_c', 52, -56, { ry: -2.5, scale: 1.5, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
-  ctx.placeGrounded('szopa', -26, -70, { ry: 0.3, scale: 1.5, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true });
+  ctx.placeGrounded('dom_c', 52, -56, { ry: -2.5, scale: 1.5, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true, yOff: -0.2 });
+  ctx.placeGrounded('szopa', -26, -70, { ry: 0.3, scale: 1.5, minExtra: 5.5, plinthColor: 0x9fb2c4, centerXZ: true, yOff: -0.2 });
   ctx.placeGrounded('pasnik', 18, -42, { ry: 0.5, scale: 1.45, minExtra: 3.8, plinthColor: 0x9fb2c4, centerXZ: true });
-  ctx.placeGrounded('deer_body', 21, -40, { ry: 2.2, scale: 1.4, minExtra: 3.8, sink: 0.22, maxSlope: 0.24 });
+  ctx.placeGrounded('deer_body', 21, -40, { ry: 2.2, scale: 1.4, minExtra: 3.8, sink: 0.32, maxSlope: 0.24 });
 
   const inShortcutBay = (u: number, side: number) => side < 0 && u > 0.06 && u < 0.18;
+
+  // Shared cozy glowing lantern bulb + soft additive halo for snowy trail lantern posts
+  const bulbGeo = new THREE.SphereGeometry(0.24, 10, 8);
+  const haloGeo = new THREE.SphereGeometry(0.58, 10, 8);
+  const capGeo = new THREE.ConeGeometry(0.32, 0.22, 8);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe49e });
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xffb84d,
+    transparent: true,
+    opacity: 0.26,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const snowCapMat = toon({ color: 0xf4f9ff });
+  ctx.trackDisposable(bulbGeo, haloGeo, capGeo, bulbMat, haloMat, snowCapMat);
+  const lanternHalos: THREE.Mesh[] = [];
+  const attachLanternGlow = (pivot: THREE.Object3D | null) => {
+    if (!pivot) return;
+    const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+    bulb.position.set(0, 4.18, 1.15);
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    halo.position.set(0, 4.18, 1.15);
+    const cap = new THREE.Mesh(capGeo, snowCapMat);
+    cap.position.set(0, 4.56, 1.15);
+    pivot.add(bulb, halo, cap);
+    lanternHalos.push(halo);
+  };
 
   // 8. Glowing `latarnia` lampposts & winter roadside snowdrifts framing the entire circuit
   for (let i = 0; i < 22; i++) {
@@ -398,13 +425,13 @@ function buildForestScene(ctx: StageCtx) {
     const side = i % 2 === 0 ? 1 : -1;
     if (!inShortcutBay(u, side)) {
       const lp = ctx.atU(u, side * 9.8);
-      ctx.placeGrounded('latarnia', lp.x, lp.z, {
+      attachLanternGlow(ctx.placeGrounded('latarnia', lp.x, lp.z, {
         ry: lp.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2),
         scale: 1.3,
         minExtra: 2.3,
-        sink: 0.26,
-        maxSlope: 0.34
-      });
+        sink: 0.36,
+        maxSlope: 0.32
+      }));
     }
     if (i % 3 === 0) {
       const du = (u + 0.018) % 1;
@@ -415,12 +442,30 @@ function buildForestScene(ctx: StageCtx) {
           ry: dp.yaw + rng() * Math.PI,
           scale: 1.35 + rng() * 0.4,
           minExtra: 2.8,
-          sink: 0.34,
-          maxSlope: 0.24
+          sink: 0.45,
+          maxSlope: 0.22
         });
       }
     }
   }
+
+  // Extra cozy snowy trail lantern posts lining the outer mountain bend (u = 0.2..0.5) & village cabins
+  for (const u of [0.035, 0.24, 0.33, 0.42, 0.51, 0.935]) {
+    const lp = ctx.atU(u, 10.3);
+    attachLanternGlow(ctx.placeGrounded('latarnia', lp.x, lp.z, {
+      ry: lp.yaw - Math.PI / 2,
+      scale: 1.35,
+      minExtra: 2.6,
+      sink: 0.42,
+      maxSlope: 0.30
+    }));
+  }
+  ctx.addAnim(t => {
+    haloMat.opacity = 0.21 + Math.sin(t * 2.4) * 0.07;
+    for (let i = 0; i < lanternHalos.length; i++) {
+      lanternHalos[i].scale.setScalar(0.92 + Math.sin(t * 3.1 + i * 0.7) * 0.12);
+    }
+  });
 
   // 9. Layered Roadside Spruce & Birch Corridor hugging the alpine pass
   const forestTrees = ['swierk_a', 'swierk_b', 'swierk_c', 'brzoza', 'drzewo_zima'] as const;
@@ -436,8 +481,8 @@ function buildForestScene(ctx: StageCtx) {
       ry: tp.yaw + rng() * Math.PI * 2,
       scale: 1.2 + rng() * 0.55,
       minExtra: 3.1,
-      sink: 0.34,
-      maxSlope: 0.24
+      sink: 0.48,
+      maxSlope: 0.22
     });
   }
 
@@ -464,12 +509,13 @@ function buildForestScene(ctx: StageCtx) {
       ? 'krzak_zima'
       : winterScatter[Math.floor(rng() * winterScatter.length)];
     const sc = id.startsWith('swierk_') ? 1.2 + rng() * 0.85 : 1.05 + rng() * 0.6;
+    const sink = id === 'krzak_zima' ? 0.30 : id.startsWith('rock_') ? 0.55 : 0.48;
     ctx.placeGrounded(id, x, z, {
       ry: rng() * Math.PI * 2,
       scale: sc,
       minExtra: 5.8,
-      sink: 0.34,
-      maxSlope: 0.24
+      sink,
+      maxSlope: 0.21
     });
   }
 

@@ -143,14 +143,19 @@ function buildMolinoScene(ctx: StageCtx) {
     });
 
     // Windmill hilltop details: hay bales, cypresses, barrels, stone wall planters
-    ctx.placeGrounded('hay', mx - 7.4, mz + 3.2, { ry: 0.4, scale: 1.35, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
-    ctx.placeGrounded('hay', mx - 6.0, mz + 4.4, { ry: 1.3, scale: 1.35, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
-    ctx.placeGrounded('hay', mx - 6.7, mz + 3.8, { ry: 0.85, scale: 1.25, minExtra: 3.2, sink: 0.24, maxSlope: 0.42, yOff: 0.9 });
-    ctx.placeGrounded('barrel', mx + 6.8, mz + 2.4, { ry: 0.5, scale: 1.4, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
-    ctx.placeGrounded('crate', mx + 7.6, mz + 1.2, { ry: 0.9, scale: 1.4, minExtra: 3.2, sink: 0.24, maxSlope: 0.42 });
-    ctx.placeGrounded('cypress', mx - 9.2, mz - 4.2, { ry: 0.3, scale: 1.45, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
-    ctx.placeGrounded('cypress', mx + 9.4, mz - 3.6, { ry: 1.2, scale: 1.5, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
-    ctx.placeGrounded('tree_olive', mx + 8.5, mz + 6.2, { ry: 0.7, scale: 1.3, minExtra: 3.4, sink: 0.24, maxSlope: 0.42 });
+    ctx.placeGrounded('hay', mx - 7.4, mz + 3.2, { ry: 0.4, scale: 1.35, minExtra: 3.2, centerXZ: true, sink: 0.28, maxSlope: 0.44 });
+    ctx.placeGrounded('hay', mx - 6.0, mz + 4.4, { ry: 1.3, scale: 1.35, minExtra: 3.2, centerXZ: true, sink: 0.28, maxSlope: 0.44 });
+    ctx.placeGrounded('hay', mx - 6.7, mz + 3.8, { ry: 0.85, scale: 1.25, minExtra: 3.2, centerXZ: true, sink: 0.28, maxSlope: 0.44, yOff: 0.9 });
+    ctx.placeGrounded('barrel', mx + 6.8, mz + 2.4, { ry: 0.5, scale: 1.4, minExtra: 3.2, centerXZ: true, sink: 0.28, maxSlope: 0.44 });
+    ctx.placeGrounded('crate', mx + 7.6, mz + 1.2, { ry: 0.9, scale: 1.4, minExtra: 3.2, centerXZ: true, sink: 0.28, maxSlope: 0.44 });
+    ctx.placeGrounded('cypress', mx - 9.2, mz - 4.2, { ry: 0.3, scale: 1.45, minExtra: 3.4, sink: 0.28, maxSlope: 0.44 });
+    ctx.placeGrounded('cypress', mx + 9.4, mz - 3.6, { ry: 1.2, scale: 1.5, minExtra: 3.4, sink: 0.28, maxSlope: 0.44 });
+    ctx.placeGrounded('tree_olive', mx + 8.5, mz + 6.2, { ry: 0.7, scale: 1.3, minExtra: 3.4, sink: 0.28, maxSlope: 0.44 });
+    // Andalusian terracotta flowerpots & lavender flanking the windmill hilltop terrace
+    ctx.placeGrounded('bigpot', 4.5, -16.2, { ry: 0.3, scale: 1.25, minExtra: 3.0, centerXZ: true, sink: 0.26, maxSlope: 0.46 });
+    ctx.placeGrounded('bigpot', 11.5, -16.2, { ry: -0.4, scale: 1.25, minExtra: 3.0, centerXZ: true, sink: 0.26, maxSlope: 0.46 });
+    ctx.placeGrounded('lavender', 6.2, -16.0, { ry: 0.5, scale: 1.45, minExtra: 3.0, centerXZ: true, sink: 0.26, maxSlope: 0.46 });
+    ctx.placeGrounded('lavender', 9.8, -16.0, { ry: -0.5, scale: 1.45, minExtra: 3.0, centerXZ: true, sink: 0.26, maxSlope: 0.46 });
 
     // Fluttering countryside pennant banner string perched beside the windmill hill crest
     const p1x = mx - 6.8;
@@ -170,10 +175,10 @@ function buildMolinoScene(ctx: StageCtx) {
     ctx.trackDisposable(postGeo, postMat, cordMat, flagGeo, ...flagMats);
 
     const poleA = new THREE.Mesh(postGeo, postMat);
-    poleA.position.set(p1x, p1y + postH * 0.5 - 0.3, p1z);
+    poleA.position.set(p1x, p1y + postH * 0.5 - 0.5, p1z);
     poleA.castShadow = true;
     const poleB = new THREE.Mesh(postGeo, postMat);
-    poleB.position.set(p2x, p2y + postH * 0.5 - 0.3, p2z);
+    poleB.position.set(p2x, p2y + postH * 0.5 - 0.5, p2z);
     poleB.castShadow = true;
     ctx.add(poleA);
     ctx.add(poleB);
@@ -355,11 +360,11 @@ function buildMolinoScene(ctx: StageCtx) {
     lanterns: true
   });
 
-  // Festive country bunting garlands on the valley start, hilltop crest & fast sweep
-  ctx.addArch(0.055, { style: 'garland', color: 0x7a4e2f, height: 6.4 });
+  // Festive country bunting garlands kept well clear of the u=0 start/finish gantry & shortcut bay
+  ctx.addArch(0.11, { style: 'garland', color: 0x7a4e2f, height: 6.4 });
   ctx.addArch(0.315, { style: 'garland', color: 0x7a4e2f, height: 6.6 });
   ctx.addArch(0.585, { style: 'garland', color: 0x7a4e2f, height: 6.4 });
-  ctx.addArch(0.975, { style: 'garland', color: 0x7a4e2f, height: 6.4 });
+  ctx.addArch(0.685, { style: 'garland', color: 0x7a4e2f, height: 6.4 });
 
   // 4. Rustic Wooden Guardrails along steep hill climbs, outer drop-offs & fast S-bends
   ctx.addGuardrail(0.08, 0.34, -1, { style: 'wood', color: 0x8b5a36, accent: 0x5d391f, height: 1.05 });
@@ -426,6 +431,24 @@ function buildMolinoScene(ctx: StageCtx) {
   ctx.placeGrounded('cottage', 64, 52, { ry: -2.3, scale: 1.5, minExtra: 5.5, plinthColor: 0xbfa98b, centerXZ: true });
   ctx.placeGrounded('cottage', -34, -74, { ry: 0.2, scale: 1.55, minExtra: 5.5, plinthColor: 0xbfa98b, centerXZ: true });
   ctx.placeGrounded('arcoglobos', -40, 12, { ry: 1.57, scale: 1.35, minExtra: 3.8, sink: 0.24, maxSlope: 0.42 });
+
+  // Andalusian terracotta flowerpots lining the far side of the orchard straightaway
+  for (const [px, pz, ry] of [
+    [-62.5, 2.0, 0.2],
+    [-62.5, -6.0, -0.35],
+    [-62.5, -14.0, 0.6],
+    [-63.0, 14.0, -0.5]
+  ]) {
+    ctx.placeGrounded('bigpot', px, pz, { ry, scale: 1.28, minExtra: 2.8, centerXZ: true, sink: 0.22, maxSlope: 0.45 });
+  }
+  // Picturesque cypress grove trios framing the far sunlit hillsides
+  for (const [gx, gz, sc, ry] of [
+    [-78, -18, 1.55, 0.3], [-81, -14, 1.38, 1.1], [-79, -23, 1.46, 2.0],
+    [32, -72, 1.58, 0.5], [36, -69, 1.42, 1.4], [28, -74, 1.5, 2.2],
+    [58, -42, 1.52, 0.8], [62, -38, 1.4, 1.9], [64, -44, 1.6, 2.7]
+  ]) {
+    ctx.placeGrounded('cypress', gx, gz, { ry, scale: sc, minExtra: 3.2, sink: 0.28, maxSlope: 0.48 });
+  }
 
   const inShortcutBay = (u: number, side: number) => side > 0 && u > 0.12 && u < 0.25;
 

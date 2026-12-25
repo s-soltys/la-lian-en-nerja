@@ -318,7 +318,7 @@ export class RaceWorld {
         aiLane: (i - 1.5) * 1.4,
         aiLaneTimer: rand(1.5, 4),
         aiItemDelay: rand(1.2, 2.8),
-        aiSkill: 0.94 + i * 0.025
+        aiSkill: 0.86 + i * 0.022
       };
 
       mesh.root.position.set(x, y, z);
@@ -366,15 +366,15 @@ export class RaceWorld {
       pg.add(trim);
     }
 
-    // Golden Champion Cup in front of 1st place pedestal
+    // Golden Champion Cup seated cleanly on the road deck in front of the 1st place block (never hides the winning kart!)
     const cup = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.25, 12), darkMat);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.6, 10), goldMat);
-    stem.position.y = 0.42;
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.28, 0.72, 14), goldMat);
-    bowl.position.y = 1.02;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.68, 0.25, 12), darkMat);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 0.62, 10), goldMat);
+    stem.position.y = 0.43;
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.3, 0.74, 14), goldMat);
+    bowl.position.y = 1.05;
     cup.add(base, stem, bowl);
-    cup.position.set(0, 1.48, 1.35);
+    cup.position.set(0, 0.125, 2.35);
     pg.add(cup);
 
     // Flanking glowing star pillars
@@ -539,6 +539,11 @@ export class RaceWorld {
 
     this.raceTime += STEP;
 
+    if (this.phase === 'finish' && Math.random() < 0.14) {
+      const hero = this.racers.find(q => q.humanSlot >= 0 && q.place <= 3) ?? this.racers[0];
+      if (hero) this.burstConfetti(hero.x + rand(-4, 4), hero.y + 3.6, hero.z + rand(-3, 3), 4);
+    }
+
     for (const r of this.racers) {
       this.stepRacer(r, r.humanSlot === 0 || r.humanSlot === 1 ? controls[r.humanSlot] : null);
     }
@@ -638,8 +643,8 @@ export class RaceWorld {
       const leadHuman = this.racers.filter(q => q.humanSlot >= 0).reduce((m, q) => Math.max(m, q.progress), -1e9);
       if (leadHuman > -1e8) {
         const diff = r.progress - leadHuman;
-        if (diff > 20) aiPace = clamp(1 - (diff - 20) * 0.006, 0.84, 1);
-        else if (diff < -18) aiPace = clamp(1 + (-18 - diff) * 0.0045, 1, 1.09);
+        if (diff > 16) aiPace = clamp(1 - (diff - 16) * 0.008, 0.78, 1);
+        else if (diff < -22) aiPace = clamp(1 + (-22 - diff) * 0.0038, 1, 1.05);
       }
       aiPace *= r.aiSkill;
     }

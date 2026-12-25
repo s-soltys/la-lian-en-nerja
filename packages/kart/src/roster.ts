@@ -294,13 +294,13 @@ export function buildKartMesh(driver: DriverDef, kart: KartDef): KartMesh {
   if (kart.ry) chassis.rotation.y = kart.ry;
   tilt.add(chassis);
 
-  // Dark solid underbody floor pan ONLY for wheeled pedal cars so flamingo, biplane, scooter & sleigh never get bisected!
+  // Low slim underbody floor pan strictly beneath wheeled pedal cars (never pokes inside the open cockpit!)
   if (kart.id.startsWith('pedal_')) {
     const pan = new THREE.Mesh(
-      new THREE.BoxGeometry(0.86, 0.08, 1.44),
+      new THREE.BoxGeometry(0.60, 0.03, 1.00),
       toon({ color: 0x262933 })
     );
-    pan.position.set(0, 0.16, -0.04);
+    pan.position.set(0, 0.115, 0.02);
     pan.castShadow = true;
     chassis.add(pan);
   }

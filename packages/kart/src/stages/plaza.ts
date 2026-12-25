@@ -28,6 +28,26 @@ function placeFan(
   ctx.addSpectator(lookId, pt.x, y, pt.z, yaw, anim);
 }
 
+/** Place a baked prop along track progress u grounded by its full bounding box so it never hovers on slopes. */
+function placeAlongGrounded(
+  ctx: StageCtx,
+  id: string,
+  u: number,
+  lat: number,
+  opts: { ryOff?: number; scale?: number; minExtra?: number; sink?: number; maxSlope?: number; yOff?: number } = {}
+) {
+  const pt = ctx.atU(u, lat, 0);
+  return ctx.placeGrounded(id, pt.x, pt.z, {
+    ry: pt.yaw + (opts.ryOff ?? 0),
+    scale: opts.scale,
+    minExtra: opts.minExtra ?? 2.0,
+    centerXZ: true,
+    sink: opts.sink ?? 0.22,
+    maxSlope: opts.maxSlope,
+    yOff: opts.yOff
+  });
+}
+
 export const PLAZA_STAGE: StageDef = {
   id: 'plaza',
   icon: '🎄',
@@ -151,8 +171,8 @@ export const PLAZA_STAGE: StageDef = {
       lanterns: true
     });
 
-    // Overhead festive bunting garlands & Andalusian stone arch (keep clear of [0.08, 0.20] shortcut buffer!)
-    ctx.addArch(0.06, { style: 'garland', color: 0xf4e8d4, height: 6.2 });
+    // Overhead festive bunting garlands & Andalusian stone arch (clear of both u=0 gantry & [0.08, 0.20] shortcut buffer!)
+    ctx.addArch(0.072, { style: 'garland', color: 0xf4e8d4, height: 6.2 });
     ctx.addArch(0.215, { style: 'garland', color: 0xf4e8d4, height: 6.1 });
     ctx.addArch(0.30, { style: 'garland', color: 0xf4e8d4, height: 6.1 });
     ctx.addArch(0.39, {
@@ -164,8 +184,8 @@ export const PLAZA_STAGE: StageDef = {
       thickness: 1.0
     });
     ctx.addArch(0.51, { style: 'garland', color: 0xf4e8d4, height: 6.2 });
+    ctx.addArch(0.57, { style: 'garland', color: 0xf4e8d4, height: 6.2 });
     ctx.addArch(0.63, { style: 'garland', color: 0xf4e8d4, height: 6.2 });
-    ctx.addArch(0.96, { style: 'garland', color: 0xf4e8d4, height: 6.2 });
 
     // --- 2. CENTRAL FESTIVE MARKET SQUARE (XMAS TREE, FOUNTAIN SPRAY, STALLS & FIESTA) ---
     // Gentle drifting warm golden fiesta blossom/confetti motes across the sunny Plaza market square
@@ -373,16 +393,16 @@ export const PLAZA_STAGE: StageDef = {
       const lampSide = hillside ? -9.2 : 9.2;
       // Keep the widened plaza shortcut corridor + ±0.02u buffer (u=0.08..0.20, side +1) completely clear of lamps
       if (hillside || u < 0.07 || u > 0.205) {
-        ctx.placeAlong('lamp', u, lampSide, { ryOff: hillside ? Math.PI * 0.5 : -Math.PI * 0.5, scale: 1.15, minExtra: 2.0 });
+        placeAlongGrounded(ctx, 'lamp', u, lampSide, { ryOff: hillside ? Math.PI * 0.5 : -Math.PI * 0.5, scale: 1.15, minExtra: 2.0, sink: 0.22 });
       }
       if (i % 2 === 0 && !hillside) {
-        ctx.placeAlong('planter', u + 0.015, -9.2, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.0 });
+        placeAlongGrounded(ctx, 'planter', u + 0.015, -9.2, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.0, sink: 0.22 });
       }
     }
-    ctx.placeAlong('postbox', 0.04, -9.4, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.0 });
-    ctx.placeAlong('bench', 0.09, -9.6, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.2 });
-    ctx.placeAlong('bench', 0.54, -9.6, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.2 });
-    ctx.placeAlong('signpost', 0.24, -9.5, { ryOff: Math.PI * 0.4, scale: 1.2, minExtra: 2.0 });
+    placeAlongGrounded(ctx, 'postbox', 0.04, -9.4, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.0, sink: 0.22 });
+    placeAlongGrounded(ctx, 'bench', 0.09, -9.6, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.2, sink: 0.22 });
+    placeAlongGrounded(ctx, 'bench', 0.54, -9.6, { ryOff: Math.PI * 0.5, scale: 1.15, minExtra: 2.2, sink: 0.22 });
+    placeAlongGrounded(ctx, 'signpost', 0.24, -9.5, { ryOff: Math.PI * 0.4, scale: 1.2, minExtra: 2.0, sink: 0.22 });
 
     // Orange trees, lemon trees, cypresses & pink bougainvillea framing streets, west/south bends & hillside
     // (Trees/bushes inside the widened u=0.10..0.18 fiesta shortcut bay are intentionally omitted!)

@@ -123,35 +123,68 @@ export class KartView {
 
     st.punch = Math.max(0, st.punch - dt * 3.8);
 
-    const followYaw = r.finished ? r.visYaw + Math.PI * 0.78 : r.visYaw;
+    // Smooth countdown camera swoop from elevated grid hero shot down into locked chase view
+    const cdFrac = this.world.phase === 'countdown' ? clamp(this.world.countdown / 3.0, 0, 1) : 0;
+    const cdEase = cdFrac * cdFrac;
+    const cdYawOff = cdEase * (r.humanSlot === 1 ? -0.44 : 0.44);
+
+    // Tunnel-safe chase camera: tighten & keep strictly inside the vaulted tunnel walls on curved exits!
+    const track = this.world.track;
+    const uNow = r.trackS / track.length;
+    const inTunnel = track.isInTunnel(uNow, 0.036);
+
+    const followYaw = (r.finished ? r.visYaw + Math.PI * 0.78 : r.visYaw) + cdYawOff;
     if (st.fresh) {
       st.yaw = followYaw;
-      st.dist = split ? 6.4 : 6.0;
-      st.height = 2.95;
+      st.dist = (split ? 6.4 : 6.0) + cdEase * 2.5;
+      st.height = 2.95 + cdEase * 3.2;
       st.latShift = 0;
       st.roll = 0;
       st.fresh = false;
     } else {
       const diff = angDiff(st.yaw, followYaw);
-      st.yaw += diff * (1 - Math.exp(-(r.finished ? 2.8 : 9.2) * Math.max(0.001, dt)));
+      const yawRate = r.finished ? 2.8 : (inTunnel ? 13.5 : 9.2);
+      st.yaw += diff * (1 - Math.exp(-yawRate * Math.max(0.001, dt)));
     }
 
-    const wantDist = r.finished ? 6.2 : (split ? 6.5 : 6.0) + (r.grounded ? 0 : 0.75) - (boostOn ? 0.35 : 0) - st.punch * 0.3;
-    const wantHeight = r.finished ? 2.5 : (split ? 3.1 : 2.9) + (r.grounded ? 0 : 0.35);
-    const wantLat = clamp(-r.steer * 0.55 - r.driftDir * 0.35, -0.75, 0.75);
-    const wantRoll = r.finished ? 0 : clamp(-r.steer * 0.028, -0.035, 0.035);
+    let wantDist = r.finished
+      ? 6.2
+      : (split ? 6.5 : 6.0) + (r.grounded ? 0 : 0.75) - (boostOn ? 0.35 : 0) - st.punch * 0.3 + cdEase * 2.5;
+    let wantHeight = r.finished
+      ? 2.5
+      : (split ? 3.1 : 2.9) + (r.grounded ? 0 : 0.35) + cdEase * 3.2;
+    let wantLat = r.finished ? 0 : clamp(-r.steer * 0.55 - r.driftDir * 0.35, -0.75, 0.75);
+    const wantRoll = (r.finished || inTunnel) ? 0 : clamp(-r.steer * 0.028, -0.035, 0.035);
 
-    st.dist = damp(st.dist, wantDist, 8, dt);
-    st.height = damp(st.height, wantHeight, 7, dt);
-    st.latShift = damp(st.latShift, wantLat, 6, dt);
+    if (inTunnel) {
+      wantDist = Math.min(wantDist, split ? 5.05 : 4.7);
+      wantHeight = Math.min(wantHeight, 2.35);
+      wantLat = 0;
+    }
+
+    st.dist = damp(st.dist, wantDist, inTunnel ? 11 : 8, dt);
+    st.height = damp(st.height, wantHeight, inTunnel ? 11 : 7, dt);
+    st.latShift = damp(st.latShift, wantLat, 8, dt);
     st.roll = damp(st.roll, wantRoll, 7, dt);
 
     const sinY = Math.sin(st.yaw), cosY = Math.cos(st.yaw);
     const rx = cosY, rz = -sinY;
 
-    const tx = r.visX - sinY * st.dist + rx * st.latShift;
-    const ty = Math.max(r.visY + 2.0, r.visY + st.height);
-    const tz = r.visZ - cosY * st.dist + rz * st.latShift;
+    let tx = r.visX - sinY * st.dist + rx * st.latShift;
+    let ty = Math.max(r.visY + 1.9, r.visY + st.height);
+    let tz = r.visZ - cosY * st.dist + rz * st.latShift;
+
+    // Clamp camera position strictly inside curved tunnel interior walls & ceiling!
+    const camProj = track.project(tx, tz, r.trackIdx);
+    if (inTunnel || track.isInTunnel(camProj.s / track.length, 0.036)) {
+      const maxLat = track.def.halfWidth - 0.15;
+      if (Math.abs(camProj.lat) > maxLat) {
+        const cl = clamp(camProj.lat, -maxLat, maxLat);
+        tx = camProj.center.x + camProj.right.x * cl;
+        tz = camProj.center.z + camProj.right.z * cl;
+      }
+      ty = clamp(ty, camProj.y + 1.55, camProj.y + 3.55);
+    }
 
     const lx = r.visX + Math.sin(r.visYaw) * 3.8;
     const ly = r.visY + 1.1;

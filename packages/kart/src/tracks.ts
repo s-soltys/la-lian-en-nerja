@@ -297,6 +297,7 @@ export class RaceTrack {
   private spectators: Rig[] = [];
   private specAcc = 0;
   private bridgeMask: boolean[] = [];
+  private tunnels: [number, number][] = [];
 
   constructor(readonly def: StageDef) {
     const pts = def.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
@@ -378,6 +379,15 @@ export class RaceTrack {
       if (sc.side !== side) return false;
       const a = ((sc.uStart - pad) % 1 + 1) % 1;
       const b = ((sc.uEnd + pad) % 1 + 1) % 1;
+      return inWindow(u, a, b);
+    });
+  }
+
+  /** Returns true when track progress u is inside (or within pad of) any vaulted tunnel segment. */
+  isInTunnel(u: number, pad = 0.03): boolean {
+    return this.tunnels.some(([uStart, uEnd]) => {
+      const a = ((uStart - pad) % 1 + 1) % 1;
+      const b = ((uEnd + pad) % 1 + 1) % 1;
       return inWindow(u, a, b);
     });
   }
@@ -1141,10 +1151,11 @@ export class RaceTrack {
     };
 
     const addTunnel = (uStart: number, uEnd: number, opts: TunnelOpts = {}) => {
+      self.tunnels.push([uStart, uEnd]);
       const i0 = Math.floor(((uStart % 1) + 1) % 1 * SAMPLES);
       const i1 = Math.floor(((uEnd % 1) + 1) % 1 * SAMPLES);
       const steps = ((i1 - i0 + SAMPLES) % SAMPLES) || 1;
-      const hwIn = self.def.halfWidth + 1.45;
+      const hwIn = self.def.halfWidth + 1.85;
       const wallT = 0.85;
       const hwOut = hwIn + wallT;
       const hIn = opts.height ?? 6.2;
@@ -1198,34 +1209,43 @@ export class RaceTrack {
       mesh.castShadow = mesh.receiveShadow = true;
       self.group.add(mesh);
 
-      // Thick portal arch rings at entrance & exit + interior structural ribs & mounted lanterns
+      // Thick portal arch rings at entrance & exit + interior structural ribs & flush-mounted lanterns
       const ribMat = toon({ color: opts.innerColor ?? 0x5c4738 });
-      const glowGeo = new THREE.SphereGeometry(0.28, 8, 8);
+      const glowGeo = new THREE.SphereGeometry(0.26, 10, 8);
       const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe48f });
-      const stemGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.55, 6);
-      self.disposed.push(ribMat, glowGeo, glowMat, stemGeo);
+      const capGeo = new THREE.CylinderGeometry(0.24, 0.18, 0.16, 8);
+      const stemGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.44, 6);
+      self.disposed.push(ribMat, glowGeo, glowMat, capGeo, stemGeo);
 
       for (let k = 0; k <= steps; k++) {
         const isPortal = k === 0 || k === steps;
         if (!isPortal && k % 5 !== 0) continue;
         const s = self.samples[(i0 + k) % SAMPLES];
-        const rGeo = new THREE.TorusGeometry(hwIn + 0.12, isPortal ? 0.55 : 0.24, 6, 16, Math.PI);
+        const ribR = isPortal ? hwIn + 0.18 : hwIn - 0.08;
+        const ribH = isPortal ? hIn + 0.2 : hIn - 0.06;
+        const rGeo = new THREE.TorusGeometry(ribR, isPortal ? 0.56 : 0.24, 6, 18, Math.PI);
         self.disposed.push(rGeo);
+        const ribGrp = new THREE.Group();
+        ribGrp.position.set(s.p.x, s.p.y - 0.55, s.p.z);
+        ribGrp.rotation.y = s.yaw;
+
         const rib = new THREE.Mesh(rGeo, ribMat);
-        rib.position.set(s.p.x, s.p.y - 0.15, s.p.z);
-        rib.rotation.y = s.yaw;
-        rib.scale.set(1, (hIn + 0.1) / (hwIn + 0.12), 1);
+        rib.scale.set(1, ribH / ribR, 1);
         rib.castShadow = true;
-        self.group.add(rib);
+        ribGrp.add(rib);
 
         if (opts.lanterns !== false && !isPortal) {
+          // Hang lantern directly from the bottom of the ceiling rib apex (ribH - 0.22) with zero gap!
+          const apexY = ribH - 0.18;
           const stem = new THREE.Mesh(stemGeo, ribMat);
-          stem.position.set(s.p.x, s.p.y + hIn - 0.35, s.p.z);
+          stem.position.set(0, apexY - 0.22, 0);
+          const cap = new THREE.Mesh(capGeo, ribMat);
+          cap.position.set(0, apexY - 0.44, 0);
           const bulb = new THREE.Mesh(glowGeo, glowMat);
-          bulb.position.set(s.p.x, s.p.y + hIn - 0.68, s.p.z);
-          self.group.add(stem);
-          self.group.add(bulb);
+          bulb.position.set(0, apexY - 0.64, 0);
+          ribGrp.add(stem, cap, bulb);
         }
+        self.group.add(ribGrp);
       }
     };
 

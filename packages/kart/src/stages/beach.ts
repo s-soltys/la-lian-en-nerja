@@ -401,6 +401,68 @@ export const BEACH_STAGE: StageDef = {
     addFloater('buoy', -52, -24, 0.8, 1.25, -0.48);
     addFloater('buoy', 28, 30, 0.2, 1.15, -0.48);
     addFloater('buoy', 15, 29, 0.6, 1.15, -0.48);
+    addFloater('flamingo', 10, 14, -0.6, 1.3, -0.08); // Float cheerfully right on top of the turquoise sea cove!
+
+    // Delightful gliding coastal sailboats far off the western turquoise horizon
+    const sailHullGeo = new THREE.BoxGeometry(1.55, 0.55, 3.8);
+    const sailBowGeo = new THREE.ConeGeometry(1.08, 1.4, 4);
+    sailBowGeo.rotateX(Math.PI / 2);
+    sailBowGeo.rotateZ(Math.PI / 4);
+    const sailMastGeo = new THREE.CylinderGeometry(0.08, 0.1, 4.6, 6);
+    const mainSailGeo = new THREE.ConeGeometry(1.45, 3.6, 3);
+    mainSailGeo.scale(0.12, 1, 1);
+    const jibSailGeo = new THREE.ConeGeometry(0.95, 2.5, 3);
+    jibSailGeo.scale(0.1, 1, 1);
+    const pennantGeo = new THREE.ConeGeometry(0.16, 0.72, 3);
+    pennantGeo.rotateX(-Math.PI / 2);
+    const hullWhiteMat = toon({ color: 0xfbf8f1 });
+    const hullTrimMat = toon({ color: 0xe95f56 });
+    const hullTealMat = toon({ color: 0x2fa8bc });
+    const mastMat = toon({ color: 0x9c6e42 });
+    const sailCreamMat = toon({ color: 0xfff8eb });
+    const sailCoralMat = toon({ color: 0xff7b66 });
+    const sailAquaMat = toon({ color: 0x52d1d9 });
+    ctx.trackDisposable(
+      sailHullGeo, sailBowGeo, sailMastGeo, mainSailGeo, jibSailGeo, pennantGeo,
+      hullWhiteMat, hullTrimMat, hullTealMat, mastMat, sailCreamMat, sailCoralMat, sailAquaMat
+    );
+    const sailboats: {
+      root: THREE.Group;
+      cx: number;
+      cz: number;
+      rx: number;
+      rz: number;
+      speed: number;
+      phase: number;
+      scale: number;
+    }[] = [];
+    const sailConfigs: [number, number, number, number, number, number, number, THREE.Material, THREE.Material][] = [
+      [-78, 2, 10, 24, 0.11, 0.3, 1.35, hullTrimMat, sailCoralMat],
+      [-74, -42, 8, 14, -0.14, 0.65, 1.15, hullTealMat, sailAquaMat]
+    ];
+    for (const [cx, cz, rx, rz, speed, phase, sc, trimMat, accentSailMat] of sailConfigs) {
+      const root = new THREE.Group();
+      const hull = new THREE.Mesh(sailHullGeo, hullWhiteMat);
+      hull.position.y = 0.2;
+      hull.castShadow = true;
+      const bow = new THREE.Mesh(sailBowGeo, trimMat);
+      bow.position.set(0, 0.22, 2.35);
+      bow.scale.set(0.95, 0.42, 1);
+      const mast = new THREE.Mesh(sailMastGeo, mastMat);
+      mast.position.set(0, 2.45, 0.1);
+      const mainSail = new THREE.Mesh(mainSailGeo, sailCreamMat);
+      mainSail.position.set(0.06, 2.65, -0.58);
+      mainSail.rotation.y = 0.12;
+      const jib = new THREE.Mesh(jibSailGeo, accentSailMat);
+      jib.position.set(-0.04, 2.1, 1.15);
+      jib.rotation.y = -0.1;
+      const flag = new THREE.Mesh(pennantGeo, accentSailMat);
+      flag.position.set(0, 4.72, -0.26);
+      root.add(hull, bow, mast, mainSail, jib, flag);
+      root.scale.setScalar(sc);
+      ctx.add(root);
+      sailboats.push({ root, cx, cz, rx, rz, speed, phase, scale: sc });
+    }
 
     // Stylized animated white seagulls gently circling above the sunlit beach & Balcón cliff
     const gullBodyGeo = new THREE.ConeGeometry(0.18, 0.95, 6);
@@ -488,6 +550,17 @@ export const BEACH_STAGE: StageDef = {
         b.obj.rotation.z = Math.sin(t * 1.7 + b.phase) * b.rollAmp;
         b.obj.rotation.x = Math.cos(t * 1.5 + b.phase) * b.rollAmp * 0.7;
       }
+      for (const sb of sailboats) {
+        const a = t * sb.speed + sb.phase;
+        const x = sb.cx + Math.cos(a) * sb.rx;
+        const z = sb.cz + Math.sin(a) * sb.rz;
+        const dx = -Math.sin(a) * sb.rx * sb.speed;
+        const dz = Math.cos(a) * sb.rz * sb.speed;
+        sb.root.position.set(x, -0.56 + Math.sin(t * 1.65 + sb.phase) * 0.1, z);
+        sb.root.rotation.y = Math.atan2(dx, dz);
+        sb.root.rotation.z = Math.sin(t * 1.4 + sb.phase) * 0.08 + 0.06;
+        sb.root.rotation.x = Math.cos(t * 1.2 + sb.phase) * 0.04;
+      }
       for (const g of gulls) {
         const a = t * g.speed + g.phase;
         const x = g.cx + Math.cos(a) * g.rx;
@@ -527,8 +600,9 @@ export const BEACH_STAGE: StageDef = {
       lanterns: true
     });
 
-    // Festive beach garlands & stone Balcón arch (placed clear of the [0.06, 0.18] sandbar shortcut!)
+    // Festive beach garlands & stone Balcón arch (clear of both the [0.08, 0.16] shortcut & u=0 start gantry!)
     ctx.addArch(0.21, { style: 'garland', color: 0xf3e5cb, height: 6.2 });
+    ctx.addArch(0.29, { style: 'garland', color: 0xf3e5cb, height: 6.2 });
     ctx.addArch(0.49, {
       style: 'stone',
       color: 0xf7f1e5,
@@ -537,7 +611,6 @@ export const BEACH_STAGE: StageDef = {
       height: 6.6,
       thickness: 1.05
     });
-    ctx.addArch(0.95, { style: 'garland', color: 0xf3e5cb, height: 6.2 });
 
     // --- 3. BEACHFRONT LANDMARKS, SANTA'S CAMP & CHIRINGUITO ---
     // Lifeguard tower, surf rack & beach hut grounded by bounding box so nothing hovers on dune slopes
@@ -578,8 +651,11 @@ export const BEACH_STAGE: StageDef = {
     }
     ctx.placeGrounded('surfboard', -14, 28, { ry: 0.3, scale: 1.2, minExtra: 2.4, centerXZ: true, sink: 0.14 });
     ctx.placeGrounded('surfboard', -12, -4, { ry: -0.4, scale: 1.2, minExtra: 2.4, centerXZ: true, sink: 0.14 });
+    // Bright sunny dune umbrella + twin surfboards accent clear of road & sandbar shortcut
+    ctx.placeGrounded('parasol', 4, 36, { ry: -0.35, scale: 1.22, minExtra: 2.8, centerXZ: true, sink: 0.16 });
+    ctx.placeGrounded('surfboard', 5.8, 35.2, { ry: 0.55, scale: 1.22, minExtra: 2.4, centerXZ: true, sink: 0.16 });
+    ctx.placeGrounded('surfboard', 2.4, 36.8, { ry: -0.8, scale: 1.18, minExtra: 2.4, centerXZ: true, sink: 0.16 });
     ctx.placeGrounded('flamingo', -36, 30, { ry: 0.5, scale: 1.3, minExtra: 2.4, centerXZ: true, sink: 0.14 });
-    ctx.placeGrounded('flamingo', 10, 14, { ry: -0.6, scale: 1.3, minExtra: 2.6, centerXZ: true, sink: 0.14 });
 
     // --- 4. HIGH EAST CLIFF WHITEWASHED NERJA OVERLOOK & BALCÓN PROPS ---
     // Whitewashed coastal cafes, hostals & Andalusian houses grounded with deep limestone plinths on slopes
@@ -633,7 +709,7 @@ export const BEACH_STAGE: StageDef = {
     ];
     for (let i = 0; i < palms.length; i++) {
       const [id, px, pz, sc] = palms[i];
-      ctx.placeOnTerrain(id, px, pz, i * 1.17, sc, 3.0);
+      ctx.placeGrounded(id, px, pz, { ry: i * 1.17, scale: sc, minExtra: 3.0, centerXZ: true, sink: 0.28 });
     }
 
     // Coastal cliff boulders framing the ramp, sea-cave mouth & rocky headlands
@@ -666,7 +742,7 @@ export const BEACH_STAGE: StageDef = {
     ];
     for (let i = 0; i < boulders.length; i++) {
       const [id, rx, rz, sc] = boulders[i];
-      ctx.placeOnTerrain(id, rx, rz, i * 0.9, sc, 2.8, -0.2);
+      ctx.placeGrounded(id, rx, rz, { ry: i * 0.9, scale: sc, minExtra: 2.8, centerXZ: true, sink: 0.34 });
     }
 
     // Mediterranean coastal shrubs, agaves, cacti & bougainvillea on the cliffs
@@ -688,7 +764,7 @@ export const BEACH_STAGE: StageDef = {
     ];
     for (let i = 0; i < flora.length; i++) {
       const [id, fx, fz, sc] = flora[i];
-      ctx.placeOnTerrain(id, fx, fz, i * 0.8, sc, 2.6);
+      ctx.placeGrounded(id, fx, fz, { ry: i * 0.8, scale: sc, minExtra: 2.6, centerXZ: true, sink: 0.24 });
     }
 
     // --- 6. CHEERING SPECTATORS ALONG BEACH, SANTA'S CAMP & BALCÓN ---

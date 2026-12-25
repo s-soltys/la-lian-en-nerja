@@ -496,15 +496,17 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.25s;
-  background:
-    radial-gradient(circle at 28% 35%, rgba(255, 250, 240, 0.96) 0 14%, transparent 15%),
-    radial-gradient(circle at 68% 42%, rgba(255, 246, 230, 0.96) 0 18%, transparent 19%),
-    radial-gradient(circle at 48% 66%, rgba(255, 250, 240, 0.95) 0 16%, transparent 17%),
-    radial-gradient(circle at 22% 72%, rgba(255, 244, 224, 0.9) 0 10%, transparent 11%),
-    radial-gradient(circle at 76% 74%, rgba(255, 250, 240, 0.92) 0 11%, transparent 12%);
+  transform: translateY(-14px) scale(1.03);
+  transition: opacity 0.22s ease, transform 0.75s ease-out;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720'%3E%3Cg fill='%23fff8ea' stroke='%23f0dfc0' stroke-width='8'%3E%3Cpath d='M180,150 c28,-42 96,-38 112,8 c44,12 52,72 16,102 c8,48 -42,88 -88,68 c-28,28 -86,18 -96,-26 c-46,-18 -46,-88 -4,-114 c0,-30 28,-52 60,-38 z'/%3E%3Cpath d='M1000,190 c32,-44 102,-32 114,16 c42,20 46,84 4,114 c4,44 -48,76 -92,56 c-36,24 -94,8 -98,-42 c-42,-22 -34,-94 14,-116 c4,-26 32,-42 58,-28 z'/%3E%3Cpath d='M250,515 c24,-34 78,-28 88,12 c34,14 38,68 4,90 c2,32 -40,60 -78,42 c-32,18 -76,4 -80,-34 c-34,-18 -26,-74 14,-90 c4,-20 28,-32 52,-20 z'/%3E%3Cpath d='M990,505 c26,-32 82,-22 90,16 c32,18 32,70 -4,90 c0,34 -42,56 -78,38 c-32,14 -72,-2 -74,-38 c-32,-20 -24,-74 16,-88 c6,-18 28,-28 50,-18 z'/%3E%3C/g%3E%3Cg fill='%23ff6b81'%3E%3Ccircle cx='220' cy='215' r='16'/%3E%3Ccircle cx='1050' cy='255' r='16'/%3E%3C/g%3E%3Cg fill='%23fffdf7' opacity='0.85'%3E%3Ccircle cx='215' cy='209' r='5'/%3E%3Ccircle cx='1045' cy='249' r='5'/%3E%3C/g%3E%3C/svg%3E");
   pointer-events: none;
   z-index: 4;
+}
+.k-cream.show {
+  transform: translateY(16px) scale(1);
 }
 
 .k-hud-bot {
@@ -610,7 +612,7 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
   padding: 18px 20px;
 }
 #k-end.podium-mode .k-panel {
-  width: min(340px, 90vw);
+  width: min(388px, 92vw);
   padding: 14px 16px;
 }
 .k-panel {
@@ -637,7 +639,7 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 #k-end-list li.me { background: rgba(238, 191, 69, 0.24); }
 .k-medal { font-size: 22px; width: 28px; }
 .k-rname { font-weight: 800; }
-.k-rkart { flex: 1; text-align: left; font-size: 14px; opacity: 0.75; }
+.k-rkart { flex: 1; text-align: left; font-size: 14px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .k-btns, .k-menu { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .k-menu { flex-direction: column; margin-top: 14px; }
