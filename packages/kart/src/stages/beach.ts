@@ -633,28 +633,27 @@ export const BEACH_STAGE: StageDef = {
     ctx.placeGrounded('sleigh', -8, 28, { ry: -Math.PI * 0.35, scale: 1.2, minExtra: 3.0, centerXZ: true, sink: 0.25, maxSlope: 0.22 });
     ctx.placeGrounded('sandman', -3, 25, { ry: -0.6, scale: 1.3, minExtra: 2.8, centerXZ: true, sink: 0.22 });
 
-    // Colorful beach umbrella & lounger clusters grounded into the sand so nothing floats
+    // Colorful beach umbrella & lounger clusters grounded flat on sand so nothing floats on steep headland slopes
     const beachClusters: [number, number, number][] = [
       [-9, 32, 0.2],
       [-11, 14, -0.4],
       [-12, -22, 0.6],
       [-4, -36, 0.1],
       [6, -24, -0.7],
-      [2, 2, 0.4],
-      [-6, 46, 0.9]
+      [2, 2, 0.4]
     ];
     for (const [bx, bz, rot] of beachClusters) {
-      ctx.placeGrounded('parasol', bx, bz, { ry: rot, scale: 1.15, minExtra: 2.8, centerXZ: true, sink: 0.14 });
-      ctx.placeGrounded('deckchair', bx + 2.1, bz + 0.8, { ry: rot + 0.5, scale: 1.1, minExtra: 2.4, centerXZ: true, sink: 0.14 });
-      ctx.placeGrounded('lounger', bx - 2.0, bz - 1.1, { ry: rot - 0.3, scale: 1.1, minExtra: 2.4, centerXZ: true, sink: 0.14 });
-      ctx.placeGrounded('cooler', bx + 1.0, bz - 1.6, { ry: rot, scale: 1.1, minExtra: 2.2, centerXZ: true, sink: 0.14 });
+      ctx.placeGrounded('parasol', bx, bz, { ry: rot, scale: 1.15, minExtra: 2.8, centerXZ: true, sink: 0.20, maxSlope: 0.16 });
+      ctx.placeGrounded('deckchair', bx + 2.1, bz + 0.8, { ry: rot + 0.5, scale: 1.1, minExtra: 2.4, centerXZ: true, sink: 0.20, maxSlope: 0.16 });
+      ctx.placeGrounded('lounger', bx - 2.0, bz - 1.1, { ry: rot - 0.3, scale: 1.1, minExtra: 2.4, centerXZ: true, sink: 0.20, maxSlope: 0.16 });
+      ctx.placeGrounded('cooler', bx + 1.0, bz - 1.6, { ry: rot, scale: 1.1, minExtra: 2.2, centerXZ: true, sink: 0.20, maxSlope: 0.16 });
     }
-    ctx.placeGrounded('surfboard', -14, 28, { ry: 0.3, scale: 1.2, minExtra: 2.4, centerXZ: true, sink: 0.14 });
-    ctx.placeGrounded('surfboard', -12, -4, { ry: -0.4, scale: 1.2, minExtra: 2.4, centerXZ: true, sink: 0.14 });
+    ctx.placeGrounded('surfboard', -14, 28, { ry: 0.3, scale: 1.2, minExtra: 2.4, centerXZ: true, sink: 0.16, maxSlope: 0.18 });
+    ctx.placeGrounded('surfboard', -12, -4, { ry: -0.4, scale: 1.2, minExtra: 2.4, centerXZ: true, sink: 0.16, maxSlope: 0.18 });
     // Bright sunny dune umbrella + twin surfboards accent clear of road & sandbar shortcut
-    ctx.placeGrounded('parasol', 4, 36, { ry: -0.35, scale: 1.22, minExtra: 2.8, centerXZ: true, sink: 0.16 });
-    ctx.placeGrounded('surfboard', 5.8, 35.2, { ry: 0.55, scale: 1.22, minExtra: 2.4, centerXZ: true, sink: 0.16 });
-    ctx.placeGrounded('surfboard', 2.4, 36.8, { ry: -0.8, scale: 1.18, minExtra: 2.4, centerXZ: true, sink: 0.16 });
+    ctx.placeGrounded('parasol', 4, 36, { ry: -0.35, scale: 1.22, minExtra: 2.8, centerXZ: true, sink: 0.20, maxSlope: 0.16 });
+    ctx.placeGrounded('surfboard', 5.8, 35.2, { ry: 0.55, scale: 1.22, minExtra: 2.4, centerXZ: true, sink: 0.20, maxSlope: 0.16 });
+    ctx.placeGrounded('surfboard', 2.4, 36.8, { ry: -0.8, scale: 1.18, minExtra: 2.4, centerXZ: true, sink: 0.20, maxSlope: 0.16 });
     ctx.placeGrounded('flamingo', -36, 30, { ry: 0.5, scale: 1.3, minExtra: 2.4, centerXZ: true, sink: 0.14 });
 
     // --- 4. HIGH EAST CLIFF WHITEWASHED NERJA OVERLOOK & BALCÓN PROPS ---

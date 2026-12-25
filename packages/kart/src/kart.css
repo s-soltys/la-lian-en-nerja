@@ -646,9 +646,136 @@ button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
 .k-btns button, .k-menu button { padding: 8px 22px; border-radius: 99px; font-size: 19px; background: rgba(51, 49, 58, 0.09); }
 .k-btns button.on, .k-menu button.on { background: #eebf45; transform: scale(1.04); }
 
+/* ====== COARSE-POINTER TOUCH CONTROLS (iPad / Phone 1P Only) ====== */
+#k-touch {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+@media (pointer: coarse) {
+  .kart-mode [data-phase="countdown"] #k-touch,
+  .kart-mode [data-phase="race"] #k-touch { display: block; }
+}
+.kart-mode [data-touch="1"][data-phase="countdown"] #k-touch,
+.kart-mode [data-touch="1"][data-phase="race"] #k-touch { display: block; }
+#k-hud.split #k-touch { display: none !important; }
+
+.k-touch-l {
+  position: absolute;
+  left: 16px;
+  bottom: 58px;
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.k-touch-r {
+  position: absolute;
+  right: 16px;
+  bottom: 58px;
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.k-touch-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 250, 240, 0.88);
+  background: rgba(28, 34, 52, 0.42);
+  color: #fffaf0;
+  font-size: 30px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(16, 22, 36, 0.34);
+  backdrop-filter: blur(4px);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transition: transform 0.08s ease, background 0.1s ease;
+}
+.k-touch-btn.on,
+.k-touch-btn:active {
+  transform: scale(0.92);
+  background: rgba(238, 191, 69, 0.78);
+  color: var(--ink);
+}
+.k-touch-item {
+  width: 76px;
+  height: 76px;
+  background: rgba(236, 94, 166, 0.56);
+  font-size: 32px;
+}
+.k-touch-hop {
+  width: 68px;
+  height: 68px;
+  background: rgba(53, 181, 171, 0.56);
+  font-size: 28px;
+}
+.k-touch-pause {
+  position: absolute;
+  top: 14px;
+  left: 102px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 250, 240, 0.82);
+  background: rgba(28, 34, 52, 0.44);
+  color: #fffaf0;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+@media (pointer: coarse) {
+  .kart-mode [data-phase="countdown"] #k-mini,
+  .kart-mode [data-phase="race"] #k-mini { inset: auto 16px 146px auto; width: 92px; height: 92px; }
+  .kart-mode .k-ctrl-tip { display: none; }
+}
+.kart-mode [data-touch="1"] #k-mini { inset: auto 16px 146px auto; width: 92px; height: 92px; }
+.kart-mode [data-touch="1"] .k-ctrl-tip { display: none; }
+
 @media (max-width: 780px) {
   .k-driver-row, .k-kart-row { flex-direction: column; align-items: center; }
   .k-avatars { gap: 6px; }
   .k-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .k-ctrl-tip { display: none; }
+}
+
+@media (max-width: 600px) {
+  #k-lobby { padding: 10px 10px 14px; }
+  .k-top { gap: 6px; }
+  .k-top-r { gap: 5px; }
+  .k-pill { padding: 5px 10px; font-size: 14px; white-space: nowrap; }
+  .k-icon-btn { width: 36px; padding: 5px 0; font-size: 17px; }
+  .k-steps { gap: 4px; padding: 4px 5px; }
+  .k-steps button { width: 32px; height: 28px; font-size: 15px; }
+  .k-popover { top: 56px; right: 10px; width: min(248px, calc(100vw - 20px)); }
+  .k-driver-dock { padding: 8px 10px 10px; border-radius: 24px; }
+  .k-avatar { padding: 4px; border-width: 4px; }
+  .k-avatar svg { width: 58px; height: 58px; }
+  .k-avatar span { font-size: 15px; }
+  .k-photo-grid { gap: 9px; }
+  .k-photo { border-width: 4px; border-radius: 16px; }
+  .k-photo-lbl { padding: 10px 8px 5px; font-size: 13px; gap: 5px; }
+  .k-nav-row { gap: 8px; }
+  .k-big-back, .k-big-next, .k-big-cup, .k-big-go {
+    white-space: nowrap;
+    font-size: 18px;
+    padding: 10px 16px;
+    min-width: 0;
+  }
+  .k-big-go { padding: 10px 22px; }
+  #k-mini { width: 96px; height: 96px; inset: auto 10px 138px auto; }
+  .k-touch-btn { width: 64px; height: 64px; font-size: 26px; }
+  .k-touch-item { width: 68px; height: 68px; font-size: 28px; }
+  .k-touch-l { left: 10px; bottom: 52px; gap: 8px; }
+  .k-touch-r { right: 10px; bottom: 52px; gap: 8px; }
 }

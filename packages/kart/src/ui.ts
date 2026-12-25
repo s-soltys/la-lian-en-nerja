@@ -108,6 +108,11 @@ export class KartUI {
   private calloutKey: [KartKey, KartKey] = ['turbo', 'turbo'];
   private rankPopTimer: [number, number] = [0, 0];
 
+  private touchSteer = 0;
+  private touchHopHeld = false;
+  private touchHopHit = false;
+  private touchItemHit = false;
+
   onPreviewChange: () => void = () => {};
   onStepChange: () => void = () => {};
   onStartRace: () => void = () => {};
@@ -149,6 +154,17 @@ export class KartUI {
             <div id="k-count"></div>
           </div>
           <canvas id="k-mini" width="160" height="160"></canvas>
+          <div id="k-touch" aria-hidden="true">
+            <button type="button" class="k-touch-pause" id="kt-pause" aria-label="Pause">⏸</button>
+            <div class="k-touch-l" id="kt-steer">
+              <button type="button" class="k-touch-btn" id="kt-left">◀</button>
+              <button type="button" class="k-touch-btn" id="kt-right">▶</button>
+            </div>
+            <div class="k-touch-r">
+              <button type="button" class="k-touch-btn k-touch-hop" id="kt-hop">🦘</button>
+              <button type="button" class="k-touch-btn k-touch-item" id="kt-item">⚡</button>
+            </div>
+          </div>
         </section>
 
         <section id="k-end">
@@ -193,7 +209,96 @@ export class KartUI {
       b.onclick = () => this.setStep(b.dataset.st as LobbyStep);
     });
 
+    this.bindTouchControls();
     this.renderLobby(true);
+  }
+
+  private bindTouchControls() {
+    const root = $('.k-root');
+    const markTouch = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') root.setAttribute('data-touch', '1');
+    };
+    addEventListener('pointerdown', markTouch, { passive: true });
+
+    const steerPad = $('#kt-steer');
+    const leftBtn = $('#kt-left');
+    const rightBtn = $('#kt-right');
+    const updateSteerFromX = (clientX: number) => {
+      const rect = steerPad.getBoundingClientRect();
+      const mid = rect.left + rect.width * 0.5;
+      const dir = clientX < mid ? -1 : 1;
+      this.touchSteer = dir;
+      leftBtn.classList.toggle('on', dir < 0);
+      rightBtn.classList.toggle('on', dir > 0);
+    };
+    const clearSteer = () => {
+      this.touchSteer = 0;
+      leftBtn.classList.remove('on');
+      rightBtn.classList.remove('on');
+    };
+    let steerPid: number | null = null;
+    steerPad.addEventListener('pointerdown', e => {
+      markTouch(e);
+      e.preventDefault();
+      steerPid = e.pointerId;
+      steerPad.setPointerCapture?.(e.pointerId);
+      updateSteerFromX(e.clientX);
+    });
+    steerPad.addEventListener('pointermove', e => {
+      if (steerPid === e.pointerId) updateSteerFromX(e.clientX);
+    });
+    steerPad.addEventListener('pointerup', e => {
+      if (steerPid === e.pointerId) { steerPid = null; clearSteer(); }
+    });
+    steerPad.addEventListener('pointercancel', e => {
+      if (steerPid === e.pointerId) { steerPid = null; clearSteer(); }
+    });
+
+    const hopBtn = $('#kt-hop');
+    hopBtn.addEventListener('pointerdown', e => {
+      markTouch(e);
+      e.preventDefault();
+      hopBtn.setPointerCapture?.(e.pointerId);
+      if (!this.touchHopHeld) this.touchHopHit = true;
+      this.touchHopHeld = true;
+      hopBtn.classList.add('on');
+    });
+    const releaseHop = () => {
+      this.touchHopHeld = false;
+      hopBtn.classList.remove('on');
+    };
+    hopBtn.addEventListener('pointerup', releaseHop);
+    hopBtn.addEventListener('pointercancel', releaseHop);
+
+    const itemBtn = $('#kt-item');
+    itemBtn.addEventListener('pointerdown', e => {
+      markTouch(e);
+      e.preventDefault();
+      this.touchItemHit = true;
+      itemBtn.classList.add('on');
+    });
+    const releaseItem = () => itemBtn.classList.remove('on');
+    itemBtn.addEventListener('pointerup', releaseItem);
+    itemBtn.addEventListener('pointercancel', releaseItem);
+
+    $('#kt-pause').addEventListener('pointerdown', e => {
+      markTouch(e);
+      e.preventDefault();
+      this.setPaused(!this.paused);
+    });
+  }
+
+  /** Read and clear one-shot coarse-pointer touch inputs for 1P mobile/tablet racing. */
+  consumeTouch() {
+    const out = {
+      steer: this.touchSteer,
+      hop: this.touchHopHeld,
+      hopHit: this.touchHopHit,
+      itemHit: this.touchItemHit
+    };
+    this.touchHopHit = false;
+    this.touchItemHit = false;
+    return out;
   }
 
   enableTwoPlayers() {

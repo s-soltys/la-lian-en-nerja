@@ -1460,8 +1460,17 @@ export class RaceWorld {
       }
       r.mesh.shield.visible = r.starTime > 0;
       if (r.starTime > 0) {
-        r.mesh.shield.rotation.y = this.time * 4.5;
-        (r.mesh.shield.material as THREE.MeshBasicMaterial).color.setHSL((this.time * 2.4) % 1, 0.9, 0.6);
+        r.mesh.shield.rotation.y = this.time * 4.2;
+        for (let gi = 0; gi < r.mesh.shield.children.length; gi++) {
+          const ch = r.mesh.shield.children[gi] as THREE.Mesh;
+          if (ch.name === 'aura') {
+            (ch.material as THREE.MeshBasicMaterial).color.setHSL((this.time * 2.2) % 1, 0.95, 0.62);
+          } else {
+            ch.rotation.y = this.time * 5.0 + gi;
+            ch.rotation.x = this.time * 3.5;
+            ch.position.y = 0.05 + Math.sin(this.time * 5.5 + gi * 1.25) * 0.22;
+          }
+        }
       }
     }
   }

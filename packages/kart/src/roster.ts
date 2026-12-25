@@ -276,7 +276,7 @@ export interface KartMesh {
   frontWheels: THREE.Object3D[];
   propeller: THREE.Object3D | null;
   flame: THREE.Mesh;
-  shield: THREE.Mesh;
+  shield: THREE.Group;
   shadowBlob: THREE.Mesh;
   headGlow: THREE.Group;
   wr: number;
@@ -381,11 +381,30 @@ export function buildKartMesh(driver: DriverDef, kart: KartDef): KartMesh {
   flame.visible = false;
   tilt.add(flame);
 
-  // Rainbow star aura sphere
-  const shield = new THREE.Mesh(
-    new THREE.SphereGeometry(1.18, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0xffe44d, transparent: true, opacity: 0.3, wireframe: true })
+  // Glowing rainbow star bubble + 5 orbiting faceted star gems (joyful Mario Kart feel, zero techy wireframe!)
+  const shield = new THREE.Group();
+  const aura = new THREE.Mesh(
+    new THREE.SphereGeometry(1.16, 18, 14),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe44d,
+      transparent: true,
+      opacity: 0.20,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
   );
+  aura.name = 'aura';
+  shield.add(aura);
+
+  const gemGeo = new THREE.OctahedronGeometry(0.18, 0);
+  const gemCols = [0xff595e, 0xffca3a, 0x8ac926, 0x3bc9db, 0xec5ea6];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const gem = new THREE.Mesh(gemGeo, new THREE.MeshBasicMaterial({ color: gemCols[i] }));
+    gem.position.set(Math.cos(a) * 1.18, 0.05 + Math.sin(a * 2) * 0.2, Math.sin(a) * 1.18);
+    gem.name = 'gem';
+    shield.add(gem);
+  }
   shield.position.set(0, 0.72, 0);
   shield.visible = false;
   tilt.add(shield);

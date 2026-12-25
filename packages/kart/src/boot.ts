@@ -173,6 +173,25 @@ export async function bootKart() {
     } else {
       prevArrowUp = input.down.has('ArrowUp');
     }
+    // Merge coarse-pointer touch controls cleanly into 1P during countdown/race (never interferes with Joy-Cons or 2P split screen!)
+    const touch = ui.consumeTouch();
+    if (!ui.paused && (world.phase === 'race' || world.phase === 'countdown') && !ui.showTwoPlayers && !input.slots[1]) {
+      const c0 = input.state[0];
+      const autoGas = ui.picks[0]?.autoGas ?? true;
+      if (touch.steer !== 0) c0.x = touch.steer;
+      if (touch.hop) {
+        if (autoGas) c0.jump = true;
+        else c0.throw = true;
+      }
+      if (touch.hopHit) {
+        if (autoGas) c0.hit.jump = true;
+        else c0.hit.throw = true;
+      }
+      if (touch.itemHit) {
+        c0.ola = true;
+        c0.hit.ola = true;
+      }
+    }
     if (!audio.awake && input.state.some(c => c.hit.grab || c.hit.ola || c.hit.jump)) wake();
 
     const wasPaused = ui.paused;
