@@ -50,7 +50,7 @@ export class Npc extends Actor {
     if (ambient) this.ambientAt = this.game.time + rand(12, 24);
     const near = this.game.nearness(this.pos), vol = near > 0.1 ? near ** 1.3 * 0.95 : 0, said = voice || ambient || /\p{L}/u.test(text) ? audio.rec.say(this.id, text, voice === 'jo' ? 'hoho' : voice, vol, (this.pos.x - this.game.focus.x) / 14, ambient) : null;
     fx.say(this.rig.head, this.rig.hatSpot.position.y + (this.hat ? 0.3 : 0.12), said?.text ?? text, { life: Math.max(life, (said?.len ?? 0) + 0.35), ambient });
-    if (said) this.rig.talk = said.len; else if (voice) { if (near > 0.12) audio.mumble(this.cast.voice[0], this.cast.voice[1], voice); this.rig.talk = 0.7; }
+    if (said) this.rig.talk = said.len; else if (voice) { if (near > 0.12 && !audio.rec.has(this.id)) audio.mumble(this.cast.voice[0], this.cast.voice[1], voice); this.rig.talk = 0.7; }
   }
   noticeNow() { this.cool = 0; this.think = 0; }
   /** Settled on a bench, a chair or a towel. */
@@ -83,7 +83,7 @@ export class Npc extends Actor {
     if (this.rest === 'bed') { if (g.night.n < 0.35 || g.party) this.rise(); return; }
     if (this.script) { if (this.script(STEP)) { this.script = null; this.stand(); } return; }
     if (this.beats.length) {
-      const b = this.beats[0]; if (this.beatLeft === 0) { this.beatLeft = b.for; this.setTool(b.tool); if (b.say) this.say(b.say, b.voice, b.for + 0.5, b.ambient); else if (b.voice) { const v = this.game.nearness(this.pos); if (v > 0.12 && !audio.rec.say(this.id, '', b.voice === 'jo' ? 'hoho' : b.voice, v, 0)) audio.mumble(this.cast.voice[0], this.cast.voice[1], b.voice); } }
+      const b = this.beats[0]; if (this.beatLeft === 0) { this.beatLeft = b.for; this.setTool(b.tool); if (b.say) this.say(b.say, b.voice, b.for + 0.5, b.ambient); else if (b.voice) { const v = this.game.nearness(this.pos); if (v > 0.12 && !audio.rec.say(this.id, '', b.voice === 'jo' ? 'hoho' : b.voice, v, 0) && !audio.rec.has(this.id)) audio.mumble(this.cast.voice[0], this.cast.voice[1], b.voice); } }
       this.rig.anim = b.anim; if (b.face && b.face !== 'keep') this.turn(Math.atan2(b.face.pos.x - this.pos.x, b.face.pos.z - this.pos.z), 10);
       this.drive(); this.beatLeft -= STEP; if (this.beatLeft <= 0) { this.beatLeft = 0; this.beats.shift(); b.then?.(); } return;
     }

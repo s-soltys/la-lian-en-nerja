@@ -55,7 +55,7 @@ export class Samples {
   /** Speak. Gives back the words for the bubble, or null if there is no recording. */
   say(who: string, text: string, kind: string | undefined, vol: number, pan: number, ambient = false, alone = false): Said | null {
     text = this.translate(text); const l = this.find(who, text, kind, alone); if (!l) return null; const pics = LETTERS.test(text) ? text.replace(/[\p{L}¡!¿?.,…'’\s]+/gu, ' ').trim() : text, said = { text: `${l[1]} ${pics}`.trim(), len: l[3] };
-    if (!this.ctx || vol < 0.03) return said; const t = this.ctx.currentTime; if (kind === 'hm' && !ambient) { if (t < this.hmAt) return null; this.hmAt = t + 9; } else if (ambient || kind === 'chat') { if (t < this.callAt) return null; this.callAt = t + 4; }
+    if (!this.ctx || vol < 0.03) return said; const t = this.ctx.currentTime; if (kind === 'hm' && !ambient) { if (t < this.hmAt) return said; this.hmAt = t + 9; } else if (ambient || kind === 'chat') { if (t < this.callAt) return said; this.callAt = t + 4; }
     const b = this.need(`${this.voz}/${who}`); if (!b) return said; const old = this.mouth.get(who); if (old && old.until > t) { old.g.gain.setTargetAtTime(0, t, 0.03); old.s.stop(t + 0.15); }
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); s.buffer = b; g.gain.value = vol; p.pan.value = clamp(pan, -0.7, 0.7); s.connect(g).connect(p).connect(this.out); s.start(t, l[2] - 0.02, l[3] + 0.06); this.mouth.set(who, { g, s, until: t + l[3] }); return said;
   }

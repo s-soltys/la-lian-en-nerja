@@ -21,7 +21,7 @@ export async function open({ width = 1280, height = 720, level = '' } = {}) {
     navigator.getGamepads = () => window.pads;
     window.addPair = () => window.pads.push({ index: 0, id: 'Joy-Con (L+R) (STANDARD GAMEPAD Vendor: 057e Product: 200e)', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
   });
-  await page.goto(`http://localhost:${server.address().port}/la-lian-en-nerja/adventure/${level && `?level=${level}`}`);
+  await page.goto(`http://localhost:${server.address().port}/la-lian-en-nerja/${level && `?level=${level}`}`);
   await page.waitForFunction(() => window.ola, null, { timeout: 40000 });
   return { page, errors, close: async () => { await browser.close(); server.close(); } };
 }

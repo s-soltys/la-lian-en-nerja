@@ -84,6 +84,6 @@ export function neighbours(g: Game): Cast[] {
     { id: 'lesniczy', look: 'lesniczy', voice: [110, 0.94], at: [-33, -42.6], calm: true, steps: [{ at: [-32, -42.8], face: N, do: 'reach', for: 9, say: '🦌🥕' }, { at: [-34, -37], face: N * 0.8, do: 'think', for: 7, say: 'Cisza, las śpi. 🌲' }, { at: [-46.2, -31.4], face: W, do: 'idle', for: 6, say: '👣' }] },
     { id: 'santa', look: 'santa', voice: [92, 0.9], at: [PICNIC.x + 2, PICNIC.z + 2.6], hat: 'santahat', speed: 0.95, calm: true,
       brain: n => { if (!g.radioNear(n.pos)) return false; if (n.rig.anim !== 'dance') { n.stand(); n.say('¡Jo, jo, jo! 🕺', 'hoho'); } n.rig.anim = 'dance'; n.turn(S, 4); g.tasks.done('dance', n.pos); return true; }, steps: [
-        { at: [PICNIC.x + 3.4, PICNIC.z + 2.4], face: W, do: 'laugh', for: 8, say: 'Ho, ho, ho! 🔥' }, { at: [SLEIGH.x - 3, SLEIGH.z + 0.8], face: E, do: 'laugh', for: 9, say: 'Ho, ho, ho! 🎁', start: () => audio.mumble(92, 0.9, 'hoho') }, { at: [TREE.x - 2.4, TREE.z + 1.4], face: E, do: 'laugh', for: 9, say: 'Wesołych Świąt! 🎄' }] }
+        { at: [PICNIC.x + 3.4, PICNIC.z + 2.4], face: W, do: 'laugh', for: 8, say: 'Ho, ho, ho! 🔥' }, { at: [SLEIGH.x - 3, SLEIGH.z + 0.8], face: E, do: 'laugh', for: 9, say: 'Ho, ho, ho! 🎁' }, { at: [TREE.x - 2.4, TREE.z + 1.4], face: E, do: 'laugh', for: 9, say: 'Wesołych Świąt! 🎄' }] }
   ];
 }

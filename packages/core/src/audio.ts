@@ -41,10 +41,6 @@ class AudioEngine {
     const order: Song[] = ['rumba', 'salsa', 'charanga', 'surf', 'disco']; let at = 0; this.base = new Deck(c, this.out, () => order[++at % order.length]); this.base.play(order[0]); this.set = new Deck(c, this.out, () => this.tuned, true); this.hot = new Deck(c, this.out, () => (this.mood >= 2 ? 'tema' : null));
   }
   get awake() { return this.ctx?.state === 'running'; }
-  /** Read-only audio graph bus for isolated game modules to route synth voices through shared master gain/mute. */
-  get bus(): { ctx: AudioContext; out: GainNode } | null {
-    return this.ctx ? { ctx: this.ctx, out: this.out } : null;
-  }
   toggleMute() { this.muted = !this.muted; if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05); }
 
   private seaGain?: GainNode;
@@ -64,22 +60,6 @@ class AudioEngine {
     if (this.mood >= 2) { this.hot!.play('tema'); this.hotTill = t + 2; } else if (this.mood === 1) { if (t > this.hotTill) this.hot!.play('ska'); this.hotTill = t + 5; }
     const hot = t < this.hotTill ? 1 - radio * 0.8 : 0; this.hot!.volume(hot * (this.mood >= 2 ? 0.5 : 0.34), 0.25); this.base!.volume(0.3 * (1 - radio * 0.95) * (1 - hot), 0.5);
     this.music.gain.setTargetAtTime(this.base!.ready ? 0 : 0.34 * (1 - radio * 0.85), t, 0.4);
-  }
-  /** Play one upbeat track during kart races, keeping street/sea loops quiet. */
-  raceMusic(song: Song | null, vol = 0.44) {
-    if (!this.ctx) return; const t = this.ctx.currentTime;
-    this.seaGain!.gain.setTargetAtTime(0, t, 0.25);
-    for (const l of ['sea', 'bar', 'street', 'roll']) this.rec.level(l, 0, 0.2);
-    this.base?.volume(0, 0.25); this.hot?.volume(0, 0.25);
-    if (song && this.tuned !== song) { this.tuned = song; this.set!.play(song); }
-    this.set?.volume(song ? vol : 0, 0.25);
-    this.music.gain.setTargetAtTime(0, t, 0.25);
-  }
-  /** Countdown beep (high pitch on GO). */
-  beep(go = false) {
-    if (!this.ctx) return;
-    this.tone(go ? 880 : 440, go ? 0.34 : 0.14, go ? 0.34 : 0.26, go ? 'triangle' : 'sine', go ? 1.04 : 1);
-    if (go) this.tone(1320, 0.3, 0.18, 'sine', 1);
   }
 
   // ---------- voices ----------
@@ -138,7 +118,8 @@ class AudioEngine {
   }
   /** The kids' honk. */
   ola(who: number, mega = false) {
-    if (!this.ctx) return; if (this.rec.say(who ? 'elian' : 'gaia', '', mega ? 'mega' : 'ola', 1, 0)) return;
+    const name = who ? 'elian' : 'gaia';
+    if (!this.ctx || this.rec.say(name, '', mega ? 'mega' : 'ola', 1, 0) || this.rec.has(name)) return;
     const [f0, size] = who === 0 ? [300, 1.2] : [345, 1.28];
     this.play(this.speak(mega ? 'OlAA' : 'olA', f0, size, mega ? 0.8 : 1.05), mega ? 1 : 0.85, rand(0.94, 1.08));
   }

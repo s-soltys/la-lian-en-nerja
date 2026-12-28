@@ -1,4 +1,3 @@
-import { goHub } from '@kids/core/paths';
 import { LANGS, lang, setLang, t, type Key } from '../core/i18n';
 import { LEVEL, POL, goLevel, type Level } from '../core/level';
 import { input } from '../core/input';
@@ -28,10 +27,9 @@ export class UI {
   state: 'load' | 'title' | 'play' | 'pause' = 'load'; private row = 0; onStart = () => {}; onResume = () => {}; onRestart = () => {}; /** Lets the menu turn day into night. */ night: { day: boolean; skip(): void } | null = null; private queue: TaskId[] = []; private showing = false;
   constructor(private tasks: Tasks) {
     $('#ui').innerHTML = `<div id="flash"></div><div id="tab"></div><div id="note"></div><div id="banner"></div><div id="hints"></div>
-      <section id="title"><nav class="games"><button data-g="hub"></button><button class="on" data-g="main"></button></nav><h1><span></span><em></em></h1><p class="sub"></p><div class="cards"><article id="c0" class="card gaia"></article><article id="c1" class="card elian"></article></div><button id="go"></button><p class="tip"></p><nav class="levels"></nav><nav class="langs"></nav></section>
+      <section id="title"><h1><span></span><em></em></h1><p class="sub"></p><div class="cards"><article id="c0" class="card gaia"></article><article id="c1" class="card elian"></article></div><button id="go"></button><p class="tip"></p><nav class="levels"></nav><nav class="langs"></nav></section>
       <section id="pause"><div class="paper"><h2></h2><ol></ol></div><div class="menu"></div></section><button id="fs" type="button" hidden></button>`;
     $('#go').onclick = () => { if (!input.count) input.slots[0] = { type: 'keys', index: 0, half: 'all', id: 'keys' }; this.onStart(); };
-    $('[data-g="hub"]').onclick = () => goHub();
     if (canFull()) { $('#fs').hidden = false; $('#fs').onclick = () => { toggleFull(); $('#fs').blur(); }; }
     for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { this.fsIcon(); if (this.state === 'pause') this.paper(); });
     tasks.onDone = id => { this.queue.push(id); this.next(); this.tab(); }; tasks.onCount = () => this.tab(true); this.words();
@@ -39,8 +37,6 @@ export class UI {
   private fsIcon() { const b = $('#fs'), full = isFull(); b.innerHTML = FS_ICON[full ? 1 : 0]; b.title = b.ariaLabel = t('full'); }
   words() {
     $('h1 span').textContent = t('title1'); $('h1 em').textContent = t('title2'); document.title = `${t('title1')} ${t('title2')}`; $('.sub').textContent = t('subtitle'); $('.tip').textContent = t('side');
-    $('[data-g="hub"]').textContent = { es: '🎮 Juegos', pl: '🎮 Gry', en: '🎮 All Games' }[lang];
-    $('[data-g="main"]').textContent = { es: '🏡 Aventura', pl: '🏡 Przygoda', en: '🏡 Adventure' }[lang];
     $('.langs').innerHTML = (LANGS.length < 2 ? [] : LANGS).map(l => `<button data-l="${l}" class="${l === lang ? 'on' : ''}">${{ es: 'Español', pl: 'Polski', en: 'English' }[l]}</button>`).join('');
     document.querySelectorAll<HTMLElement>('.langs button').forEach(b => (b.onclick = () => { setLang(b.dataset.l as typeof lang); this.words(); this.paper(); }));
     $('.levels').innerHTML = PLACES.map(([l, n]) => `<button data-v="${l}" class="${l === LEVEL ? 'on' : ''}">${n}</button>`).join(''); document.querySelectorAll<HTMLElement>('.levels button').forEach(b => (b.onclick = () => goLevel(b.dataset.v as Level)));
@@ -63,7 +59,7 @@ export class UI {
   private line(id: TaskId) { const k = TASKS.find(x => x.id === id)!, done = this.tasks.got.has(id), n = k.total && !done ? ` <small>${this.tasks.count[id] ?? 0}/${k.total}</small>` : ''; return `<span class="ic">${k.icon}</span><span class="tx ${done ? 'done' : ''}">${t(k.key as Key)}${n}</span>`; }
   paper() {
     $('#pause h2').textContent = t('todo'); $('#pause ol').innerHTML = AREAS.map(a => `<li class="area"><h3>${t(a.key)}</h3><ul>${a.list.map(k => `<li>${this.line(k.id)}</li>`).join('')}</ul></li>`).join('');
-    const items: [string, () => void][] = [[t('resume'), () => this.onResume()], [`${t('sound')} ${audio.muted ? '🔇' : '🔊'}`, () => { audio.toggleMute(); this.paper(); }], ...(canFull() ? [[`${t('full')} ${isFull() ? '✓' : '⛶'}`, () => toggleFull()] as [string, () => void]] : []), ...(LANGS.length > 1 ? [[{ es: 'Español', pl: 'Polski', en: 'English' }[lang], () => { setLang(LANGS[(LANGS.indexOf(lang) + 1) % 3]); this.words(); this.paper(); }] as [string, () => void]] : []), ...(this.night ? [[t(this.night.day ? 'night' : 'dawn'), () => { this.night!.skip(); this.onResume(); }] as [string, () => void]] : []), ...PLACES.filter(p => p[0] !== LEVEL).map(p => [`→ ${p[1]}`, () => goLevel(p[0])] as [string, () => void]), [{ es: '🎮 Todos los juegos', pl: '🎮 Wszystkie gry', en: '🎮 All games' }[lang], () => goHub()], [t('restart'), () => this.onRestart()]];
+    const items: [string, () => void][] = [[t('resume'), () => this.onResume()], [`${t('sound')} ${audio.muted ? '🔇' : '🔊'}`, () => { audio.toggleMute(); this.paper(); }], ...(canFull() ? [[`${t('full')} ${isFull() ? '✓' : '⛶'}`, () => toggleFull()] as [string, () => void]] : []), ...(LANGS.length > 1 ? [[{ es: 'Español', pl: 'Polski', en: 'English' }[lang], () => { setLang(LANGS[(LANGS.indexOf(lang) + 1) % 3]); this.words(); this.paper(); }] as [string, () => void]] : []), ...(this.night ? [[t(this.night.day ? 'night' : 'dawn'), () => { this.night!.skip(); this.onResume(); }] as [string, () => void]] : []), ...PLACES.filter(p => p[0] !== LEVEL).map(p => [`→ ${p[1]}`, () => goLevel(p[0])] as [string, () => void]), [t('restart'), () => this.onRestart()]];
     $('.menu').innerHTML = items.map(([l], i) => `<button class="${i === this.row ? 'on' : ''}">${l}</button>`).join('') + [0, 1].map(i => this.help(i, true)).join('');
     document.querySelectorAll<HTMLElement>('.menu button').forEach((b, i) => (b.onclick = () => { this.row = i; items[i][1](); })); this.pick = items.map(x => x[1]);
   }
