@@ -6,7 +6,7 @@ import { G, RAPIER, STEP, world } from '../core/physics';
 import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import { geo, meta, part, repaint } from '../world/assets';
-import { heightAt } from '../world/terrain';
+import { groundY, heightAt } from '../world/terrain';
 import { BERLIN, PL } from '../core/level';
 import { onIce, snowAt } from '../world/ziemia';
 import type { Prop } from '../world/props';
@@ -15,7 +15,7 @@ import type { Player } from './player';
 
 /** Anything a child can climb onto. The ride moves the child until they jump off. */
 export interface Ride {
-  who: Player | null; readonly at: { x: number; y: number; z: number }; readonly r?: number;
+  who: Player | null; readonly at: { x: number; y: number; z: number }; readonly r?: number; readonly jumpIn?: boolean;
   /** Runs every step while somebody is on it. */
   tick(p: Player, c: Controls): void;
   /** Speed the child leaves with. */
@@ -79,9 +79,9 @@ export class PedalCar implements Ride {
     p.push(Math.sin(p.yaw) * this.speed, Math.cos(p.yaw) * this.speed); this.speed = Math.min(this.speed, Math.hypot(p.vel.x, p.vel.z) + 0.8); p.rig.anim = 'drive'; this.at.x = p.pos.x; this.at.y = p.pos.y + 0.3; this.at.z = p.pos.z; this.yaw = p.yaw; this.roll += this.speed * STEP / 0.17;
     if (c.hit.ola && this.game.time - this.honked > 0.3) { this.honked = this.game.time; audio.honk(1.5); } if (this.speed > 5 && Math.random() < 0.15) fx.dust(p.pos.x - Math.sin(p.yaw) * 0.8, p.pos.y, p.pos.z - Math.cos(p.yaw) * 0.8, 1);
   }
-  leave(p: Player) { this.speed = 0; const y = heightAt(this.at.x, this.at.z); this.at.y = Math.max(y, p.pos.y) + 0.3; this.col.setTranslation({ x: this.at.x, y: this.at.y + 0.02, z: this.at.z }); this.col.setRotation(new THREE.Quaternion().setFromAxisAngle(V.set(0, 1, 0), this.yaw)); this.col.setEnabled(true); p.pos.x += Math.cos(p.yaw) * 0.8; p.pos.z -= Math.sin(p.yaw) * 0.8; return new THREE.Vector3(Math.cos(p.yaw) * 2, 3.2, -Math.sin(p.yaw) * 2); }
-  reset() { if (this.who) return; const [x, z, r] = this.home; this.yaw = r; this.at.x = x; this.at.z = z; this.at.y = heightAt(x, z) + 0.3; this.col.setTranslation({ x, y: this.at.y + 0.02, z }); this.col.setRotation(new THREE.Quaternion().setFromAxisAngle(V.set(0, 1, 0), r)); this.show(); }
-  show() { const p = this.who, f = p ? p.rig.root.position : V.set(this.at.x, this.at.y - 0.3, this.at.z), a = heightAt(f.x + Math.sin(this.yaw) * 0.5, f.z + Math.cos(this.yaw) * 0.5), b = heightAt(f.x - Math.sin(this.yaw) * 0.5, f.z - Math.cos(this.yaw) * 0.5); this.root.position.copy(f); this.root.rotation.set(-clamp(a - b, -0.4, 0.4), p ? p.rig.root.rotation.y : this.yaw, 0, 'YXZ'); for (const w of this.wheels) w.rotation.x = this.roll; }
+  leave(p: Player) { this.speed = 0; const y = groundY(this.at.x, this.at.z, p.pos.y); this.at.y = Math.max(y, p.pos.y) + 0.3; this.col.setTranslation({ x: this.at.x, y: this.at.y + 0.02, z: this.at.z }); this.col.setRotation(new THREE.Quaternion().setFromAxisAngle(V.set(0, 1, 0), this.yaw)); this.col.setEnabled(true); p.pos.x += Math.cos(p.yaw) * 0.8; p.pos.z -= Math.sin(p.yaw) * 0.8; return new THREE.Vector3(Math.cos(p.yaw) * 2, 3.2, -Math.sin(p.yaw) * 2); }
+  reset() { if (this.who) return; const [x, z, r] = this.home; this.yaw = r; this.at.x = x; this.at.z = z; this.at.y = groundY(x, z, this.at.y) + 0.3; this.col.setTranslation({ x, y: this.at.y + 0.02, z }); this.col.setRotation(new THREE.Quaternion().setFromAxisAngle(V.set(0, 1, 0), r)); this.show(); }
+  show() { const p = this.who, f = p ? p.rig.root.position : V.set(this.at.x, this.at.y - 0.3, this.at.z), a = groundY(f.x + Math.sin(this.yaw) * 0.5, f.z + Math.cos(this.yaw) * 0.5, f.y), b = groundY(f.x - Math.sin(this.yaw) * 0.5, f.z - Math.cos(this.yaw) * 0.5, f.y); this.root.position.copy(f); this.root.rotation.set(-clamp(a - b, -0.4, 0.4), p ? p.rig.root.rotation.y : this.yaw, 0, 'YXZ'); for (const w of this.wheels) w.rotation.x = this.roll; }
 }
 
 /** Jump into a cart, a wheelbarrow or a flamingo and let somebody pull, or paddle along yourself. */
@@ -105,12 +105,12 @@ const SLEDS = new Set(['sanki', 'jabluszko']);
 export class Board implements Ride {
   who: Player | null = null; readonly at: { x: number; y: number; z: number }; v = 0; private q = new THREE.Quaternion(); private f: (typeof FEEL)[string]; private rung = -9; private squash = 0;
   constructor(readonly game: Game, readonly prop: Prop) { this.at = prop.pos; this.f = FEEL[prop.id] ?? FEEL.skateboard; }
-  start(p: Player) { this.v = 2.5; this.climb = 0; this.prop.unpin(); this.prop.touchedBy = p.slot; this.prop.take(this); p.setGhost(false); p.teleport(this.prop.pos.x, heightAt(this.prop.pos.x, this.prop.pos.z) + 0.05, this.prop.pos.z); if (this.f[1]) p.yaw = E.setFromQuaternion(this.prop.mesh.quaternion, 'YXZ').y; }
+  start(p: Player) { this.v = 2.5; this.climb = 0; this.prop.unpin(); this.prop.touchedBy = p.slot; this.prop.take(this); p.setGhost(false); p.teleport(this.prop.pos.x, groundY(this.prop.pos.x, this.prop.pos.z, this.prop.pos.y) + 0.05, this.prop.pos.z); if (this.f[1]) p.yaw = E.setFromQuaternion(this.prop.mesh.quaternion, 'YXZ').y; }
   thrill(p: Player) { return this.v > 5.6 || (!this.f[4] && !p.grounded); }
   jump(p: Player) { if (this.f[4]) { if (p.grounded || p.vel.y < 0) this.big = true; return true; } p.ollie(5.6); return true; }
   private big = false; private y = 0; private climb = 0;
   tick(p: Player, c: Controls) {
-    const [push0, seat, turn, side, bounce] = this.f, sled = SLEDS.has(this.prop.id), slick = sled && PL && (snowAt(p.pos.x, p.pos.z) || onIce(p.pos.x, p.pos.z)), push = push0 * (sled ? (slick ? 1.5 : 0.8) : 1), m = Math.min(1, Math.hypot(c.x, c.y)), g = heightAt(p.pos.x, p.pos.z), a = heightAt(p.pos.x + Math.sin(p.yaw), p.pos.z + Math.cos(p.yaw)); if (m > 0.15) { const quick = turn * (1 + clamp(1 - this.v / 4) * 2.2) * STEP; p.yaw += clamp(angDiff(p.yaw, Math.atan2(c.x, c.y)), -quick, quick); }
+    const [push0, seat, turn, side, bounce] = this.f, sled = SLEDS.has(this.prop.id), slick = sled && PL && (snowAt(p.pos.x, p.pos.z) || onIce(p.pos.x, p.pos.z)), push = push0 * (sled ? (slick ? 1.5 : 0.8) : 1), m = Math.min(1, Math.hypot(c.x, c.y)), g = groundY(p.pos.x, p.pos.z, p.pos.y), a = groundY(p.pos.x + Math.sin(p.yaw), p.pos.z + Math.cos(p.yaw), p.pos.y); if (m > 0.15) { const quick = turn * (1 + clamp(1 - this.v / 4) * 2.2) * STEP; p.yaw += clamp(angDiff(p.yaw, Math.atan2(c.x, c.y)), -quick, quick); }
     this.v = clamp(this.v + (m * push * (1 + clamp(1 - this.v / 4) * 1.4) - this.v * (slick ? 0.75 : 0.9) + (g - a) * (bounce ? 0 : 16)) * STEP, 0, bounce ? 5.4 : 9.5); p.push(Math.sin(p.yaw) * this.v, Math.cos(p.yaw) * this.v); if (Math.hypot(p.vel.x, p.vel.z) < this.v * 0.4 && this.v > 2.2) this.v *= 0.88;
     if (bounce) { if (p.grounded && p.vel.y < 1) { this.squash = 1; if (m > 0.2 || this.big) { p.ollie(this.big ? 8.4 : bounce); audio.boing(); } this.big = false; } this.squash = damp(this.squash, 0, 7, STEP); this.prop.mesh.scale.set(1 + this.squash * 0.18, 1 - this.squash * 0.3, 1 + this.squash * 0.18); }
     // Shooting off the top of a ramp.
@@ -139,8 +139,8 @@ export class Mill {
 /** A closed loop sampled by distance, so everything on it moves at an even speed. */
 class Loop {
   private c: THREE.CatmullRomCurve3; readonly length: number;
-  constructor(pts: [number, number][], tension = 0.35) { this.c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'catmullrom', tension); this.c.arcLengthDivisions = 400; this.length = this.c.getLength(); }
-  at(s: number, out: THREE.Vector3) { const u = (((s / this.length) % 1) + 1) % 1; this.c.getPointAt(u, out); out.y = heightAt(out.x, out.z); return out; }
+  constructor(pts: [number, number][], tension = 0.35, private fixedY?: number) { this.c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'catmullrom', tension); this.c.arcLengthDivisions = 400; this.length = this.c.getLength(); }
+  at(s: number, out: THREE.Vector3) { const u = (((s / this.length) % 1) + 1) % 1; this.c.getPointAt(u, out); out.y = this.fixedY ?? heightAt(out.x, out.z); return out; }
 }
 interface Unit { root: THREE.Group; body: RAPIER.RigidBody; wheels: THREE.Object3D[]; back: number; wr: number; len: number; yaw: number }
 const A = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
@@ -148,7 +148,8 @@ const A = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion
 /** Road vehicle on a loop. It brakes for people, honks at them, and never runs anyone over. */
 export class Traffic {
   s: number; speed = 0; units: Unit[] = []; loop: Loop; private wait = 0; private honkAt = -9; seats: Ride[] = []; stopFor = 0; alarm = 0; readonly pos = new THREE.Vector3(); yaw = 0; private roll = 0; stopsAt: number[] = []; private nextStop = 0;
-  constructor(readonly game: Game, path: [number, number][], readonly cruise: number, start: number, readonly horn: number) { this.loop = new Loop(path); this.s = start; }
+  constructor(readonly game: Game, path: [number, number][], readonly cruise: number, start: number, readonly horn: number, readonly fixedY?: number) { this.loop = new Loop(path, 0.35, fixedY); this.s = start; }
+  setStops(stops: number[]) { this.stopsAt = stops.slice().sort((a, b) => a - b); const u = ((this.s % this.loop.length) + this.loop.length) % this.loop.length, idx = this.stopsAt.findIndex(v => v >= u); this.nextStop = idx >= 0 ? idx : 0; }
   add(id: string, back: number, len: number, w: number, h: number, paint?: number, wheel = 'wheel_car') {
     const root = new THREE.Group(), m = meta(id), b = part(id); if (paint) b.geometry = repaint(geo(id), 0xd64a40, paint); root.add(b); const wheels: THREE.Object3D[] = [];
     for (const p of m.wheels ?? []) { const o = part(wheel); o.position.set(p[0], p[1], p[2]); root.add(o); wheels.push(o); } this.game.scene.add(root);
@@ -168,8 +169,11 @@ export class Traffic {
   }
   /** Bench places in wagon `i`; they count as rides. */
   bench(i: number, spots: [number, number, number][]) {
-    const u = this.units[i]; for (const [x, y, z] of spots) { const at = { x: 0, y: 0, z: 0 }, w = (o: { x: number; y: number; z: number }) => { V.set(x, y, z).applyQuaternion(u.root.quaternion).add(u.root.position); o.x = V.x; o.y = V.y; o.z = V.z; };
-      this.seats.push({ who: null, at, move: () => w(at), tick(p: Player) { w(at); p.yaw = u.yaw; p.place(at.x, at.y - p.rig.legLen * 0.56, at.z); p.rig.anim = 'sit'; }, leave: () => { const q = x < 0 ? -1 : 1; return new THREE.Vector3(Math.cos(u.yaw) * 3.2 * q, 3, -Math.sin(u.yaw) * 3.2 * q); } } as Ride & { move: () => void }); }
+    const u = this.units[i], metro = this.fixedY !== undefined;
+    for (const [x, y, z] of spots) {
+      const at = { x: 0, y: 0, z: 0 }, w = (o: { x: number; y: number; z: number }) => { V.set(x, y, z).applyQuaternion(u.root.quaternion).add(u.root.position); o.x = V.x; o.y = V.y; o.z = V.z; };
+      this.seats.push({ who: null, at, r: metro ? 0.9 : undefined, jumpIn: metro, move: () => w(at), tick(p: Player) { w(at); p.yaw = u.yaw; p.place(at.x, at.y - p.rig.legLen * 0.56, at.z); p.rig.anim = 'sit'; }, leave: () => { if (metro) return new THREE.Vector3(0, 4.2, Math.sign(7 - at.z) * 3.1); const q = x < 0 ? -1 : 1; return new THREE.Vector3(Math.cos(u.yaw) * 3.2 * q, 3, -Math.sin(u.yaw) * 3.2 * q); } } as Ride & { move: () => void });
+    }
   }
   move() { for (const s of this.seats) (s as unknown as { move: () => void }).move(); }
 }

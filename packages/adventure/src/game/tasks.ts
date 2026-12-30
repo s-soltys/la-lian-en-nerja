@@ -7,7 +7,7 @@ import { BERLIN, LEVEL, PL, TOY, TRAIN } from '../core/level';
 
 export type TaskId = 'soak' | 'ring' | 'melon' | 'alarm' | 'lap' | 'train' | 'hat' | 'goal' | 'hoop' | 'cans' | 'fetch' | 'picnic' | 'bell' | 'dress' | 'baby' | 'tray' | 'chair' | 'foam' | 'tree' | 'king' | 'cannon' | 'piano' | 'dolphin' | 'grump' | 'fisher' | 'dance' | 'all' | 'slip' | 'kind' | 'mega' | 'radio' | 'mess' | 'whoopee' | 'geyser' | 'pinata' | 'domino' | 'bolos' | 'molino' | 'huevo' | 'salto' | 'golebie' | 'sniezka' | 'sanki' | 'amigos' | 'pelusas' | 'cuerda' | 'globo' | 'pajac' | 'oso' | 'volcan' | 'dibujo' | 'huellas' | 'desfile' | 'luz' | 'caja' | 'peonza' | 'patitos' | 'iman' | 'canicas' | 'tirolina' | 'dino' | 'avion' | 'torre'
   | 'swietlik' | 'fuegos' | 'spioch' | 'viaje' | 'caja_magica' | 'wegiel' | 'gwizd' | 'dach' | 'walizki' | 'bilet' | 'bufet' | 'okno'
-  | 'ampel' | 'mural' | 'pfand' | 'torre_tv' | 'karaoke' | 'jabali' | 'salchicha';
+  | 'ampel' | 'mural' | 'pfand' | 'torre_tv' | 'karaoke' | 'jabali' | 'salchicha' | 'swan';
 export interface Task { id: TaskId; icon: string; key: Key; total?: number }
 const k = (id: TaskId, icon: string, total?: number): Task => ({ id, icon, key: ('t_' + id) as Key, total });
 /** After dark, and on the way to somewhere else. */
@@ -26,10 +26,10 @@ export const AREAS: { key: Key; list: Task[] }[] = TOY ? [
   { key: 'a_pociag', list: [k('wegiel', '🔥', 5), k('gwizd', '📯'), k('dach', '🏃'), k('walizki', '🧳', 4), k('bilet', '🎫'), k('bufet', '🧁', 3), k('all', '👋', 6), k('kind', '💛', 3), k('mega', '🌊')] }
 ] : BERLIN ? [
   { key: 'a_kiez', list: [k('ampel', '🚦', 3), k('pfand', '♻️', 5), k('salchicha', '🌭', 3), k('train', '🚋'), k('ring', '🔔', 3), k('alarm', '🚗', 3)] },
-  { key: 'a_tor', list: [k('goal', '⚽'), k('picnic', '🧺', 3), k('jabali', '🐗'), k('fetch', '🐶')] },
+  { key: 'a_tor', list: [k('goal', '⚽'), k('picnic', '🧺', 3), k('jabali', '🐗'), k('fetch', '🐶'), k('piano', '🎹', 8), k('foam', '🫧'), k('pinata', '🪅')] },
   { key: 'a_alex', list: [k('torre_tv', '🗼'), k('king', '🐻'), k('hoop', '🏀'), k('cans', '🥫')] },
   { key: 'a_mauer', list: [k('karaoke', '🎤'), k('domino', '🧱')] },
-  { key: 'a_spree', list: [k('mural', '🎨', 4)] },
+  { key: 'a_spree', list: [k('mural', '🎨', 4), k('swan', '🦢')] },
   { key: 'a_noc', list: [k('swietlik', '✨', 5), k('spioch', '😴'), k('fuegos', '🎆'), k('caja_magica', '🪄')] },
   { key: 'a_all', list: [k('all', '👋', 15), k('kind', '💛', 5), k('slip', '🍌'), k('radio', '📻', 5), k('mega', '🌊')] }
 ] : PL ? [

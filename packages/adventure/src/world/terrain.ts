@@ -4,7 +4,7 @@ import { HAZE, NIGHT, toon } from '../core/look';
 import { G, RAPIER, world } from '../core/physics';
 import { BERLIN, PL, TOY, TRAIN } from '../core/level';
 import { GROUND, PAK } from './assets';
-import { SPREE, berlinGround, berlinHeights, berlinMasks } from './berlin_ziemia';
+import { SPREE, berlinGround, berlinHeights, berlinMasks, inMetro } from './berlin_ziemia';
 import { TUB, carpet, floorHeights } from './pokoj';
 import { groundHeights, groundMasks, winter } from './ziemia';
 
@@ -17,7 +17,7 @@ export const SEA = DRY ? -50 : -5.4;
 export const CP = 1.5, HU = 3;
 const AWAY = 9999;
 export const POND = { x: DRY ? AWAY : 74, z: -29.5, rx: 6, rz: 4.4, y: CP - 0.27 };
-export const FOUNTAIN = { x: DRY ? AWAY : -28, z: 13.4, r: 2.1, y: 0.42 };
+export const FOUNTAIN = BERLIN ? { x: -13.5, z: -22, r: 1.9, y: 0.38 } : { x: DRY ? AWAY : -28, z: 13.4, r: 2.1, y: 0.42 };
 export const BALCON = { x: DRY ? AWAY : -14, hw: 10, z: 36 };
 
 const GX0 = -84, GX1 = 84, GZ0 = -66, GZ1 = 60, CELL = 0.5, NX = (GX1 - GX0) / CELL, NZ = (GZ1 - GZ0) / CELL;
@@ -28,6 +28,8 @@ export function heightAt(x: number, z: number): number {
   const p = h[k], q = h[k + 1], r = h[k + NX + 1], s = h[k + NX + 2];
   return (a + b < 1 ? p + (q - p) * a + (r - p) * b : s + (r - s) * (1 - a) + (q - s) * (1 - b)) / 1000;
 }
+/** Surface height respecting the boulevard roof over Berlin's underground U-Bahn metro. */
+export const groundY = (x: number, z: number, curY = 0) => (BERLIN && curY > -1.4 && inMetro(x, z) ? 0 : heightAt(x, z));
 
 /** Extra height the sea gets for a few seconds after a MEGA OLA. */
 export const swell = { v: 0, t: 0 };
@@ -35,7 +37,11 @@ export const seaLevel = (x: number, t: number) => SEA + Math.sin(t * 0.8 + x * 0
 /** Surface height of any water at this spot, or null on dry land. */
 export function waterAt(x: number, z: number, t: number): number | null {
   if (TOY && Math.hypot(x - TUB.x, z - TUB.z) < TUB.r) return TUB.y + Math.sin(t * 1.4 + x) * 0.02;
-  if (BERLIN) { const bend = Math.sin(x * 0.032) * 0.45; return z > SPREE.z0 + bend && z < SPREE.z1 + bend ? SPREE.y + Math.sin(t * 1.2 + x * 0.14) * 0.03 : null; }
+  if (BERLIN) {
+    if (Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r) return FOUNTAIN.y;
+    const bend = Math.sin(x * 0.032) * 0.45;
+    return z > SPREE.z0 + bend && z < SPREE.z1 + bend ? SPREE.y + Math.sin(t * 1.2 + x * 0.14) * 0.03 : null;
+  }
   if (DRY) return null;
   if (z > 19.5) return seaLevel(x, t);
   if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1) return POND.y;
@@ -202,5 +208,21 @@ export function buildSpree(scene: THREE.Scene) {
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 16, 120, 8).rotateX(-Math.PI / 2).translate(0, SPREE.y, (SPREE.z0 + SPREE.z1) / 2), mat);
   mesh.frustumCulled = false; mesh.renderOrder = 1; scene.add(mesh);
+  // Shimmering water disc inside the Pariser Platz fountain
+  const fMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: u,
+    vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uT, uNight; varying vec3 vW;
+      void main() {
+        float r = length(vW.xz - vec2(${FOUNTAIN.x.toFixed(1)}, ${FOUNTAIN.z.toFixed(1)}));
+        float ring = 0.5 + 0.5 * sin(r * 10.0 - uT * 3.8);
+        vec3 col = mix(${c(0x52b6c2)}, ${c(0x9ce2e2)}, ring * 0.45 + 0.15);
+        col = mix(col, col * vec3(0.28, 0.36, 0.62) + vec3(0.2, 0.16, 0.08) * ring, uNight);
+        gl_FragColor = vec4(col, 0.86);
+        #include <colorspace_fragment>
+      }`
+  });
+  const basin = new THREE.Mesh(new THREE.CircleGeometry(FOUNTAIN.r + 0.05, 36).rotateX(-Math.PI / 2), fMat);
+  basin.position.set(FOUNTAIN.x, FOUNTAIN.y, FOUNTAIN.z); basin.renderOrder = 1; scene.add(basin);
   return (t: number) => { u.uT.value = t; };
 }

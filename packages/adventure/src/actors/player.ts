@@ -8,7 +8,7 @@ import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import type { Prop } from '../world/props';
 import { TRAMPOLINE } from '../world/map';
-import { heightAt, waterAt } from '../world/terrain';
+import { groundY, heightAt, waterAt } from '../world/terrain';
 import { onIce, snowAt } from '../world/ziemia';
 import { BERLIN, PL, TOY, TRAIN } from '../core/level';
 import { Actor } from './actor';
@@ -53,9 +53,10 @@ export class Player extends Actor {
 
     // Jump, with a little forgiveness on both sides.
     this.coyote = this.grounded ? 0.12 : this.coyote - STEP; this.jumpWish = c.hit.jump ? 0.13 : this.jumpWish - STEP;
-    if (this.jumpWish > 0 && !this.held && this.grounded && this.game.toys.climbIn(this)) { this.jumpWish = 0; return; }
+    if (this.jumpWish > 0 && !this.held && (this.grounded || this.wading > 0.06) && this.game.toys.climbIn(this)) { this.jumpWish = 0; return; }
     if (this.jumpWish > 0 && (this.held?.id === 'skateboard' || this.held?.id === 'scooter')) { const o = this.held; this.jumpWish = 0; this.held = null; this.charge = 0; if (this.game.toys.board(this, o)) return; this.held = o; }
     if (this.jumpWish > 0 && this.coyote > 0) { this.leap(this.held?.id === 'balloon' ? 6.6 : 5.3); audio.jump(); this.jumpWish = 0; }
+    else if (BERLIN && this.jumpWish > 0 && this.wading > 0.15) { this.leap(5.6); audio.jump(); fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.25); this.jumpWish = 0; }
     if (this.grounded && this.vel.y < 0.5 && Math.hypot(this.pos.x - TRAMPOLINE.x, this.pos.z - TRAMPOLINE.z) < TRAMPOLINE.r && Math.abs(this.pos.y - TRAMPOLINE.y) < 0.25) { this.leap(c.jump ? 9.6 : 6.6); audio.boing(); }
     if (this.grounded && this.vel.y < 0.5) for (const b of this.game.village.bouncy) if (Math.abs(this.pos.x - b.x) < b.w && Math.abs(this.pos.z - b.z) < b.d && Math.abs(this.pos.y - b.y) < 0.25) { this.leap(c.jump ? 8.8 : mag > 0.1 ? 5.4 : 4.2); if (this.vel.y < -2 || c.jump || Math.random() < 0.4) audio.boing(); break; }
 
@@ -179,7 +180,7 @@ export class Player extends Actor {
     this.cryAt = t; this.speak(said.text, said.len); this.hush = Math.max(this.hush, t + said.len + 0.3);
   }
   /** Moving fast, flying or otherwise showing off. */
-  get wild() { const r = this.ride, v = Math.hypot(this.vel.x, this.vel.z); return r ? !!r.thrill?.(this) || v > 5.4 : !this.grounded && this.pos.y - heightAt(this.pos.x, this.pos.z) > 1.7 && this.wading <= 0; }
+  get wild() { const r = this.ride, v = Math.hypot(this.vel.x, this.vel.z); return r ? !!r.thrill?.(this) || v > 5.4 : !this.grounded && this.pos.y - groundY(this.pos.x, this.pos.z, this.pos.y) > 1.7 && this.wading <= 0; }
   oops(pic: string) { this.act = { anim: 'startle', until: this.game.time + 0.8 }; fx.say(this.rig.head, 0.6, `${pic}😆`, { life: 1.1 }); input.rumble(this.slot, 0.6, 140); }
   clonk() { if (this.ride) this.hop(); this.dizzy = 1.6; this.act = { anim: 'startle', until: this.game.time + 0.6 }; fx.say(this.rig.head, 0.6, '⭐😵‍💫⭐', { life: 1.4 }); input.rumble(this.slot, 1, 180); this.leap(2.6); this.cry('uy', 1, '¡Uy!', true); }
   /** Jump while riding something with wheels. */
@@ -224,10 +225,11 @@ export class Player extends Actor {
     if (!this.active || this.ride) { this.wetDeep = 0; return; }
     const deepBerlin = BERLIN && this.wading > 0.6;
     this.wetDeep = deepBerlin ? this.wetDeep + STEP : 0;
-    if (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9 || this.wetDeep > 2.0) {
+    if (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9 || this.wetDeep > 14.0) {
       this.wetDeep = 0;
       this.drop();
       if (BERLIN) {
+        if (this.pos.y < -10) { this.teleport(-9, 0.35, 12); return; }
         // Rescue onto the nearest dry Spree bank on the side they fell in.
         const bx = clamp(this.pos.x, -60, 60), south = this.pos.z > 29, bz = south ? 36.4 : 21.6;
         this.teleport(bx, 0.35, bz);

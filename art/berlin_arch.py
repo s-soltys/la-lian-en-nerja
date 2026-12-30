@@ -425,49 +425,42 @@ def ubahn_sign():
     return m
 
 def ubahn_entrance():
-    m = M(); T, TD, TL = 0x2d7a78, 0x205958, 0x4b9c96; TILE = [0xefe2c6, 0xe2d2b0]
-    # Kerb round three sides, open at the front. The stairs shrink and darken towards the back, so a hand's depth reads as a deep shaft.
-    for q in (1, -1): bx(m, .5, .16, 6.2, GRAN, (q * 2.15, .08, 0), b=.03); bx(m, .2, .05, 5.7, GRAN_L, (q * 1.98, .17, .15), b=0)
-    bx(m, 4.8, .16, .55, GRAN, (0, .08, -2.82), b=.03); quad(m, 3.9, 5.7, 0x3a4654, (0, .012, .2), (-PI / 2, 0, 0)); z, k = 3.05, 0
-    for i in range(14):
-        t = i / 13; d = .53 - .27 * t; y = .15 - .009 * i; w = 3.76 - .9 * t; c = mix(TILE[i % 2], 0x8f6b3c, t * .55); z -= d
-        m.box(w, .1, d - .015, c, (0, y - .05, z + d / 2), bevel=0); m.box(w, .014, .05, BVG if i % 2 == 0 else TEAL, (0, y + .002, z + d - .04), bevel=0)
-        for q in (1, -1): m.box(.06 + (3.8 - w) / 2, .12, d, mix(0x4b9c96, 0x24504f, t), (q * (w / 2 + (3.8 - w) / 4 + .02), .08, z + d / 2), bevel=0)
-        if i % 2 == 0: [flat(m, circle(.05, 6), mix(WHITE, 0xc98f3a, t), (q * w * .3, y + .008, z + d * .45), (-PI / 2, 0, 0)) for q in (1, 0, -1)]
-    # Tunnel mouth: lit, tiled and arched
-    po = M(); po.prism([(-1.95, 0), (1.95, 0), (1.95, 1.5), (-1.95, 1.5)], .1, 0xe8dcc0, holes=[arch(2.5, 1.32, rise=.62, n=12)]); flat(po, arch(2.56, 1.35, rise=.64, n=12), LIT, (0, 0, -.03)); flat(po, move(arch(1.5, .92, rise=.4, n=8), 0, .02), 0xf5b65a, (0, 0, -.018)); flat(po, move(arch(.9, .6, rise=.26, n=8), 0, .03), 0x9a6638, (0, 0, -.006))
-    po.prism(arch(2.76, 1.45, rise=.7, n=12), .16, T, holes=[move(arch(2.5, 1.32, rise=.62, n=12), 0, .0)], bevel=.02)
-    for i in range(11): po.box(.3, .09, .02, [TL, WHITE][i % 2], (-1.65 + i * .33, 1.44, .06), bevel=0)
-    m.put(po, (0, .1, -2.54))
+    m = M(); T, TD, TL = 0x2d7a78, 0x205958, 0x4b9c96
+    # Open-bottom Art-Nouveau kerb & balustrade around three sides (entry open at +z), framing the real underground stairs below.
+    for q in (1, -1): bx(m, .42, .16, 6.2, GRAN, (q * 1.52, .08, 0), b=.03); bx(m, .16, .05, 5.7, GRAN_L, (q * 1.38, .17, .15), b=0)
+    bx(m, 3.46, .16, .5, GRAN, (0, .08, -2.85), b=.03)
     # Balustrade: posts, moulded rails and whiplash curls
-    zs = [-2.7, -1.35, 0, 1.35, 2.7]; post = M(); bx(post, .24, .2, .24, TD, (0, .26, 0), b=.03); bx(post, .15, .86, .15, T, (0, .72, 0), b=.025); post.lathe([(.1, 1.12), (.14, 1.17), (.14, 1.21), (.08, 1.24)], TD, seg=10)
-    knob = M().lathe([(.05, 1.22), (.09, 1.3), (.06, 1.38), (0, 1.42)], GOLD, seg=8); pan = M(); L = 1.2
+    zs = [-2.7, -1.35, 0, 1.35, 2.7]; post = M(); bx(post, .22, .2, .22, TD, (0, .26, 0), b=.03); bx(post, .14, .86, .14, T, (0, .72, 0), b=.025); post.lathe([(.095, 1.12), (.13, 1.17), (.13, 1.21), (.075, 1.24)], TD, seg=10)
+    knob = M().lathe([(.05, 1.22), (.085, 1.3), (.058, 1.38), (0, 1.42)], GOLD, seg=8); pan = M(); L = 1.2
     pan.box(L, .06, .07, TD, (0, .28, 0), bevel=0).tube([(-.6, 1.02, 0), (-.3, 1.13, 0), (0, 1.17, 0), (.3, 1.13, 0), (.6, 1.02, 0)], .038, T, sides=5, steps=2, caps=False)
     for q in (1, -1):
         scroll(pan, [(q * .56, .32, 0), (q * .5, .72, 0), (q * .24, .95, 0), (q * .08, .78, 0), (q * .2, .64, 0), (q * .28, .74, 0)], .021, T); scroll(pan, [(q * .05, .32, 0), (q * .1, .5, 0), (q * .3, .52, 0), (q * .36, .4, 0), (q * .25, .36, 0)], .018, TL)
     pan.tube([(0, .3, 0), (0, .66, 0)], .02, T, sides=5, curve=False, caps=False).ball(.055, GOLD, (0, .72, 0), (1, 1.5, .7), seg=5)
     for i in range(5): a = -1 + i * .5; gem(pan, .04, [PINK, BVG][i % 2], (math.sin(a) * .11, .77 + math.cos(a) * .09, 0), (1, 1, .7))
     for q in (1, -1):
-        for i, zz in enumerate(zs): m.put(post, (q * 2.15, 0, zz)); m.put(knob, (q * 2.15, 0, zz)) if 0 < i < 4 else None
-        for a, b in zip(zs, zs[1:]): m.put(pan, (q * 2.15, 0, (a + b) / 2), PI / 2)
-        # Lamp bollards at the foot of the stairs
-        x, zz = q * 2.15, 2.7; m.lathe([(.06, 1.22), (.045, 1.4), (.045, 1.85), (.1, 1.95), (.12, 2.0)], [TD, TD, TD, GOLD], (x, 0, zz), seg=10).ball(.19, LIT, (x, 2.17, zz), (1, 1.05, 1), seg=12).lathe([(.13, 2.32), (.1, 2.38), (.03, 2.42), (0, 2.48)], [TD, TD, GOLD], (x, 0, zz), seg=10)
+        for i, zz in enumerate(zs): m.put(post, (q * 1.52, 0, zz)); m.put(knob, (q * 1.52, 0, zz)) if 0 < i < 4 else None
+        for a, b in zip(zs, zs[1:]): m.put(pan, (q * 1.52, 0, (a + b) / 2), PI / 2)
+        # Lamp bollards at the top of the stairs
+        x, zz = q * 1.52, 2.7; m.lathe([(.06, 1.22), (.045, 1.4), (.045, 1.85), (.1, 1.95), (.12, 2.0)], [TD, TD, TD, GOLD], (x, 0, zz), seg=10).ball(.19, LIT, (x, 2.17, zz), (1, 1.05, 1), seg=12).lathe([(.13, 2.32), (.1, 2.38), (.03, 2.42), (0, 2.48)], [TD, TD, GOLD], (x, 0, zz), seg=10)
         for s in (1, -1): scroll(m, [(x, 1.42, zz + s * .04), (x, 1.56, zz + s * .19), (x, 1.76, zz + s * .15), (x, 1.68, zz + s * .07)], .015, T)
     for x in (-.72, .72): m.put(pan, (x, 0, -2.9), 0, (1.12, 1, 1))
     # Vaulted glass hood over the back of the stairs
-    N, zf, zb, y0, hw, ri = 10, -1.2, -3.02, 2.02, 2.24, .74; pt = lambda i, o=0: (-math.cos(i / N * PI) * (hw + o), y0 + math.sin(i / N * PI) * (ri + o))
+    N, zf, zb, y0, hw, ri = 10, -1.0, -3.02, 2.02, 1.60, .68; pt = lambda i, o=0: (-math.cos(i / N * PI) * (hw + o), y0 + math.sin(i / N * PI) * (ri + o))
     for q in (1, -1):
-        for zz in (zf - .08, zb + .1): m.cyl(.06, .075, 1.95, TD, (q * 2.15, 1.1, zz), seg=8, bevel=0).lathe([(.06, 1.88), (.13, 1.98), (.13, 2.05)], TD, (q * 2.15, 0, zz), seg=8)
-        bx(m, .16, .12, 1.95, T, (q * 2.17, 2.06, (zf + zb) / 2), b=.025); scroll(m, [(q * 2.1, 1.35, zf - .08), (q * 2.0, 1.72, zf - .08), (q * 1.66, 1.96, zf - .08), (q * 1.52, 1.82, zf - .08), (q * 1.66, 1.74, zf - .08)], .024, T)
+        for zz in (zf - .08, zb + .1): m.cyl(.06, .075, 1.95, TD, (q * 1.52, 1.1, zz), seg=8, bevel=0).lathe([(.06, 1.88), (.13, 1.98), (.13, 2.05)], TD, (q * 1.52, 0, zz), seg=8)
+        bx(m, .16, .12, 2.15, T, (q * 1.54, 2.06, (zf + zb) / 2), b=.025); scroll(m, [(q * 1.48, 1.35, zf - .08), (q * 1.40, 1.72, zf - .08), (q * 1.14, 1.96, zf - .08), (q * 1.02, 1.82, zf - .08), (q * 1.14, 1.74, zf - .08)], .024, T)
+        # Side U-BAHN plaque so the sign reads cleanly from the south-facing camera when rotated ±PI/2
+        sp = M().prism(rr(1.88, .44, .1), .1, UBLUE, (0, 0, 0), bevel=.02).prism(rr(1.78, .35, .075), .028, WHITE, (0, 0, .055), holes=[rr(1.70, .27, .055)]); word(sp, 'U-BAHN', .22, WHITE, (0, -.01, .07), depth=.03)
+        m.put(sp, (q * 1.66, 2.12, (zf + zb) / 2), q * PI / 2)
     for i in range(N):
         a, b = pt(i), pt(i + 1); c = [0xa9d3dc, 0xbfe0e6][i % 2]; v = [(a[0], a[1], zf), (b[0], b[1], zf), (b[0], b[1], zb), (a[0], a[1], zb)]; v += [(x, y - .03, z) for x, y, z in v]; m.raw(v, [(0, 1, 2, 3), (7, 6, 5, 4)], c, 0)
         if 2 < i < 8: e = lambda u, s: (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + .014, zf + (zb - zf) * s); m.raw([e(.12, .62), e(.88, .3), e(.88, .42), e(.12, .74)], [(0, 1, 2, 3)], 0xe3f3f4, 0)
-    for zz, k in ((zf, .055), (zf - .6, .032), (zf - 1.21, .032), (zb, .055)): m.tube([(*pt(i), zz) for i in range(N + 1)], k, T, sides=6, curve=False)
+    for zz, k in ((zf, .055), (zf - .67, .032), (zf - 1.34, .032), (zb, .055)): m.tube([(*pt(i), zz) for i in range(N + 1)], k, T, sides=6, curve=False)
     for i in range(1, N): m.box(.035, .035, zf - zb, TD, (*pt(i, .012), (zf + zb) / 2), bevel=0)
     for q in (1, -1): scroll(m, [(q * .1, y0 + ri + .05, zf + .02), (q * .34, y0 + ri + .16, zf + .02), (q * .3, y0 + ri + .3, zf + .02), (q * .16, y0 + ri + .24, zf + .02)], .026, GOLD)
     m.ball(.075, GOLD, (0, y0 + ri + .12, zf + .02), (1, 1.4, 1), seg=8)
-    m.prism(rr(2.5, .5, .12), .12, UBLUE, (0, 2.22, zf + .06), bevel=.025).prism(rr(2.4, .4, .09), .03, WHITE, (0, 2.22, zf + .125), holes=[rr(2.32, .32, .07)]); word(m, 'U-BAHN', .27, WHITE, (0, 2.205, zf + .14), depth=.035)
-    for q in (1, -1): m.tube([(q * .95, 2.45, zf + .02), (q * .95, 2.62, zf + .01)], .02, TD, sides=5, curve=False, caps=False)
+    m.prism(rr(2.1, .46, .11), .11, UBLUE, (0, 2.22, zf + .06), bevel=.025).prism(rr(2.0, .36, .085), .03, WHITE, (0, 2.22, zf + .12), holes=[rr(1.92, .28, .065)]); word(m, 'U-BAHN', .23, WHITE, (0, 2.205, zf + .135), depth=.032)
+    for q in (1, -1): m.tube([(q * .85, 2.45, zf + .02), (q * .85, 2.62, zf + .01)], .02, TD, sides=5, curve=False, caps=False)
     return m
 
 def poster(k):

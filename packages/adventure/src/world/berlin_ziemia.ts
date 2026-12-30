@@ -5,6 +5,21 @@ import { clamp, smooth } from '../core/model';
 export const SPREE = { z0: 23, z1: 35, y: -0.55, bed: -1.85 };
 export const BRIDGE = { x: -2, hw: 3.7, z0: 20.6, z1: 37.4 };
 export const CROSS = { x: -2, hw: 3.0, z0: -5.2, z1: 1.4 };
+export const METRO = { x0: -57, x1: 57, z0: 3.4, z1: 10.6, floor: -3.6, plat: -3.2, ceil: -0.32 };
+export const METRO_STATIONS = [
+  { id: 'kiez', name: 'U MAUERPARK', x: -38, stairX: -28.5, color: 0x2d8a84, accent: 0x5cc2b8 },
+  { id: 'mitte', name: 'U MITTE', x: -9, stairX: 5.5, color: 0xe6b422, accent: 0xf9dc72 },
+  { id: 'alex', name: 'U ALEX', x: 31, stairX: 40.5, color: 0x4b9963, accent: 0x8ad19c }
+] as const;
+export const inMetro = (x: number, z: number) =>
+  x > METRO.x0 - 0.6 && x < METRO.x1 + 0.6 && z > METRO.z0 - 0.5 && z < METRO.z1 + 0.5;
+/** Twin-track underground U-Bahn loop (eastbound south track z = 9.55, westbound north track z = 4.45). */
+export const UBAHN_LOOP: [number, number][] = [
+  [-48, 9.55], [-9, 9.55], [32, 9.55], [48, 9.55],
+  [53, 8.75], [54.6, 7.0], [53, 5.25],
+  [48, 4.45], [32, 4.45], [-9, 4.45], [-48, 4.45],
+  [-53, 5.25], [-54.6, 7.0], [-53, 8.75]
+];
 
 const box = (x: number, z: number, x0: number, x1: number, z0: number, z1: number) => Math.min(x - x0, x1 - x, z - z0, z1 - z);
 const hash = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -52,13 +67,16 @@ export const inSpree = (x: number, z: number) => river(x, z) > 0 && Math.abs(x -
 export const spreeDist = river;
 
 function height(x: number, z: number, edge: number): number {
+  const m = box(x, z, METRO.x0, METRO.x1, METRO.z0, METRO.z1);
+  if (m > -0.6) return METRO.floor * smooth(-0.45, 0.2, m);
   const r = river(x, z);
   if (r > -1.0) {
     // Keep the bridge footprint solid and flat at y = 0 under the Oberbaum bridge mesh (which sits cleanly over the water).
     const onBridge = Math.abs(x - BRIDGE.x) < BRIDGE.hw + 0.6;
     if (!onBridge) {
-      // Steep embankment drops >= 0.7m quickly so nav flood-fill stops cleanly at the bank.
-      return SPREE.bed * smooth(-0.3, 0.9, r);
+      // Soften the beach-bar south bank so kids can wade in and out; keep steep banks elsewhere so nav stops NPCs cleanly.
+      const beachEdge = x > 9 && x < 39 && z > 33.4 && z < 36.2;
+      return SPREE.bed * (beachEdge ? smooth(-0.5, 1.4, r) : smooth(-0.3, 0.9, r));
     }
   }
   const park = clamp(lawn(x, z) / 2.5) * clamp(edge / 4);
@@ -149,4 +167,11 @@ export const berlinGround = (c: (hex: number) => string) => `
   vec3 bed = mix(${c(0x889993)}, ${c(0x6b8280)}, blot(p * 0.3, 0.5));
   col = mix(col, ${c(0xb7b0a4)}, band(b.r, 0.22));
   col = mix(col, bed, rd);
+  // Dark speckled railway ballast inside the underground U-Bahn trench
+  if (w.y < -1.8 && p.y < 14.0) {
+    vec3 bal = mix(${c(0x44424c)}, ${c(0x53505c)}, blot(p * 0.5, 0.5));
+    float grav = step(0.84, h1(floor(p * 11.0)));
+    bal = mix(bal, ${c(0x696573)}, grav);
+    col = bal;
+  }
   return col;`;

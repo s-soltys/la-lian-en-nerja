@@ -9,7 +9,7 @@ import { part } from '../world/assets';
 import { TREE } from '../world/map';
 import { BERLIN, PL } from '../core/level';
 import { findPath, walkable } from '../world/nav';
-import { heightAt, seaLevel } from '../world/terrain';
+import { groundY, heightAt, seaLevel } from '../world/terrain';
 import { Actor } from './actor';
 import { Mind, PIC } from './mind';
 import type { Anim } from './person';
@@ -129,7 +129,7 @@ export class Npc extends Actor {
   }
   tumble(c?: Prop) {
     this.game.tell('fall', this.pos.x, this.pos.z, { who: this, slot: c?.touchedBy, pic: '🪑💥' }); if (c) this.mind.feel(c.touchedBy, -0.6);
-    this.setGhost(false); this.teleport(this.pos.x, heightAt(this.pos.x, this.pos.z) + 0.05, this.pos.z); audio.impact('soft', 9); fx.dust(this.pos.x, this.pos.y, this.pos.z, 12);
+    this.setGhost(false); this.teleport(this.pos.x, groundY(this.pos.x, this.pos.z, this.pos.y) + 0.05, this.pos.z); audio.impact('soft', 9); fx.dust(this.pos.x, this.pos.y, this.pos.z, 12);
     this.react([{ anim: 'fall', for: 2.2, say: '💫', voice: 'caer' }, { anim: 'shrug', for: 1.2, say: c ? '🪑❓' : '❓', voice: 'hm', then: () => { if (c && !c.holder) this.quest = { prop: c, phase: 'fetch', from: null, until: this.game.time + 22 }; } }]);
   }
   /** Notice things that have gone missing. */

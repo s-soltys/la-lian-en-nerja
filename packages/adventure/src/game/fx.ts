@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { toon } from '../core/look';
 import { rand } from '../core/model';
-import { PL, tr } from '../core/level';
+import { BERLIN, PL, tr } from '../core/level';
+import { inMetro } from '../world/berlin_ziemia';
 import { heightAt } from '../world/terrain';
 import { HOUSE } from '../world/ziemia';
-/** What a mark lies on: the ground, or the boards of the winter house just above it. */
-const skin = (x: number, z: number) => heightAt(x, z) + (PL && x > HOUSE.x0 && x < HOUSE.x1 && z > HOUSE.z0 && z < HOUSE.z1 ? 0.028 : 0);
+/** What a mark lies on: the ground, or the boards of the winter house / Berlin boulevard deck just above it. */
+const skin = (x: number, z: number) => (BERLIN && inMetro(x, z) ? 0 : heightAt(x, z)) + (PL && x > HOUSE.x0 && x < HOUSE.x1 && z > HOUSE.z0 && z < HOUSE.z1 ? 0.028 : 0);
 
 const N = 700, M = 420;
 interface Bit { on: boolean; p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; size: number; g: number; spin: number; bounce: boolean }

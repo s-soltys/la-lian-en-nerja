@@ -36,7 +36,7 @@ import { Radios } from './radios';
 import { Toys, hoopShot, type Use } from './toys';
 
 /** Outside the children's own front gate, or in their own room. */
-export const START: [number, number][] = here<[number, number][]>([[0.6, -44.9], [2.6, -44.6]], { pila: [[6.5, 5.6], [8.1, 6]], zabawki: START_TOY as [number, number][], pociag: [[0.2, 0.3], [1.6, -0.3]], berlin: [[-3, 10], [-1, 10]] });
+export const START: [number, number][] = here<[number, number][]>([[0.6, -44.9], [2.6, -44.6]], { pila: [[6.5, 5.6], [8.1, 6]], zabawki: START_TOY as [number, number][], pociag: [[0.2, 0.3], [1.6, -0.3]], berlin: [[-3, 11.8], [-1, 11.8]] });
 /** Where everybody gathers for the party. */
 const HUB = here(TREE, { pila: { x: -8, z: 25.6 }, zabawki: { x: 0, z: 2 }, pociag: { x: 0, z: 0 }, berlin: { x: 24, z: 39.2 } });
 const V = new THREE.Vector3();

@@ -10,6 +10,7 @@ import { meta, part } from '../world/assets';
 import { PIANO, STATUE, TRACK } from '../world/map';
 import type { Prop } from '../world/props';
 import { BERLIN, PL, TOY, TRAIN } from '../core/level';
+import { METRO, METRO_STATIONS, UBAHN_LOOP } from '../world/berlin_ziemia';
 import { RAILS } from '../world/zabawki';
 import { FOUNTAIN, SEA, heightAt } from '../world/terrain';
 import { fx } from './fx';
@@ -17,16 +18,17 @@ import type { Game } from './game';
 
 export interface Use { x: number; y: number; z: number; use: (p: Player) => void; r?: number }
 const PAINTS = [0xd64a40, 0x3f73a8, 0xeebf45, 0x5f8f4e, 0xf3ecdd, 0xe08433, 0x7a6aa8, 0x3fb1a7, 0xec8fb4, 0x8a9096], CARS = ['car_hatch', 'car_van', 'car_round', 'car_sedan', 'car_jeep', 'car_taxi', 'car_pickup', 'car_police'];
-const IGLOOS: [number, number][] = TOY || TRAIN || BERLIN ? [] : PL ? [[-43.4, 5.2], [-43.4, 6.9], [-43.4, 8.6]] : [[11.4, -6.8], [13.1, -6.8], [14.8, -6.8]], NOBODY = { isPlayer: false };
+const IGLOOS: [number, number][] = TOY || TRAIN ? [] : BERLIN ? [[46, -10.2], [47.8, -10.2], [49.6, -10.2]] : PL ? [[-43.4, 5.2], [-43.4, 6.9], [-43.4, 8.6]] : [[11.4, -6.8], [13.1, -6.8], [14.8, -6.8]], NOBODY = { isPlayer: false };
 
 /** Everything in the village that does something when you climb on it, feed it, ring it or fire it. */
 export class Toys {
-  readonly swings: Swing[]; readonly seesaw: Seesaw[]; readonly round: Roundabout; readonly horses: Horse[]; readonly pedals: PedalCar[] = []; readonly parked: Parked; readonly traffic: Traffic[] = []; readonly train: Traffic; readonly road: Traffic | null = null;
+  readonly swings: Swing[]; readonly seesaw: Seesaw[]; readonly round: Roundabout; readonly horses: Horse[]; readonly pedals: PedalCar[] = []; readonly parked: Parked; readonly traffic: Traffic[] = []; readonly train: Traffic; readonly train2: Traffic | null = null; readonly road: Traffic | null = null; readonly road2: Traffic | null = null;
+  stopRoad(secs: number) { if (this.road) this.road.stopFor = secs; if (this.road2) this.road2.stopFor = secs; }
   private guns: { barrel: THREE.Object3D; x: number; z: number; ry: number; load: Prop | null; recoil: number; seat: Flight }[] = []; private king: Prop | null = null; private foam = 0; private keyDown: number[] = []; private keyLast = new Map<Actor, number>(); private played = new Set<number>(); private laps = new Map<Player, { a: number; sum: number }>(); private scopeTurn = [0, 0]; private hoopAt = -9; private bellAt = new Map<object, number>();
   constructor(private g: Game, have: (id: string) => boolean) {
     const v = g.village; this.swings = v.swings.map(b => new Swing(b)); this.seesaw = v.seesaw ? [new Seesaw(v.seesaw, 1), new Seesaw(v.seesaw, -1)] : []; this.round = v.roundabout ? new Roundabout(v.roundabout, TOY ? 0.92 : undefined, TOY ? 0.62 : undefined) : new Roundabout(new THREE.Object3D().translateY(-99)); this.horses = v.horses.map(h => new Horse(h));
     if (TOY || TRAIN) { this.parked = new Parked(g); this.train = new Traffic(g, TOY ? RAILS : [[900, 900], [910, 900], [910, 910], [900, 910]], 2.7, 4, 1.6); if (TOY) this.nursery(); return; }
-    const cars = CARS.filter(have); if (BERLIN) { this.parked = new Parked(g); this.road = new Traffic(g, [[-60, -3.5], [60, -3.5], [62, -2.0], [60, -0.5], [-60, -0.5], [-62, -2.0]], 3.6, 18, 1); this.train = new Traffic(g, [[-56, 8.4], [-22, 8.4], [18, 8.4], [52, 8.4], [56, 6.2], [52, 4.2], [18, 4.2], [-22, 4.2], [-56, 4.2], [-59, 6.2]], 3.2, 10, 0.75); this.berlin(cars); return; } if (PL) { this.parked = new Parked(g); this.road = new Traffic(g, [[-64, -9.5], [-6, -9.5], [49, -9.5], [51.4, -7.75], [49, -6], [-6, -6], [-64, -6], [-65.6, -7.75]], 3.2, 40, 1); this.train = new Traffic(g, [[-26.6, 19], [-26.4, 30], [-28.4, 37.4], [-34, 39.6], [-46, 40], [-57, 39.6], [-61, 36], [-61.4, 27], [-61, 18.4], [-56, 14.8], [-46, 14.6], [-33, 16.2], [-29, 16.4]], 2.5, 6, 0.7); this.winter(cars); return; }
+    const cars = CARS.filter(have); if (BERLIN) { this.parked = new Parked(g); const roadLoop: [number, number][] = [[-60, -3.5], [60, -3.5], [62, -2.0], [60, -0.5], [-60, -0.5], [-62, -2.0]]; this.road = new Traffic(g, roadLoop, 3.6, 18, 1); this.road2 = new Traffic(g, roadLoop, 3.6, 142, 1.15); this.train = new Traffic(g, UBAHN_LOOP, 5.4, 0, 0.75, METRO.floor); this.train2 = new Traffic(g, UBAHN_LOOP, 5.4, 0, 0.85, METRO.floor); this.berlin(cars); return; } if (PL) { this.parked = new Parked(g); this.road = new Traffic(g, [[-64, -9.5], [-6, -9.5], [49, -9.5], [51.4, -7.75], [49, -6], [-6, -6], [-64, -6], [-65.6, -7.75]], 3.2, 40, 1); this.train = new Traffic(g, [[-26.6, 19], [-26.4, 30], [-28.4, 37.4], [-34, 39.6], [-46, 40], [-57, 39.6], [-61, 36], [-61.4, 27], [-61, 18.4], [-56, 14.8], [-46, 14.6], [-33, 16.2], [-29, 16.4]], 2.5, 6, 0.7); this.winter(cars); return; }
     this.parked = new Parked(g); let n = 3;
     for (let i = 0; i < 7; i++) { const x = -5 + i * 2.75; if (x > 15.4 || i === 3) continue; this.parked.add(cars[(n * 7) % cars.length], x, -34.9, i % 3 ? 0 : Math.PI, PAINTS[(n * 3) % 10]); n++; }
     for (let i = 0; i < 7; i++) { if (i === 5) continue; this.parked.add(cars[(n * 7) % cars.length], 24.2 + i * 2.85, -34.9, i % 3 === 1 ? Math.PI : 0, PAINTS[(n * 3) % 10]); n++; }
@@ -54,29 +56,41 @@ export class Toys {
     this.train.stopsAt = [4, 62]; this.traffic.push(this.road!, this.train); for (const [x, id] of [[10, 'pedalcar_red'], [13, 'pedalcar_blue'], [16, 'pedalcar_red']] as const) this.pedals.push(new PedalCar(g, id, x, -23, Math.PI / 2));
     this.all.push(...this.round.seats, ...this.train.seats, ...this.swings, ...this.seesaw, ...this.horses, ...this.pedals);
   }
-  /** Cars, a yellow BVG-inspired city train loop, and playground rides in late-summer Berlin. */
+  /** Cars, twin yellow underground U-Bahn metro trains, and playground rides in late-summer Berlin. */
   private berlin(cars: string[]) {
     let n = 1;
     for (const [x, z, ry] of [
-      [-56, -5.8, Math.PI / 2], [-46, -5.8, Math.PI / 2], [-36, -5.8, Math.PI / 2], [-28.2, -5.8, -Math.PI / 2], [-14.8, -5.8, Math.PI / 2],
-      [22, -5.8, -Math.PI / 2], [30, -5.8, Math.PI / 2], [38, -5.8, -Math.PI / 2], [48, -5.8, Math.PI / 2], [58, -5.8, -Math.PI / 2]
+      [-55, -5.8, Math.PI / 2], [-45, -5.8, Math.PI / 2], [-34, -5.8, Math.PI / 2], [-27.5, -5.8, -Math.PI / 2],
+      [22, -5.8, -Math.PI / 2], [31, -5.8, Math.PI / 2], [40, -5.8, -Math.PI / 2], [52, -5.8, -Math.PI / 2]
     ] as const) {
       this.parked.add(cars[(n * 5) % cars.length], x, z, ry, PAINTS[(n * 3) % 10]); n++;
     }
-    for (const [x, id] of [[-12, 'pedalcar_red'], [-8, 'pedalcar_blue'], [20, 'pedalcar_red']] as const) this.pedals.push(new PedalCar(this.g, id, x, -29, Math.PI / 2));
-    const road = this.road!;
+    for (const [x, id] of [[-13.5, 'pedalcar_red'], [-8.5, 'pedalcar_blue'], [20, 'pedalcar_red']] as const) this.pedals.push(new PedalCar(this.g, id, x, -31.5, Math.PI / 2));
+    const road = this.road!, road2 = this.road2!;
     road.add('car_round', 0, 3.4, 1.7, 1.4, 0xeebf45);
-    this.train.add('ubahn_front', 0, 4.4, 2.1, 2.3);
-    this.train.add('ubahn_car', 4.5, 3.8, 2.0, 0.9);
-    this.train.bench(1, [[-0.42, 0.72, 0.8], [0.42, 0.72, 0.8], [-0.42, 0.72, -0.8], [0.42, 0.72, -0.8]]);
+    road2.add(cars.includes('car_taxi') ? 'car_taxi' : 'car_sedan', 0, 3.4, 1.7, 1.4, 0x3f73a8);
+    const stops = [
+      ...METRO_STATIONS.map(st => this.train.near(st.x, 9.55)),
+      ...[...METRO_STATIONS].reverse().map(st => this.train.near(st.x, 4.45))
+    ];
     const seat = (id: string, x: number, y: number, z: number, root: THREE.Object3D) => {
       const r = new Rig(id); r.anim = 'drive'; r.root.position.set(x, y - r.legLen * 0.52, z); r.snap(); root.add(r.root); this.drivers.push(r);
     };
+    const buildTrain = (tr: Traffic, startS: number) => {
+      tr.s = startS;
+      tr.add('ubahn_front', 0, 4.4, 2.0, 2.3);
+      tr.add('ubahn_car', 4.5, 3.8, 1.95, 0.9);
+      tr.bench(1, [[-0.42, 0.72, 0.8], [0.42, 0.72, 0.8], [-0.42, 0.72, -0.8], [0.42, 0.72, -0.8]]);
+      seat('maquinista', 0, 0.95, 0.6, tr.units[0].root);
+      tr.setStops(stops);
+    };
+    buildTrain(this.train, this.train.near(-9, 9.55) - 5.5);
+    buildTrain(this.train2!, this.train2!.near(-9, 4.45) - 5.5);
     seat('conductor', 0.36, 0.62, -0.1, road.units[0].root);
-    seat('maquinista', 0, 0.95, 0.6, this.train.units[0].root);
-    this.train.stopsAt = [this.train.near(-10, 8.4), this.train.near(28, 8.4)];
-    this.traffic.push(road, this.train);
-    this.all.push(...this.round.seats, ...this.train.seats, ...this.swings, ...this.seesaw, ...this.horses, ...this.pedals);
+    seat('conductor', 0.36, 0.62, -0.1, road2.units[0].root);
+    this.keyDown = this.g.village.keys.map(() => 0);
+    this.traffic.push(road, road2, this.train, this.train2!);
+    this.all.push(...this.round.seats, ...this.train.seats, ...this.train2!.seats, ...this.swings, ...this.seesaw, ...this.horses, ...this.pedals);
   }
   private mill: Mill | null = null; private carts = new Map<Prop, Ride>(); private hopAt = [-9, -9];
   /** Land in a cart, on a skateboard or on an inflatable flamingo and you are riding it. */
@@ -86,15 +100,30 @@ export class Toys {
       const k = SEATS[o.id]; if (!k || o.dead || (o.holder && o.def.kind !== 'drag') || p.dist(o.pos.x, o.pos.z) > k[2] * 1.35) continue; const top = o.pos.y - o.half + k[0], dy = p.pos.y - top; if (dy > Math.max(0.32, o.half * 2 - k[0] + 0.2) || dy < -0.45) continue;
       this.hopAt[p.slot] = this.g.time; return this.board(p, o);
     }
+    for (const r of this.all) {
+      if (!r.jumpIn || r.who || p.dist(r.at.x, r.at.z) > Math.min(r.r ?? 1.2, 1.15) || Math.abs(p.pos.y - r.at.y) > 1.4) continue;
+      this.hopAt[p.slot] = this.g.time; p.mount(r);
+      if (this.train.seats.includes(r) || this.train2?.seats.includes(r)) this.g.tasks.done('train', p.pos);
+      return true;
+    }
     return false;
   }
   /** Boards, bikes and hoppers are ridden, not carried. */
   rideable(o: Prop) { return !!SEATS[o.id] && !SEATS[o.id]![1]; }
-  /** Jumping right beside a cart, a flamingo or a surfboard is as good as landing in it. */
+  /** Jumping right beside a cart, a flamingo, a swan boat, a U-Bahn door or a surfboard is as good as landing in it. */
   climbIn(p: Player): boolean {
     if (this.g.time < this.hopAt[p.slot]) return false; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best: Prop | null = null, bd = 0.75;
     for (const o of this.g.village.props) { const k = SEATS[o.id]; if (!k || o.dead || this.carts.get(o)?.who || (o.holder && o.def.kind !== 'drag') || Math.abs(o.pos.y - p.pos.y - 0.3) > 0.9) continue; const dx = o.pos.x - p.pos.x, dz = o.pos.z - p.pos.z, d = Math.hypot(dx, dz), gap = d - o.radius; if (gap < bd && (d < 0.5 || (dx * s + dz * c) / d > 0.55)) { bd = gap; best = o; } }
-    if (!best) return false; this.hopAt[p.slot] = this.g.time; return this.board(p, best);
+    if (best) { this.hopAt[p.slot] = this.g.time; return this.board(p, best); }
+    for (const r of this.all) {
+      if (!r.jumpIn || r.who || Math.abs(r.at.y - p.pos.y) > 1.8) continue;
+      const dx = r.at.x - p.pos.x, dz = r.at.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d > (r.r ?? 1.0) + 0.55 || (d >= 0.9 && (dx * s + dz * c) / d <= 0.35)) continue;
+      this.hopAt[p.slot] = this.g.time; p.mount(r);
+      if (this.train.seats.includes(r) || this.train2?.seats.includes(r)) this.g.tasks.done('train', p.pos);
+      return true;
+    }
+    return false;
   }
   /** Sit or stand on a particular thing. */
   board(p: Player, o: Prop): boolean {
@@ -107,7 +136,7 @@ export class Toys {
   /** What the grab button can work from here, besides loose things. */
   uses(p: Player): Use[] {
     const out = this.spot; out.length = 0; const near = (x: number, z: number, r = 3) => p.dist(x, z) < r, v = this.g.village;
-    for (const r of this.all) if (!r.who && near(r.at.x, r.at.z)) out.push({ ...r.at, r: r.r, use: q => { q.mount(r); if (this.train.seats.includes(r)) this.g.tasks.done('train', q.pos); } });
+    for (const r of this.all) if (!r.who && near(r.at.x, r.at.z)) out.push({ ...r.at, r: r.r, use: q => { q.mount(r); if (this.train.seats.includes(r) || this.train2?.seats.includes(r)) this.g.tasks.done('train', q.pos); } });
     for (const [i, d] of v.doors.entries()) if (near(d.x, d.z)) out.push({ ...d, use: q => this.ding(i, q) });
     for (const [i, s] of v.scopes.entries()) if (near(s.position.x, s.position.z)) out.push({ x: s.position.x, y: 1.2, z: s.position.z - 0.3, use: q => this.look(i, q) });
     for (const c of this.guns) if (near(c.x, c.z)) out.push({ x: c.x, y: 0.7, z: c.z, r: 0.5, use: q => { if (c.load) this.fire(c, q); else { q.mount(c.seat); fx.say(q.rig.head, 0.6, '¡HOLA! = 💥', { life: 2 }); } } });

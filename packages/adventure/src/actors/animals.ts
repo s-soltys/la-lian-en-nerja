@@ -7,6 +7,7 @@ import type { Game } from '../game/game';
 import type { Prop } from '../world/props';
 import { findPath, walkable } from '../world/nav';
 import { BERLIN, PL } from '../core/level';
+import { SPREE, inMetro } from '../world/berlin_ziemia';
 import { PIER, SLEIGH } from '../world/map';
 import { geo, meta, part, repaint } from '../world/assets';
 import { MAT } from '../core/look';
@@ -42,7 +43,7 @@ abstract class Beast {
     this.vel.x = damp(this.vel.x, wx, 8, STEP); this.vel.y = damp(this.vel.y, wz, 8, STEP); return d <= near;
   }
   protected move(turn = 9) {
-    this.pos.x += this.vel.x * STEP; this.pos.z += this.vel.y * STEP; this.pos.y = heightAt(this.pos.x, this.pos.z); if (PL && this.pos.x > STEPS.x0 && this.pos.x < -9.9 && this.pos.z > STEPS.z0 && this.pos.z < STEPS.z2) this.pos.y = Math.max(this.pos.y, Math.min(0.62, (STEPS.z2 - this.pos.z) * 0.24)); if (Math.abs(this.pos.x - PIER.x) < PIER.w / 2 && this.pos.z > PIER.z0) this.pos.y = Math.max(this.pos.y, PIER.y);
+    this.pos.x += this.vel.x * STEP; this.pos.z += this.vel.y * STEP; this.pos.y = BERLIN && inMetro(this.pos.x, this.pos.z) ? 0 : heightAt(this.pos.x, this.pos.z); if (PL && this.pos.x > STEPS.x0 && this.pos.x < -9.9 && this.pos.z > STEPS.z0 && this.pos.z < STEPS.z2) this.pos.y = Math.max(this.pos.y, Math.min(0.62, (STEPS.z2 - this.pos.z) * 0.24)); if (Math.abs(this.pos.x - PIER.x) < PIER.w / 2 && this.pos.z > PIER.z0) this.pos.y = Math.max(this.pos.y, PIER.y);
     if (this.vel.length() > 0.3) this.yaw += clamp(angDiff(this.yaw, Math.atan2(this.vel.x, this.vel.y)), -turn * STEP, turn * STEP); this.hop = Math.max(0, this.hop - STEP);
   }
   frame(dt: number, wag = 1) { const r = this.q.root; r.visible = this.g.seen(this.pos); if (!r.visible) return; r.position.lerp(V.set(this.pos.x, this.pos.y + Math.sin(this.hop * 12.5) * 0.18, this.pos.z), r.position.distanceTo(this.pos) > 4 ? 1 : Math.min(1, dt * 30)); r.rotation.y = this.yaw; this.q.pose(dt, this.vel.length(), wag); r.updateMatrixWorld(true); }
@@ -136,7 +137,7 @@ export class Dog {
       else if (!t || this.giveUp < 0 || this.run(t.pos.x, t.pos.z, 5, 1.25)) { this.carrying = null; p.release(new THREE.Vector3(Math.sin(this.yaw) * 1.4, 1.6, Math.cos(this.yaw) * 1.4), 1); p.touchedBy = -1; this.bark = 0.25; this.rest = 4; this.spot = [this.pos.x, this.pos.z]; if (t) g.tasks.done('fetch', this.pos); }
       else { this.q.mouth.getWorldPosition(V); p.body.setNextKinematicTranslation(V); p.body.setNextKinematicRotation({ x: 0, y: Math.sin(this.yaw / 2), z: 0, w: Math.cos(this.yaw / 2) }); }
     } else if (this.run(...this.spot, this.rest > 4 ? 4.6 : 2, 0.5) || !this.path) { this.rest -= STEP; if (this.rest < 0) { this.rest = rand(2, 5); for (let i = 0; i < 8; i++) { const [x0, x1, z0, z1] = this.b.area, x = rand(x0, x1), z = rand(z0, z1); if (walkable(x, z)) { this.spot = [x, z]; break; } } } }
-    const s = this.vel.length(); this.pos.x += this.vel.x * STEP; this.pos.z += this.vel.y * STEP; this.pos.y = heightAt(this.pos.x, this.pos.z); if (Math.abs(this.pos.x - PIER.x) < PIER.w / 2 && this.pos.z > PIER.z0) this.pos.y = Math.max(this.pos.y, PIER.y);
+    const s = this.vel.length(); this.pos.x += this.vel.x * STEP; this.pos.z += this.vel.y * STEP; this.pos.y = BERLIN && inMetro(this.pos.x, this.pos.z) ? 0 : heightAt(this.pos.x, this.pos.z); if (Math.abs(this.pos.x - PIER.x) < PIER.w / 2 && this.pos.z > PIER.z0) this.pos.y = Math.max(this.pos.y, PIER.y);
     if (s > 0.3) this.yaw += clamp(angDiff(this.yaw, Math.atan2(this.vel.x, this.vel.y)), -9 * STEP, 9 * STEP); this.hop = Math.max(0, this.hop - STEP);
   }
   frame(dt: number) { const r = this.q.root; r.visible = !!this.carrying || this.g.seen(this.pos); if (!r.visible) return; r.position.lerp(V.set(this.pos.x, this.pos.y + Math.sin(this.hop * 12.5) * 0.18, this.pos.z), Math.min(1, dt * 30)); r.rotation.y = this.yaw; this.q.pose(dt, this.vel.length(), 1); r.updateMatrixWorld(true); }
@@ -158,10 +159,11 @@ export class Reindeer {
 export class Bird {
   readonly isPlayer = false; private feastAt: [number, number] = [0, 0];
   private m = new THREE.Group(); private wings: THREE.Object3D[] = []; pos: THREE.Vector3; private home: THREE.Vector3; private yaw = rand(6.3); private wait = rand(3); private fly = 0; private v = new THREE.Vector3(); private hop: [number, number] | null = null; private t = rand(9); private land = new THREE.Vector3(); private from = new THREE.Vector3(); private gone = 1;
+  private duckY = BERLIN ? SPREE.y : POND.y;
   constructor(private g: Game, readonly kind: 'pigeon' | 'gull' | 'duck' | 'hen', x: number, z: number) {
     const id = kind === 'duck' ? (Math.random() < 0.5 ? 'duck_white' : 'duck_brown') : kind, m = meta(id), sh = m.shoulder as number[]; this.m.add(part(id));
     for (const q of [1, -1]) { const w = part('wing_' + kind), arm = new THREE.Group(); if (m.wingTint) w.material = (tint ??= Object.assign(MAT.clone(), { color: new THREE.Color(m.wingTint) })); arm.add(w); arm.position.set(sh[0] * q, sh[1], sh[2]); if (q < 0) arm.scale.x = -1; this.m.add(arm); this.wings.push(arm); }
-    this.pos = new THREE.Vector3(x, kind === 'duck' ? POND.y : heightAt(x, z), z); this.home = this.pos.clone(); g.scene.add(this.m);
+    this.pos = new THREE.Vector3(x, kind === 'duck' ? this.duckY : heightAt(x, z), z); this.home = this.pos.clone(); g.scene.add(this.m);
   }
   private lap = 0; private ring = { x: 0, z: 0, r: 9, h: 8, a: 0 };
   /** Out of the loft, round over the roofs in a bunch, and home again. */
@@ -202,13 +204,13 @@ export class Bird {
     if (this.lap > 0) { this.circle(dt); flap = 1; }
     else if (this.fly > 0) {
       this.fly = Math.max(0, this.fly - dt); const u = 1 - this.fly / this.gone, o = V.copy(this.pos); // out in an arc, back in a glide
-      this.pos.lerpVectors(this.from, this.land, u); const s = Math.sin(u * Math.PI); this.pos.x += this.v.x * s; this.pos.z += this.v.z * s; this.pos.y += this.v.y * s; this.yaw = Math.atan2(this.pos.x - o.x, this.pos.z - o.z); flap = 1; if (this.fly === 0 && this.kind === 'duck') { fx.splash(this.pos.x, POND.y, this.pos.z, 0.15); }
+      this.pos.lerpVectors(this.from, this.land, u); const s = Math.sin(u * Math.PI); this.pos.x += this.v.x * s; this.pos.z += this.v.z * s; this.pos.y += this.v.y * s; this.yaw = Math.atan2(this.pos.x - o.x, this.pos.z - o.z); flap = 1; if (this.fly === 0 && this.kind === 'duck') { fx.splash(this.pos.x, this.duckY, this.pos.z, 0.15); }
     } else {
       for (const p of this.g.players) if (p.active && p.rig.speed > 2.6) this.scare(p.pos.x, p.pos.z, 1.9);
       this.wait -= dt; if (this.wait < 0) { this.wait = rand(0.8, 3.5); const a = rand(6.3), r = rand(this.kind === 'duck' ? 2.4 : 1.4); this.hop = [this.home.x + Math.cos(a) * r * (this.kind === 'duck' ? 1.6 : 1), this.home.z + Math.sin(a) * r]; }
       if (this.crumbs > 0 && this.wait > 0.75) { this.wait = rand(0.2, 0.7); this.hop = [this.feastAt[0] + rand(-0.7, 0.7), this.feastAt[1] + rand(-0.7, 0.7)]; }
       if (this.hop) { const dx = this.hop[0] - this.pos.x, dz = this.hop[1] - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.08) this.hop = null; else { const k = Math.min(d, dt * (this.crumbs > 0 ? 1.9 : 0.7)); this.pos.x += (dx / d) * k; this.pos.z += (dz / d) * k; this.yaw += angDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); } }
-      this.pos.y = this.kind === 'duck' ? POND.y - 0.05 + Math.sin(this.t * 2) * 0.012 : heightAt(this.pos.x, this.pos.z);
+      this.pos.y = this.kind === 'duck' ? this.duckY - 0.05 + Math.sin(this.t * 2) * 0.012 : heightAt(this.pos.x, this.pos.z);
     }
     m.position.copy(this.pos); m.rotation.set(!flap && this.kind !== 'duck' && !this.hop ? Math.max(0, Math.sin(this.t * 5)) * 0.5 : 0, this.yaw, 0);
     for (const [i, w] of this.wings.entries()) { const c = w.children[0]; if (flap) { w.rotation.z = (i ? -1 : 1) * Math.sin(this.t * 32) * 0.9; c.rotation.y = 0; c.position.z = 0; } else { w.rotation.z = 0; c.rotation.y = Math.PI / 2; c.position.z = -0.12; } }

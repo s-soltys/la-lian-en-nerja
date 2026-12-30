@@ -14,7 +14,7 @@ export function buildNav() {
   const probe = new RAPIER.Ball(0.36);
   for (let i = 0; i < W * H; i++) {
     // Off-centre on purpose: a ray exactly on a terrain seam can slip through it.
-    const x = cx(i) + 0.087, z = cz(i) + 0.061, top = Math.max(heightAt(x, z), SEA) + 2.6, d = ray(x, top, z, 0, -1, 0, 6);
+    const x = cx(i) + 0.087, z = cz(i) + 0.061, top = Math.max(heightAt(x, z), BERLIN ? 0 : SEA) + 2.6, d = ray(x, top, z, 0, -1, 0, 6);
     if (d === null || d < 0.01) continue;
     const y = top - d;
     const w = BERLIN ? waterAt(x, z, 0) : null;
@@ -22,7 +22,7 @@ export function buildNav() {
     surf[i] = y;
   }
   // Keep only what can be reached on foot: bench tops and fountain rims are not places to stand.
-  const reach = new Uint8Array(W * H), todo = [here(cell(1.5, -43.5), { pila: cell(-15, -2.7), zabawki: cell(20, 24), pociag: cell(-1, 0.5), berlin: cell(-2, 10) })]; reach[todo[0]] = 1;
+  const reach = new Uint8Array(W * H), todo = [here(cell(1.5, -43.5), { pila: cell(-15, -2.7), zabawki: cell(20, 24), pociag: cell(-1, 0.5), berlin: cell(-2, 12) })]; reach[todo[0]] = 1;
   while (todo.length) { const c = todo.pop()!; for (const d of [1, -1, W, -W]) { const n = c + d; if (n >= 0 && n < W * H && !reach[n] && open(n) && Math.abs(surf[c] - surf[n]) < 0.6) { reach[n] = 1; todo.push(n); } } }
   for (let i = 0; i < W * H; i++) if (!reach[i]) surf[i] = NaN;
   for (let i = 0; i < W * H; i++) for (const d of [1, -1, W, -W]) if (!open(i + d)) near[i] = 1;
