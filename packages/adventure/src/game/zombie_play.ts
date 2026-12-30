@@ -363,21 +363,21 @@ export class ZombiePlay implements Extra {
   constructor(private g: Game) {
     // 6 calm always-active zombies roaming plaza, road, forest edge, beach promenade & west park (all outside safe zones!)
     const calmSpawns: [number, number, number][] = [
-      [18, -14, 1.75],     // plaza east
-      [-14, -5, 1.85],     // road west
-      [20, 4, 1.7],        // road east
-      [18, 22, 1.9],       // beach promenade
-      [-34, 18, 2.0],      // west park / promenade edge
-      [42, -16, 1.65]      // forest / east edge
+      [18, -14, 1.05],     // plaza east
+      [-14, -5, 1.15],     // road west
+      [20, 4, 1.0],        // road east
+      [18, 22, 1.2],       // beach promenade
+      [-34, 18, 1.25],     // west park / promenade edge
+      [42, -16, 0.95]      // forest / east edge
     ];
     // 6 wave-reinforcement zombies emerging near outer plaza/forest/beach edges during waves
     const waveSpawns: [number, number, number][] = [
-      [-46, -12, 3.35],
-      [52, -8, 3.45],
-      [-52, 8, 3.55],
-      [50, 21, 3.65],
-      [10, -44, 3.75],
-      [-28, -44, 3.85]
+      [-46, -12, 2.05],
+      [52, -8, 2.15],
+      [-52, 8, 2.2],
+      [50, 21, 2.25],
+      [10, -44, 2.35],
+      [-28, -44, 2.45]
     ];
 
     calmSpawns.forEach(([x, z, spd], i) => {
@@ -917,7 +917,7 @@ export class ZombiePlay implements Extra {
           z.state = 'roam';
           continue;
         }
-        const spd = 2.8;
+        const spd = 2.0;
         z.vx = (dx / d) * spd;
         z.vz = (dz / d) * spd;
         z.yaw = Math.atan2(z.vx, z.vz);
@@ -928,7 +928,7 @@ export class ZombiePlay implements Extra {
         const jelly = !garlic ? jellies.find(o => !o.dead && !o.holder && Math.hypot(o.pos.x - z.x, o.pos.z - z.z) < 14) : undefined;
         let chaseKid: Player | null = null;
         if (!garlic && !jelly && z.calmFor <= 0) {
-          let best = wave ? 999 : 11;
+          let best = wave ? 999 : 9.5;
           for (const p of kids) {
             if (p.ride || inSafeZone(p.pos.x, p.pos.z) || this.immune[p.slot] > 0) continue;
             const d = p.dist(z.x, z.z);
@@ -936,12 +936,12 @@ export class ZombiePlay implements Extra {
           }
         }
 
-        let moveSpd = wave ? clamp(z.speed, 3.3, 3.9) : z.speed;
+        let moveSpd = wave ? clamp(z.speed + 0.95, 1.95, 2.45) : z.speed;
         if (garlic) {
           z.state = 'flee';
           const dx = z.x - garlic.pos.x, dz = z.z - garlic.pos.z, d = Math.hypot(dx, dz) || 1;
-          z.vx = (dx / d) * 3.1;
-          z.vz = (dz / d) * 3.1;
+          z.vx = (dx / d) * 2.4;
+          z.vz = (dz / d) * 2.4;
           z.yaw = Math.atan2(z.vx, z.vz);
           if (z.garlicCool <= 0 && kids.length) {
             z.garlicCool = 6;
@@ -973,7 +973,7 @@ export class ZombiePlay implements Extra {
               this.g.swallow(jelly);
             }
           } else {
-            moveSpd = Math.max(moveSpd, 2.2);
+            moveSpd = Math.max(moveSpd, 1.6);
             z.vx = (dx / d) * moveSpd;
             z.vz = (dz / d) * moveSpd;
             z.yaw = Math.atan2(dx, dz);
@@ -1007,8 +1007,8 @@ export class ZombiePlay implements Extra {
             z.wait = rand(5, 11);
           }
           const l = Math.hypot(z.tx - z.x, z.tz - z.z) || 1;
-          z.vx = ((z.tx - z.x) / l) * z.speed;
-          z.vz = ((z.tz - z.z) / l) * z.speed;
+          z.vx = ((z.tx - z.x) / l) * z.speed * 0.75;
+          z.vz = ((z.tz - z.z) / l) * z.speed * 0.75;
           z.yaw = Math.atan2(z.vx, z.vz);
           z.rig.anim = 'zombie';
         }

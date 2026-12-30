@@ -84,9 +84,10 @@ try {
   assert.equal(blocked.afterForest, null, `zombie blocked from forest safe zone: ${JSON.stringify(blocked)}`);
   console.log('ok   hard Safe Zone zombie blocking (camp, beach & forest)');
 
-  // 5. Calm zombie speed <= 2.2 m/s; stepping on Alarm Pad triggers Wave (12 active, faster speed)!
+  // 5. Calm zombie speed <= 1.4 m/s & wave speed <= 2.6 m/s; stepping on Alarm Pad triggers Wave!
   const calmSpd = await ev(() => Math.max(...ola.game.extras[0].zombies.filter(z => !z.waveOnly).map(z => z.speed)));
-  assert.ok(calmSpd <= 2.2, `calm zombie speed easy to outrun, got ${calmSpd}`);
+  const waveSpd = await ev(() => Math.max(...ola.game.extras[0].zombies.filter(z => z.waveOnly).map(z => z.speed)));
+  assert.ok(calmSpd <= 1.4 && waveSpd <= 2.6, `zombie speeds easy to outrun, got calm=${calmSpd} wave=${waveSpd}`);
   await ev(() => {
     ola.game.players[0].teleport(-10, 0.25, 4.0);
     ola.game.players[1].teleport(-8.5, 0.25, 4.0);
