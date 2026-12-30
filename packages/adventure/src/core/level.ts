@@ -2,12 +2,12 @@
  * Which world is being played. Each one builds only its own things, so travelling starts the page afresh and
  * a small note in the session says who was playing and how they came.
  */
-export type Level = 'nerja' | 'pila' | 'zabawki' | 'pociag';
+export type Level = 'nerja' | 'pila' | 'zabawki' | 'pociag' | 'berlin';
 export type Town = 'nerja' | 'pila';
 /** How the children got here: from a menu, by train, or through a magic box. */
 export type How = 'menu' | 'pociag' | 'skrzynia';
 export interface Trip { to: Level; how: How; slots: unknown[]; kids: boolean[]; hour: number; hats: (string | null)[] }
-const LEVELS: Level[] = ['nerja', 'pila', 'zabawki', 'pociag'], store = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const LEVELS: Level[] = ['nerja', 'pila', 'zabawki', 'pociag', 'berlin'], store = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const read = (): Level => {
   const q = new URLSearchParams(location.search).get('level') as Level; if (LEVELS.includes(q)) return q;
   const s = store('ola-level') as Level; return LEVELS.includes(s) && s !== 'pociag' ? s : trip()?.to ?? 'nerja';
@@ -22,6 +22,8 @@ export const PL = LEVEL === 'pila';
 export const TOY = LEVEL === 'zabawki';
 /** On the way from one town to the other. */
 export const TRAIN = LEVEL === 'pociag';
+/** Late-summer Berlin. */
+export const BERLIN = LEVEL === 'berlin';
 /** The town they were in last, and go back to. */
 export const FROM: Town = PL || LEVEL === 'nerja' ? (LEVEL as Town) : new URLSearchParams(location.search).get('from') === 'pila' || (!new URLSearchParams(location.search).get('from') && store('ola-from') === 'pila') ? 'pila' : 'nerja';
 if (LEVEL === 'pila' || LEVEL === 'nerja') try { localStorage.setItem('ola-from', LEVEL); } catch { /* private window */ }

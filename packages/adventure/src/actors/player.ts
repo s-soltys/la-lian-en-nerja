@@ -10,7 +10,7 @@ import type { Prop } from '../world/props';
 import { TRAMPOLINE } from '../world/map';
 import { heightAt, waterAt } from '../world/terrain';
 import { onIce, snowAt } from '../world/ziemia';
-import { PL, TOY, TRAIN } from '../core/level';
+import { BERLIN, PL, TOY, TRAIN } from '../core/level';
 import { Actor } from './actor';
 import type { Ride } from './rides';
 
@@ -43,7 +43,7 @@ export class Player extends Actor {
     if (this.charge > 0) speed *= 0.45;
     this.wantX = c.x * speed; this.wantZ = c.y * speed; this.tether();
     // Out of their depth they float, and the current brings them back from the open sea.
-    if (this.pos.z > 44 && !TOY) this.wantZ = Math.min(this.wantZ, (44 - this.pos.z) * 1.5);
+    if (this.pos.z > 44 && !TOY && !BERLIN) this.wantZ = Math.min(this.wantZ, (44 - this.pos.z) * 1.5);
     const ice = PL && onIce(this.pos.x, this.pos.z); this.drive(ice ? 1.7 : undefined); if (this.wading > 0.8) this.body.setLinvel({ x: this.vel.x, y: Math.max(this.vel.y, clamp((this.wading - 0.8) * 5, 0, 3)), z: this.vel.z }, true);
     const dragging = this.held?.def.kind === 'drag';
     // Balloons and umbrellas let you drift down.
@@ -219,5 +219,22 @@ export class Player extends Actor {
     // Glance at whatever is within reach.
     this.rig.look.yaw = this.target ? clamp(angDiff(this.yaw, Math.atan2(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z)), -0.8, 0.8) : 0; this.rig.look.pitch = this.target && this.target.pos.y < this.pos.y + 0.7 ? 0.25 : 0;
   }
-  rescue(t: number) { if (this.active && !this.ride && (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9)) { this.drop(); if (PL) { this.teleport(-8, 0.4, 26); return; } if (TOY) { this.teleport(20, 0.4, 25); return; } if (TRAIN) { this.teleport(...this.game.backAboard(this.pos.x)); return; } const x = clamp(this.pos.x, 3, 78); this.teleport(x, heightAt(x, 28) + 0.4, 28); fx.splash(x, heightAt(x, 28), 28, 0.6); } }
+  private wetDeep = 0;
+  rescue(t: number) {
+    if (!this.active || this.ride) { this.wetDeep = 0; return; }
+    const deepBerlin = BERLIN && this.wading > 0.6;
+    this.wetDeep = deepBerlin ? this.wetDeep + STEP : 0;
+    if (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9 || this.wetDeep > 2.0) {
+      this.wetDeep = 0;
+      this.drop();
+      if (BERLIN) {
+        // Rescue onto the nearest dry Spree bank on the side they fell in.
+        const bx = clamp(this.pos.x, -60, 60), south = this.pos.z > 29, bz = south ? 36.4 : 21.6;
+        this.teleport(bx, 0.35, bz);
+        fx.splash(bx, -0.4, south ? 34.8 : 23.2, 0.45);
+        return;
+      }
+      if (PL) { this.teleport(-8, 0.4, 26); return; } if (TOY) { this.teleport(20, 0.4, 25); return; } if (TRAIN) { this.teleport(...this.game.backAboard(this.pos.x)); return; } const x = clamp(this.pos.x, 3, 78); this.teleport(x, heightAt(x, 28) + 0.4, 28); fx.splash(x, heightAt(x, 28), 28, 0.6);
+    }
+  }
 }

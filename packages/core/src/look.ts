@@ -42,7 +42,7 @@ export function seeThrough(o: THREE.MeshToonMaterialParameters = {}) {
       .replace('void main() {', `void main() {
       float hole = uGone;
       for (int i = 0; i < 2; i++) { vec4 k = uKid[i]; if (k.w <= 0.0) continue; vec3 a = k.xyz - cameraPosition; float L = length(a); a /= L; vec3 b = vWP - cameraPosition; float t = dot(b, a);
-        if (t < L - 0.55 && vWP.y > k.y + 0.32) hole = max(hole, smoothstep(k.w, k.w * 0.8, length(b - a * t) * L / t)); }
+        if (t > 0.0 && t < L - 0.55 && vWP.y > k.y + 0.32) hole = max(hole, smoothstep(k.w, k.w * 0.8, length(b - a * t) * L / t)); }
       if (hole > bayer(gl_FragCoord.xy)) discard;`);
   };
   m.customProgramCacheKey = () => 'see';

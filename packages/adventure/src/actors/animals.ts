@@ -6,7 +6,7 @@ import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import type { Prop } from '../world/props';
 import { findPath, walkable } from '../world/nav';
-import { PL } from '../core/level';
+import { BERLIN, PL } from '../core/level';
 import { PIER, SLEIGH } from '../world/map';
 import { geo, meta, part, repaint } from '../world/assets';
 import { MAT } from '../core/look';
@@ -90,7 +90,11 @@ export class Donkey extends Beast implements Ride {
 const CARAMEL = 0xcd8b4e, CARAMEL_D = 0x9c6238;
 /** Where each dog lives, how it looks and how it barks. */
 interface Breed { name: string; area: [number, number, number, number]; dye?: [number, number][]; long?: number; leg?: number; big?: number; bark: number }
-export const DOGS: Breed[] = PL ? [
+export const DOGS: Breed[] = BERLIN ? [
+  { name: 'Wurst', area: [-58, -28, -48, -22], dye: [[CARAMEL, 0xb4552f], [CARAMEL_D, 0x7c3a22]], long: 1.5, leg: 0.62, big: 0.95, bark: 1.35 },
+  { name: 'Keks', area: [-56, -26, 14, 21], dye: [[CARAMEL, 0xe9dfcf], [CARAMEL_D, 0x6b4a36]], bark: 1 },
+  { name: 'Bruno', area: [18, 52, -38, -18], dye: [[CARAMEL, 0x6a513d], [CARAMEL_D, 0x3b2c20]], big: 1.2, bark: 0.85 }
+] : PL ? [
   { name: 'Łatek', area: [-19, 0, 22, 34], dye: [[CARAMEL, 0xe9dfcf], [CARAMEL_D, 0x6b4a36]], bark: 1 },
   { name: 'Burek', area: [-18, 40, -52, -20], dye: [[CARAMEL, 0x8a6a4c], [CARAMEL_D, 0x4c382a]], big: 1.22, bark: 0.85 },
   { name: 'Parówka', area: [-42, -25, -2.5, 16], dye: [[CARAMEL, 0xb4552f], [CARAMEL_D, 0x7c3a22]], long: 1.5, leg: 0.62, big: 0.95, bark: 1.35 }
@@ -217,7 +221,7 @@ export class Dolphins {
   constructor(private g: Game) { this.m.forEach(m => { m.visible = false; m.rotation.order = 'YXZ'; g.scene.add(m); }); }
   leap(x = rand(-24, 10)) { if (this.t < 2.6) return; this.t = 0; this.x = x; }
   frame(dt: number) {
-    if (PL) return; this.next -= dt; if (this.next < 0) { this.next = rand(16, 34); this.leap(); } const was = this.t; this.t += dt;
+    if (PL || BERLIN) return; this.next -= dt; if (this.next < 0) { this.next = rand(16, 34); this.leap(); } const was = this.t; this.t += dt;
     this.m.forEach((m, i) => { const u = (this.t - i * 0.55) / 1.5, w = (was - i * 0.55) / 1.5; m.visible = u > 0 && u < 1; if (!m.visible) { if (w < 1 && w > 0) { fx.splash(m.position.x, SEA, m.position.z, 1); if (this.g.nearness(m.position) > 0.02) audio.splash(0.35); } return; } if (w <= 0) fx.splash(this.x - 2.6 + i, SEA, 52 + i * 2, 0.8); m.position.set(this.x - 2.6 + i + u * 5.6, SEA - 0.6 + Math.sin(u * Math.PI) * 2.7, 52 + i * 2); m.rotation.set(-Math.cos(u * Math.PI) * 1.1, Math.PI / 2, 0); });
   }
 }

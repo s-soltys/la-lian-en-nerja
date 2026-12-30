@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import { clamp } from '../core/model';
 import { HAZE, NIGHT, toon } from '../core/look';
 import { G, RAPIER, world } from '../core/physics';
-import { PL, TOY, TRAIN } from '../core/level';
+import { BERLIN, PL, TOY, TRAIN } from '../core/level';
 import { GROUND, PAK } from './assets';
+import { SPREE, berlinGround, berlinHeights, berlinMasks } from './berlin_ziemia';
 import { TUB, carpet, floorHeights } from './pokoj';
 import { groundHeights, groundMasks, winter } from './ziemia';
 
 /** The playable rectangle, in metres. +x is east, +z is south towards the sea and the camera. */
-export const B = TOY ? { x0: -56, x1: 56, z0: -40, z1: 37 } : TRAIN ? { x0: -40, x1: 40, z0: -14, z1: 14 } : PL ? { x0: -66, x1: 54, z0: -60, z1: 47 } : { x0: -82, x1: 83, z0: -64, z1: 47 };
+export const B = TOY ? { x0: -56, x1: 56, z0: -40, z1: 37 } : TRAIN ? { x0: -40, x1: 40, z0: -14, z1: 14 } : BERLIN ? { x0: -65, x1: 65, z0: -62, z1: 44 } : PL ? { x0: -66, x1: 54, z0: -60, z1: 47 } : { x0: -82, x1: 83, z0: -64, z1: 47 };
 /** Only Nerja has a sea; elsewhere it lies far below everything. */
-const DRY = PL || TOY || TRAIN;
+const DRY = PL || TOY || TRAIN || BERLIN;
 export const SEA = DRY ? -50 : -5.4;
 /** Height of the car park terrace, and of Calle Huertos above it. */
 export const CP = 1.5, HU = 3;
@@ -20,7 +21,7 @@ export const FOUNTAIN = { x: DRY ? AWAY : -28, z: 13.4, r: 2.1, y: 0.42 };
 export const BALCON = { x: DRY ? AWAY : -14, hw: 10, z: 36 };
 
 const GX0 = -84, GX1 = 84, GZ0 = -66, GZ1 = 60, CELL = 0.5, NX = (GX1 - GX0) / CELL, NZ = (GZ1 - GZ0) / CELL;
-if (PL) GROUND.heights = groundHeights(GX0, GZ0, CELL, NX, NZ); else if (DRY) GROUND.heights = floorHeights(GX0, GZ0, CELL, NX, NZ, TRAIN);
+if (PL) GROUND.heights = groundHeights(GX0, GZ0, CELL, NX, NZ); else if (BERLIN) GROUND.heights = berlinHeights(GX0, GZ0, CELL, NX, NZ); else if (DRY) GROUND.heights = floorHeights(GX0, GZ0, CELL, NX, NZ, TRAIN);
 export function heightAt(x: number, z: number): number {
   const u = clamp((x - GX0) / CELL, 0, NX - 0.001), v = clamp((z - GZ0) / CELL, 0, NZ - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = GROUND.heights, k = j * (NX + 1) + i;
   // Same two triangles as the mesh and the collider.
@@ -34,6 +35,7 @@ export const seaLevel = (x: number, t: number) => SEA + Math.sin(t * 0.8 + x * 0
 /** Surface height of any water at this spot, or null on dry land. */
 export function waterAt(x: number, z: number, t: number): number | null {
   if (TOY && Math.hypot(x - TUB.x, z - TUB.z) < TUB.r) return TUB.y + Math.sin(t * 1.4 + x) * 0.02;
+  if (BERLIN) { const bend = Math.sin(x * 0.032) * 0.45; return z > SPREE.z0 + bend && z < SPREE.z1 + bend ? SPREE.y + Math.sin(t * 1.2 + x * 0.14) * 0.03 : null; }
   if (DRY) return null;
   if (z > 19.5) return seaLevel(x, t);
   if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1) return POND.y;
@@ -84,7 +86,7 @@ vec3 plaza(vec2 p) {
 }
 vec3 patio(vec2 p) { vec2 id; float t = tile(p, vec2(0.42), 0.013, 0.0, id), n = h1(id); return mix(${c(0xc99a7b)}, n < 0.5 ? ${c(0xe0946b)} : n < 0.8 ? ${c(0xd98a62)} : ${c(0xe7a37c)}, t); }
 vec3 groundColour(vec3 w) {
-  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); ${PL || TOY ? (TOY ? carpet : winter)(c) + '}\nvec3 summer(vec3 w, vec2 p, vec2 uv) {' : ''} vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
+  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); ${PL || TOY || BERLIN ? (TOY ? carpet : BERLIN ? berlinGround : winter)(c) + '}\nvec3 summer(vec3 w, vec2 p, vec2 uv) {' : ''} vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
   vec3 col = mix(${c(0xbcc07a)}, ${c(0xadb56c)}, blot(p * 0.16, 0.52)); col = mix(col, ${c(0xcdc68c)}, blot(p * 0.22 + 40.0, 0.66));
   vec3 lawn = mix(${c(0xa3c46a)}, ${c(0x97ba60)}, blot(p * 0.2, 0.5)); lawn = mix(lawn, ${c(0xb1cf77)}, blot(p * 0.31 + 11.0, 0.66));
   float tuft = step(0.93, h1(floor(p * 3.1))) * step(length(fract(p * 3.1) - 0.5), 0.16); lawn = mix(lawn, ${c(0x86ab54)}, tuft); col = mix(col, ${c(0x9fa85f)}, tuft);
@@ -116,7 +118,7 @@ function level() {
 }
 
 export function buildTerrain(scene: THREE.Scene) {
-  if (PL) { const [a, b] = groundMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (!DRY) level();
+  if (PL) { const [a, b] = groundMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (BERLIN) { const [a, b] = berlinMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (!DRY) level();
   const pos = new Float32Array((NX + 1) * (NZ + 1) * 3), idx = new Uint32Array(NX * NZ * 6), heights = new Float32Array((NX + 1) * (NZ + 1)); let n = 0;
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
     const k = j * (NX + 1) + i, h = GROUND.heights[k] / 1000; pos[k * 3] = GX0 + i * CELL; pos[k * 3 + 1] = h; pos[k * 3 + 2] = GZ0 + j * CELL; heights[i * (NZ + 1) + j] = h;
@@ -165,4 +167,40 @@ export function buildWater(scene: THREE.Scene) {
   const pond = new THREE.Mesh(disc, calm); pond.scale.set(POND.rx * 1.02, 1, POND.rz * 1.02); pond.position.set(POND.x, POND.y, POND.z); scene.add(pond);
   const basin = new THREE.Mesh(disc, calm); basin.scale.set(FOUNTAIN.r + 0.08, 1, FOUNTAIN.r + 0.08); basin.position.set(FOUNTAIN.x, FOUNTAIN.y, FOUNTAIN.z); scene.add(basin);
   return (t: number) => { u.uT.value = t; u.uSwell.value = swell.v; };
+}
+
+/** Calm shimmering Spree river surface with bank foam, sunlit glints, and warm bridge/beach-bar night reflections. */
+export function buildSpree(scene: THREE.Scene) {
+  const u = { uT: { value: 0 }, uFog: { value: HAZE }, uNight: NIGHT };
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: u,
+    vertexShader: `uniform float uT; varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); w.y = ${SPREE.y.toFixed(2)} + sin(uT * 1.2 + w.x * 0.14) * 0.03; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uT, uNight; uniform vec3 uFog; varying vec3 vW;
+      float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        float bend = sin(vW.x * 0.032) * 0.45;
+        float bankDist = min(vW.z - (${SPREE.z0.toFixed(1)} + bend), (${SPREE.z1.toFixed(1)} + bend) - vW.z);
+        float n = vn(vW.xz * vec2(0.46, 1.25) + vec2(uT * 0.42, uT * 0.04));
+        float n2 = vn(vW.xz * vec2(0.95, 2.3) - vec2(uT * 0.34, 0.0));
+        vec3 deep = ${c(0x2d7d96)}, mid = ${c(0x47a9b8)}, shallow = ${c(0x88d4d4)};
+        vec3 col = mix(shallow, mid, smoothstep(0.0, 2.0, bankDist));
+        col = mix(col, deep, smoothstep(1.8, 5.2, bankDist) * smoothstep(0.28, 0.72, n));
+        // Gentle sparkling ripples + shoreline foam ribbon
+        col = mix(col, vec3(0.96, 0.99, 1.0), smoothstep(0.83, 0.89, n2) * 0.36);
+        float foam = (1.0 - smoothstep(0.08, 0.55 + 0.16 * n, bankDist));
+        col = mix(col, vec3(0.95, 0.97, 0.95), foam * 0.72);
+        // Warm shimmering reflections under the Oberbaumbrücke lamps & south-bank beach bar string lights at night
+        float bridgeGlow = exp(-pow((vW.x + 2.0) / 6.0, 2.0)) * (0.68 + 0.32 * sin(uT * 2.5 + vW.z * 2.1));
+        float barGlow = exp(-pow((vW.x - 24.0) / 14.0, 2.0)) * smoothstep(28.0, 34.8, vW.z) * (0.7 + 0.3 * sin(uT * 2.0 + vW.x * 1.4));
+        vec3 nightCol = col * vec3(0.18, 0.28, 0.54) + vec3(0.98, 0.74, 0.34) * bridgeGlow * 0.65 + vec3(0.95, 0.62, 0.72) * barGlow * 0.28;
+        col = mix(col, nightCol, uNight);
+        float dist = length(vW - cameraPosition); col = mix(col, uFog, smoothstep(70.0, 190.0, dist));
+        gl_FragColor = vec4(col, mix(0.76, 0.92, smoothstep(0.0, 2.2, bankDist)));
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 16, 120, 8).rotateX(-Math.PI / 2).translate(0, SPREE.y, (SPREE.z0 + SPREE.z1) / 2), mat);
+  mesh.frustumCulled = false; mesh.renderOrder = 1; scene.add(mesh);
+  return (t: number) => { u.uT.value = t; };
 }

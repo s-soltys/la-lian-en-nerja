@@ -5,6 +5,7 @@ import { G, GRAVITY, RAPIER, STEP, world } from '../core/physics';
 import { fx } from '../game/fx';
 import type { Song } from '../core/samples';
 import { geo, meta, part } from './assets';
+import { BERLIN } from '../core/level';
 import { heightAt, waterAt } from './terrain';
 
 type Shape = ['ball', number] | ['box', number, number, number, number?, number?, number?] | ['cyl', number, number, number?];
@@ -80,7 +81,10 @@ export const DEFS = {
   zolnierz: living(0.7, 'metal'), myszka: living(0.5, 'metal'), zabka: living(0.4, 'metal'), pingwin: living(0.6, 'metal'), kurzak: living(0.15, 'soft'), piesek: living(0.2, 'ball', { bounce: 0.6 }), lala: living(0.5, 'soft'), misio: living(0.6, 'soft'), robocik: living(1, 'metal'), dinek: living(0.7, 'soft'), kaczka: living(0.3, 'ball', { float: 2.2 }), kaczka_b: living(0.5, 'ball', { float: 2.2 }), osmiornica: living(0.5, 'soft'),
   kredka_r: crayon(0xe2453c), kredka_y: crayon(0xf2b92e), kredka_g: crayon(0x5aa552), kredka_b: crayon(0x3f7fc4), kredka_p: crayon(0xe87fb0), kredka_o: crayon(0xf08a35),
   guzik: toy(0.2, 'cyl', { friction: 0.2 }), naparstek: hat({ snd: 'metal' }), spinacz: D('hold', 0.1, 'metal', 'box'), magnes: D('hold', 0.8, 'metal', 'box'), gumka: toy(0.8, 'box', { snd: 'soft', bounce: 0.5 }), kosc: toy(0.3, 'box'), jajo: D('hold', 0.6, 'clay', 'ball', { damp: 1, float: 1.2 }), kluczyk: D('hold', 0.2, 'metal', 'box', { plays: 'bells' }),
-  kulka_r: marble(), kulka_b: marble(), kulka_y: marble(), kulka_g: marble()
+  kulka_r: marble(), kulka_b: marble(), kulka_y: marble(), kulka_g: marble(),
+  // Late-summer Berlin.
+  brezel: food(0.3, 'cyl', { snd: 'soft' }), currywurst: food(0.5, 'box', { snd: 'clay' }), pfandflasche: D('hold', 0.25, 'clay', 'cyl', { float: 1.5, bounce: 0.35 }),
+  swan_boat: D('drag', 2.6, 'wood', (w, h) => [['cyl', w * 0.45, 0.38, -h / 2 + 0.2]], { bounce: 0.3, damp: 1.2, float: 4.5 })
 } satisfies Record<string, Def>;
 export type PropId = keyof typeof DEFS;
 
@@ -193,7 +197,7 @@ export class Prop {
       const depth = clamp((w - p.y + this.radius) / (this.radius * 2)), m = this.body.mass();
       if (this.wetFor === 0 && v.y < -1.2) { fx.splash(p.x, w, p.z, clamp(-v.y / 7, 0.2, 1)); audio.splash(clamp(-v.y / 9, 0.1, 0.8)); }
       this.wetFor += STEP;
-      const drift = p.z > 19 ? 0.14 : 0;
+      const drift = !BERLIN && p.z > 19 ? 0.14 : 0;
       this.body.applyImpulse({ x: -v.x * m * 1.6 * depth * STEP, y: (GRAVITY * (this.def.float ?? 0.5) * depth - v.y * 3.2 * depth) * m * STEP, z: (-v.z * 1.6 + drift) * m * depth * STEP }, false);
       const a = this.body.angvel(), k = 1 - 1.8 * STEP * depth;
       this.body.setAngvel({ x: a.x * k, y: a.y * k, z: a.z * k }, false);

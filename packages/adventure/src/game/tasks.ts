@@ -3,10 +3,11 @@ import { audio } from '../core/audio';
 import type { Key } from '../core/i18n';
 import type { Prop } from '../world/props';
 import { fx } from './fx';
-import { LEVEL, PL, TOY, TRAIN } from '../core/level';
+import { BERLIN, LEVEL, PL, TOY, TRAIN } from '../core/level';
 
 export type TaskId = 'soak' | 'ring' | 'melon' | 'alarm' | 'lap' | 'train' | 'hat' | 'goal' | 'hoop' | 'cans' | 'fetch' | 'picnic' | 'bell' | 'dress' | 'baby' | 'tray' | 'chair' | 'foam' | 'tree' | 'king' | 'cannon' | 'piano' | 'dolphin' | 'grump' | 'fisher' | 'dance' | 'all' | 'slip' | 'kind' | 'mega' | 'radio' | 'mess' | 'whoopee' | 'geyser' | 'pinata' | 'domino' | 'bolos' | 'molino' | 'huevo' | 'salto' | 'golebie' | 'sniezka' | 'sanki' | 'amigos' | 'pelusas' | 'cuerda' | 'globo' | 'pajac' | 'oso' | 'volcan' | 'dibujo' | 'huellas' | 'desfile' | 'luz' | 'caja' | 'peonza' | 'patitos' | 'iman' | 'canicas' | 'tirolina' | 'dino' | 'avion' | 'torre'
-  | 'swietlik' | 'fuegos' | 'spioch' | 'viaje' | 'caja_magica' | 'wegiel' | 'gwizd' | 'dach' | 'walizki' | 'bilet' | 'bufet' | 'okno';
+  | 'swietlik' | 'fuegos' | 'spioch' | 'viaje' | 'caja_magica' | 'wegiel' | 'gwizd' | 'dach' | 'walizki' | 'bilet' | 'bufet' | 'okno'
+  | 'ampel' | 'mural' | 'pfand' | 'torre_tv' | 'karaoke' | 'jabali' | 'salchicha';
 export interface Task { id: TaskId; icon: string; key: Key; total?: number }
 const k = (id: TaskId, icon: string, total?: number): Task => ({ id, icon, key: ('t_' + id) as Key, total });
 /** After dark, and on the way to somewhere else. */
@@ -23,6 +24,14 @@ export const AREAS: { key: Key; list: Task[] }[] = TOY ? [
   { key: 'a_all', list: [k('all', '👋', 20), k('amigos', '🤝', 5), k('desfile', '🎺'), k('cuerda', '🔑', 3), k('kind', '💛', 5), k('globo', '🎈'), k('swietlik', '🌟', 5), k('mega', '🌊')] }
 ] : TRAIN ? [
   { key: 'a_pociag', list: [k('wegiel', '🔥', 5), k('gwizd', '📯'), k('dach', '🏃'), k('walizki', '🧳', 4), k('bilet', '🎫'), k('bufet', '🧁', 3), k('all', '👋', 6), k('kind', '💛', 3), k('mega', '🌊')] }
+] : BERLIN ? [
+  { key: 'a_kiez', list: [k('ampel', '🚦', 3), k('pfand', '♻️', 5), k('salchicha', '🌭', 3), k('train', '🚋'), k('ring', '🔔', 3), k('alarm', '🚗', 3)] },
+  { key: 'a_tor', list: [k('goal', '⚽'), k('picnic', '🧺', 3), k('jabali', '🐗'), k('fetch', '🐶')] },
+  { key: 'a_alex', list: [k('torre_tv', '🗼'), k('king', '🐻'), k('hoop', '🏀'), k('cans', '🥫')] },
+  { key: 'a_mauer', list: [k('karaoke', '🎤'), k('domino', '🧱')] },
+  { key: 'a_spree', list: [k('mural', '🎨', 4)] },
+  { key: 'a_noc', list: [k('swietlik', '✨', 5), k('spioch', '😴'), k('fuegos', '🎆'), k('caja_magica', '🪄')] },
+  { key: 'a_all', list: [k('all', '👋', 15), k('kind', '💛', 5), k('slip', '🍌'), k('radio', '📻', 5), k('mega', '🌊')] }
 ] : PL ? [
   { key: 'a_dom', list: [k('tree', '🎁', 3), k('baby', '👶'), k('dress', '🧥'), k('chair', '🪑'), k('whoopee', '💨')] },
   { key: 'a_podworko', list: [k('golebie', '🕊️'), k('huevo', '🥚'), k('king', '⛄'), k('sniezka', '❄️', 5), k('pinata', '🪅'), k('hoop', '🏀'), k('domino', '🧱')] },
@@ -42,7 +51,7 @@ export const AREAS: { key: Key; list: Task[] }[] = TOY ? [
   { key: 'a_all', list: [k('all', '👋', 20), k('kind', '💛', 5), k('slip', '🍌'), k('mess', '🥧', 4), k('radio', '📻', 5), k('mega', '🌊')] }
 ];
 export const TASKS = AREAS.flatMap(a => a.list);
-const HAVE = new Set(TASKS.map(t => t.id)), SAVE = { nerja: 'menuda-ola-v2', pila: 'menuda-ola-pila', zabawki: 'menuda-ola-zabawki', pociag: 'menuda-ola-pociag' }[LEVEL];
+const HAVE = new Set(TASKS.map(t => t.id)), SAVE = { nerja: 'menuda-ola-v2', pila: 'menuda-ola-pila', zabawki: 'menuda-ola-zabawki', pociag: 'menuda-ola-pociag', berlin: 'menuda-ola-berlin' }[LEVEL];
 export class Tasks {
   got = new Set<TaskId>(); count: Partial<Record<TaskId, number>> = {}; private greeted = new Set<string>();
   onDone: (id: TaskId) => void = () => {}; onCount: (id: TaskId) => void = () => {}; /** Lets the children cheer. */ onCheer: () => void = () => {};

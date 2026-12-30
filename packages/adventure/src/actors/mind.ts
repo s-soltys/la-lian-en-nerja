@@ -4,7 +4,7 @@ import { audio, type Tone } from '../core/audio';
 import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import type { Prop, PropId } from '../world/props';
-import { PL } from '../core/level';
+import { BERLIN, PL } from '../core/level';
 import { walkable } from '../world/nav';
 import type { Npc } from './npc';
 import type { Player } from './player';
@@ -15,7 +15,8 @@ export const PIC: Partial<Record<PropId, string>> = {
   football: '⚽', volleyball: '🏐', beachball: '🏖️', duck: '🦆', teddy: '🧸', octopus: '🐙', robot: '🤖', drum: '🥁', trumpet: '🎺', guitar: '🎸', maracas: '🪇', kite: '🪁', dice: '🎲', boat: '⛵', yoyo: '🪀', umbrella: '☂️', cana: '🍺', jarra: '🍹', tapas: '🫒', paella: '🥘', castanets: '🪭', fan: '🪭', lantern: '🏮', boombox: '📻', cremosa: '🥧', flour: '👻', domino: '🧱', ketchup: '🍅', mustard: '🌭', keg: '🛢️', jamon: '🍖', balloon: '🎈', skateboard: '🛹', scooter: '🛴',
   cup: '☕', plate: '🍽️', juice: '🥤', teapot: '🫖', vase: '🏺', dish: '🍽️', tray: '☕', pot: '🪴', poinsettia: '🌺', radio: '📻', book: '📖', newspaper: '📰', letter: '✉️', camera: '📷', phone: '📱', keys: '🔑', clock: '⏰', magnifier: '🔍', soap: '🧼', broom: '🧹', bucket: '🪣', basket: '🧺', parcel: '📦', suitcase: '🧳', handbag: '👜', candle: '🕯️', star: '⭐', wreath: '🎄', shell: '🐚', flowercrown: '🌸', brush: '🖌️',
   shirt: '👕', dress: '👗', sock: '🧦', scarf: '🧣', towel: '🏖️', bloomers: '🩳', giftRed: '🎁', giftBlue: '🎁', giftGreen: '🎁', giftPink: '🎁', strawhat: '👒', sunhat: '👒', crown: '👑', santahat: '🎅', policecap: '👮', chair: '🪑', stool: '🪑', wagon: '🛒', gnome: '🧙',
-  sniezka: '❄️', klocekA: '🧱', klocekB: '🧱', klocekC: '🧱', klocekD: '🧱', pierogi: '🥟', paczek: '🍩', dino: '🦖', ciuchcia: '🚂', lalka: '🪆', lopata: '⛏️', krazek: '🏒', sanki: '🛷', jabluszko: '🛷'
+  sniezka: '❄️', klocekA: '🧱', klocekB: '🧱', klocekC: '🧱', klocekD: '🧱', pierogi: '🥟', paczek: '🍩', dino: '🦖', ciuchcia: '🚂', lalka: '🪆', lopata: '⛏️', krazek: '🏒', sanki: '🛷', jabluszko: '🛷',
+  brezel: '🥨', currywurst: '🌭', pfandflasche: '♻️', swan_boat: '🦢'
 };
 const KID = ['👧', '👦'], NAME = ['Gaia', 'Elian'];
 interface Nature { /** Helps people up and sweeps. */ kind?: number; /** Laughs, throws things back. */ funny?: number; /** Tells tales and tells off. */ strict?: number; /** Looks for a chat. */ social?: number; wants?: PropId[]; treat?: PropId }
@@ -31,9 +32,49 @@ const NATURE: Record<string, Nature> = {
   dziadek: { kind: 0.8, funny: 0.7, strict: 0.2, social: 0.6, wants: ['newspaper', 'bread', 'basket', 'cup'], treat: 'apple' }, babcia: { kind: 1, funny: 0.5, social: 0.6, wants: ['scarf', 'basket', 'teapot', 'flour'], treat: 'paczek' }, szymon: { funny: 1, kind: 0.7, social: 0.4, wants: ['camera', 'skateboard', 'juice'], treat: 'sniezka' }, tomek: { funny: 0.8, kind: 0.6, social: 0.7, wants: ['cup', 'pierogi', 'newspaper'], treat: 'orange' }, sylwia: { kind: 0.8, funny: 0.6, social: 0.8, wants: ['cup', 'camera', 'paczek'], treat: 'cupcake' }, natalia: { funny: 1, kind: 0.7, social: 0.6, wants: ['camera', 'scarf', 'balloon'], treat: 'lollipop' },
   halina: { kind: 0.6, funny: 0.6, social: 0.8, wants: ['cup', 'ornament', 'scarf'], treat: 'paczek' }, zbyszek: { strict: 0.6, funny: 0.6, social: 1, wants: ['lopata', 'newspaper', 'cup'], treat: 'apple' }, trener: { strict: 0.4, funny: 0.7, kind: 0.5, wants: ['football', 'megaphone', 'banana'], treat: 'banana' }, kasia: { funny: 0.8, kind: 0.6, wants: ['lollipop', 'scarf', 'juice'], treat: 'popcorn' }, lesniczy: { kind: 0.9, strict: 0.3, wants: ['carrot', 'apple', 'cheese'], treat: 'apple' }, grazyna: { strict: 0.6, social: 0.8, funny: 0.4, wants: ['broom', 'orange', 'cup'], treat: 'orange' }, listonosz: { funny: 0.6, kind: 0.6, wants: ['letter', 'parcel', 'paczek'] }, kuba: { funny: 1, wants: ['football', 'popcorn'] }, zuzia: { funny: 1, wants: ['sanki', 'lalka', 'candyfloss'] }, stas: { funny: 1, wants: ['krazek', 'paczek'] },
   bartek: { funny: 1, social: 0.4, wants: ['drum', 'popcorn', 'scarf'], treat: 'popcorn' }, ola: { funny: 0.9, wants: ['trumpet', 'camera', 'juice'] }, pawel: { funny: 0.5, kind: 0.6, wants: ['juice', 'banana'], treat: 'banana' }, igor: { funny: 1, wants: ['football', 'juice'] }, roman: { strict: 0.8, funny: 0.4, wants: ['lopata', 'cup', 'broom'] }, iga: { funny: 0.8, kind: 0.5, wants: ['volleyball', 'juice'] }, krystyna: { strict: 0.6, social: 1, wants: ['basket', 'apple', 'handbag'], treat: 'lollipop' }, kamil: { funny: 0.6, wants: ['parcel', 'sandwich'] }, adam: { strict: 0.3, funny: 0.4, social: 0.5, wants: ['newspaper', 'cup', 'book'] },
-  jadwiga: { kind: 1, funny: 0.6, social: 0.6, wants: ['scarf', 'cup', 'paczek'], treat: 'cupcake' }, henryk: { funny: 0.9, kind: 0.6, social: 0.6, wants: ['newspaper', 'cup'], treat: 'lollipop' }, magda: { funny: 0.7, kind: 0.6, wants: ['scarf', 'cup'] }, michal: { funny: 0.7, wants: ['cup', 'stick'] }, leszek: { funny: 0.8, kind: 0.5, wants: ['cup', 'ornament', 'star'], treat: 'ornament' }, hania: { funny: 1, wants: ['lalka', 'paczek', 'sniezka'] }, tymek: { funny: 0.9, wants: ['stick', 'sausages', 'lantern'] }, lena: { funny: 0.9, kind: 0.6, wants: ['bread', 'lantern', 'apple'] }, ewa: { kind: 0.9, funny: 0.6, social: 0.5, wants: ['sanki', 'camera', 'cup'], treat: 'cupcake' }
+  jadwiga: { kind: 1, funny: 0.6, social: 0.6, wants: ['scarf', 'cup', 'paczek'], treat: 'cupcake' }, henryk: { funny: 0.9, kind: 0.6, social: 0.6, wants: ['newspaper', 'cup'], treat: 'lollipop' }, magda: { funny: 0.7, kind: 0.6, wants: ['scarf', 'cup'] }, michal: { funny: 0.7, wants: ['cup', 'stick'] }, leszek: { funny: 0.8, kind: 0.5, wants: ['cup', 'ornament', 'star'], treat: 'ornament' }, hania: { funny: 1, wants: ['lalka', 'paczek', 'sniezka'] }, tymek: { funny: 0.9, wants: ['stick', 'sausages', 'lantern'] }, lena: { funny: 0.9, kind: 0.6, wants: ['bread', 'lantern', 'apple'] }, ewa: { kind: 0.9, funny: 0.6, social: 0.5, wants: ['sanki', 'camera', 'cup'], treat: 'cupcake' },
+  yusuf: { kind: 0.9, funny: 0.8, social: 1, wants: ['pfandflasche', 'newspaper', 'cup'], treat: 'brezel' },
+  kalle: { funny: 0.9, kind: 0.6, social: 0.7, wants: ['currywurst', 'bread', 'can'], treat: 'currywurst' },
+  schmidt: { strict: 0.5, social: 1, funny: 0.6, wants: ['scarf', 'cup', 'apple'], treat: 'brezel' },
+  krause: { strict: 0.7, funny: 0.8, social: 0.5, wants: ['broom', 'newspaper', 'pfandflasche'] },
+  mia: { funny: 0.9, kind: 0.8, social: 0.6, wants: ['brush', 'paintRed', 'paintBlue', 'pfandflasche'], treat: 'lollipop' },
+  bruno: { funny: 1, kind: 0.7, social: 0.9, wants: ['megaphone', 'drum', 'fizz'], treat: 'balloon' },
+  aylin: { kind: 1, funny: 0.7, social: 0.8, wants: ['brezel', 'cup', 'apple'], treat: 'brezel' },
+  linh: { kind: 1, funny: 0.6, social: 0.7, wants: ['wateringcan', 'orange', 'lemon'], treat: 'flowercrown' },
+  otto: { funny: 0.8, kind: 0.6, social: 0.6, wants: ['sandwich', 'camera', 'currywurst'], treat: 'juice' },
+  greta: { strict: 0.3, kind: 0.9, social: 0.6, wants: ['apple', 'carrot', 'pfandflasche'], treat: 'apple' },
+  jonas: { funny: 0.8, social: 0.7, wants: ['parcel', 'currywurst', 'fizz'] },
+  lotte: { strict: 0.7, funny: 0.9, social: 0.8, wants: ['currywurst', 'brezel', 'cup'] },
+  uwe: { strict: 0.4, funny: 0.7, social: 0.6, wants: ['newspaper', 'brezel', 'cup'] },
+  sven: { funny: 0.7, kind: 0.6, wants: ['juice', 'banana', 'pfandflasche'], treat: 'apple' },
+  hilde: { strict: 0.5, funny: 0.7, social: 0.9, wants: ['teddy', 'camera', 'book'], treat: 'lollipop' },
+  emil: { funny: 1, kind: 0.6, wants: ['currywurst', 'crown', 'cup'], treat: 'balloon' },
+  klaus_b: { funny: 0.8, social: 0.9, wants: ['camera', 'brezel', 'icecream'] },
+  gwen_b: { funny: 0.8, social: 0.9, wants: ['sunglasses', 'currywurst', 'camera'] },
+  rosa: { kind: 0.9, funny: 0.8, social: 0.7, wants: ['cup', 'brezel', 'scarf'], treat: 'cupcake' },
+  bear: { kind: 1, funny: 1, social: 1, wants: ['brezel', 'icecream', 'balloon', 'currywurst'], treat: 'lollipop' },
+  ben: { funny: 1, wants: ['football', 'currywurst', 'fizz'] },
+  emre: { funny: 1, wants: ['football', 'popcorn', 'brezel'] },
+  finn: { funny: 1, wants: ['skateboard', 'pfandflasche', 'icecream'] },
+  lina: { funny: 1, wants: ['scooter', 'candyfloss', 'balloon'] },
+  ida: { funny: 1, wants: ['teddy', 'cupcake', 'icecream'] },
+  noor: { funny: 1, wants: ['kite', 'brezel', 'balloon'] },
+  stefan: { funny: 0.7, social: 0.9, wants: ['newspaper', 'cup', 'brezel'] },
+  katja: { funny: 0.9, kind: 0.8, social: 0.9, wants: ['icecream', 'pineapple', 'fizz'] },
+  tobias: { funny: 0.9, social: 0.8, wants: ['volleyball', 'juice', 'currywurst'] },
+  petra: { kind: 1, social: 0.9, wants: ['bread', 'apple', 'scarf'], treat: 'brezel' },
+  heinz: { strict: 0.3, social: 0.8, wants: ['newspaper', 'cup', 'brezel'] },
+  anita: { funny: 0.7, kind: 0.8, social: 0.9, wants: ['teddy', 'book', 'handbag'], treat: 'lollipop' },
+  markus: { funny: 0.8, social: 0.8, wants: ['camera', 'currywurst', 'fizz'] },
+  sabine: { kind: 0.9, social: 0.9, wants: ['cupcake', 'brezel', 'apple'], treat: 'cupcake' },
+  jan: { funny: 0.8, social: 0.8, wants: ['camera', 'brush', 'paintBlue'] },
+  clara: { funny: 0.9, kind: 0.8, social: 0.8, wants: ['paintRed', 'balloon', 'icecream'] },
+  franz: { kind: 0.9, social: 0.7, wants: ['wateringcan', 'apple', 'carrot'], treat: 'apple' },
+  max: { funny: 1, wants: ['skateboard', 'fizz', 'currywurst'] },
+  maja: { kind: 1, funny: 0.8, social: 0.9, wants: ['balloon', 'teddy', 'brezel'], treat: 'balloon' },
+  nico: { funny: 0.9, kind: 0.8, wants: ['volleyball', 'football', 'currywurst'] }
 };
-const SMALL = PL ? ['❄️🥶', '🎄🎁❓', '⚽🥅!', '🐟💶…', '🎶💃', '🥟 mniam!', '⛄😄', '👶💛', '☕❓', '🛷💨!'] : ['☀️😎', '🎄🎁❓', '⚽🥅!', '🐟💶…', '🎶💃', '🥖🧀 ¡mmm!', '🌊🏊', '👶💛', '☕❓', '🎅🚐!'];
+const SMALL = BERLIN ? ['🥨 lecker!', '🌭 Currywurst!', '🐻 Hallo!', '🚦💚', '♻️ Pfand!', '🎤🎶', '🎨✨', '🦢💦', '☀️😎', '🚲💨'] : PL ? ['❄️🥶', '🎄🎁❓', '⚽🥅!', '🐟💶…', '🎶💃', '🥟 mniam!', '⛄😄', '👶💛', '☕❓', '🛷💨!'] : ['☀️😎', '🎄🎁❓', '⚽🥅!', '🐟💶…', '🎶💃', '🥖🧀 ¡mmm!', '🌊🏊', '👶💛', '☕❓', '🎅🚐!'];
 export interface News { pic: string; slot: number; t: number; about: string }
 
 /** What a villager thinks of each child, and what they decide to do about it. */

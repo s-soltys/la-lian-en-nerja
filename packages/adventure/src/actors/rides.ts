@@ -7,6 +7,7 @@ import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import { geo, meta, part, repaint } from '../world/assets';
 import { heightAt } from '../world/terrain';
+import { BERLIN, PL } from '../core/level';
 import { onIce, snowAt } from '../world/ziemia';
 import type { Prop } from '../world/props';
 import type { Actor } from './actor';
@@ -90,7 +91,7 @@ export class Cart implements Ride {
   start(p: Player) { this.prop.unpin(); this.prop.steady(true); this.prop.touchedBy = p.slot; audio.impact(this.prop.def.snd, 5); }
   tick(p: Player, c: Controls) {
     const o = this.prop; if (o.dead || (o.holder as object | null) === p) { p.hop(); return; } const q = o.body.rotation(), v = o.body.linvel(); Q.set(q.x, q.y, q.z, q.w); V.set(0, 1, 0).applyQuaternion(Q); if (V.y < 0.45) { p.hop(); return; }
-    o.idle = 0; const wet = o.wetFor > 0, m = Math.hypot(c.x, c.y), top = this.paddle * (wet ? 1.25 : 1), out = o.pos.z > 43 ? (43 - o.pos.z) * 0.12 : 0;
+    o.idle = 0; const wet = o.wetFor > 0, m = Math.hypot(c.x, c.y), top = this.paddle * (wet ? 1.25 : 1), out = !BERLIN && o.pos.z > 43 ? (43 - o.pos.z) * 0.12 : 0;
     const [tx, tz] = p.clampOutward(c.x * top, c.y * top), [vx, vz] = p.clampOutward(v.x, v.z);
     if (m > 0.2 || out || vx !== v.x || vz !== v.z) o.body.setLinvel({ x: vx + (tx - vx) * (m > 0.2 ? 0.16 : 0), y: v.y, z: vz + (tz - vz) * (m > 0.2 ? 0.16 : 0) + out }, true);
     E.setFromQuaternion(Q, 'YXZ'); p.yaw = m > 0.2 ? Math.atan2(c.x, c.y) : p.yaw; const s = Math.hypot(v.x, v.z); p.place(o.pos.x, o.pos.y - o.half + this.seat - p.rig.legLen * 0.5, o.pos.z); p.rig.anim = s > 2.6 ? 'cheer' : 'sit';
@@ -109,7 +110,7 @@ export class Board implements Ride {
   jump(p: Player) { if (this.f[4]) { if (p.grounded || p.vel.y < 0) this.big = true; return true; } p.ollie(5.6); return true; }
   private big = false; private y = 0; private climb = 0;
   tick(p: Player, c: Controls) {
-    const [push0, seat, turn, side, bounce] = this.f, sled = SLEDS.has(this.prop.id), slick = sled && (snowAt(p.pos.x, p.pos.z) || onIce(p.pos.x, p.pos.z)), push = push0 * (sled ? (slick ? 1.5 : 0.8) : 1), m = Math.min(1, Math.hypot(c.x, c.y)), g = heightAt(p.pos.x, p.pos.z), a = heightAt(p.pos.x + Math.sin(p.yaw), p.pos.z + Math.cos(p.yaw)); if (m > 0.15) { const quick = turn * (1 + clamp(1 - this.v / 4) * 2.2) * STEP; p.yaw += clamp(angDiff(p.yaw, Math.atan2(c.x, c.y)), -quick, quick); }
+    const [push0, seat, turn, side, bounce] = this.f, sled = SLEDS.has(this.prop.id), slick = sled && PL && (snowAt(p.pos.x, p.pos.z) || onIce(p.pos.x, p.pos.z)), push = push0 * (sled ? (slick ? 1.5 : 0.8) : 1), m = Math.min(1, Math.hypot(c.x, c.y)), g = heightAt(p.pos.x, p.pos.z), a = heightAt(p.pos.x + Math.sin(p.yaw), p.pos.z + Math.cos(p.yaw)); if (m > 0.15) { const quick = turn * (1 + clamp(1 - this.v / 4) * 2.2) * STEP; p.yaw += clamp(angDiff(p.yaw, Math.atan2(c.x, c.y)), -quick, quick); }
     this.v = clamp(this.v + (m * push * (1 + clamp(1 - this.v / 4) * 1.4) - this.v * (slick ? 0.75 : 0.9) + (g - a) * (bounce ? 0 : 16)) * STEP, 0, bounce ? 5.4 : 9.5); p.push(Math.sin(p.yaw) * this.v, Math.cos(p.yaw) * this.v); if (Math.hypot(p.vel.x, p.vel.z) < this.v * 0.4 && this.v > 2.2) this.v *= 0.88;
     if (bounce) { if (p.grounded && p.vel.y < 1) { this.squash = 1; if (m > 0.2 || this.big) { p.ollie(this.big ? 8.4 : bounce); audio.boing(); } this.big = false; } this.squash = damp(this.squash, 0, 7, STEP); this.prop.mesh.scale.set(1 + this.squash * 0.18, 1 - this.squash * 0.3, 1 + this.squash * 0.18); }
     // Shooting off the top of a ramp.

@@ -12,7 +12,7 @@
     "typecheck:core": "tsc -p packages/core/tsconfig.json --noEmit",
     "typecheck:adventure": "npm -w @kids/adventure run typecheck",
     "typecheck": "npm run typecheck:core && npm run typecheck:adventure",
-    "test": "node tests/play.mjs && node tests/solo.mjs && node tests/pila.mjs && node tests/zabawki.mjs && node tests/podroz.mjs && node tests/joycon.mjs",
+    "test": "node tests/play.mjs && node tests/solo.mjs && node tests/pila.mjs && node tests/zabawki.mjs && node tests/podroz.mjs && node tests/berlin.mjs && node tests/joycon.mjs",
     "deploy": "npm run build && node tools/deploy.mjs"
   },
   "dependencies": {

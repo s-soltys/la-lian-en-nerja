@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MAT } from './look';
 import { loadPak, type Pak } from './pak';
 
-export type PakKey = 'props' | 'kit' | 'nature' | 'town' | 'people' | 'extra' | 'pila' | 'zabawki';
+export type PakKey = 'props' | 'kit' | 'nature' | 'town' | 'people' | 'extra' | 'pila' | 'zabawki' | 'berlin';
 
 /** Shared asset pack registry populated by whichever packs the active game loads. */
 export const PAK = {} as Record<PakKey, Pak>;
@@ -34,7 +34,7 @@ export async function loadPaks(names: readonly PakKey[], progress?: (done: numbe
   return PAK;
 }
 
-const DEFAULT_SHELVES: readonly PakKey[] = ['pila', 'zabawki', 'props', 'kit', 'nature', 'extra', 'town'];
+const DEFAULT_SHELVES: readonly PakKey[] = ['berlin', 'pila', 'zabawki', 'props', 'kit', 'nature', 'extra', 'town'];
 
 export function geoFrom(id: string, shelves: readonly PakKey[] = DEFAULT_SHELVES): THREE.BufferGeometry {
   for (const k of shelves) {

@@ -22,7 +22,7 @@ import { View } from './game/view';
 
 async function boot() {
   audio.rec.configure(POL ? 'voz-pl' : 'voz', tr);
-  if (TRIP) curtain({ pociag: '🚂💨', nerja: '🌊', pila: '⛄', zabawki: '🧸' }[TRIP.to], true);
+  if (TRIP) curtain({ pociag: '🚂💨', nerja: '🌊', pila: '⛄', zabawki: '🧸', berlin: '🐻' }[TRIP.to], true);
   if (POL) { document.documentElement.lang = 'pl'; document.querySelector('#loading')!.firstChild!.textContent = 'Hej!'; }
   const bar = document.querySelector<HTMLElement>('#loading i')!; document.querySelector('#loading span')!.textContent = t('loading');
   await Promise.all([loadAssets(n => (bar.style.width = `${Math.round(n * 100)}%`)), initPhysics(), audio.rec.index(), document.fonts.load('800 40px "Baloo 2"', '¡HOLA!'), document.fonts.load('24px "Patrick Hand"', 'Aąñ')]);

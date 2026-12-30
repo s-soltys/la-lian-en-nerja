@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PAK, repaint } from '@kids/core/asset-store';
 import { ASSET_BASE } from '@kids/core/paths';
 import { MAT } from '../core/look';
-import { PL, TOY, TRAIN } from '../core/level';
+import { BERLIN, PL, TOY, TRAIN } from '../core/level';
 import { Model } from '../core/model';
 import { loadPak, type Pak } from '../core/pak';
 
@@ -17,7 +17,7 @@ function fit(p: Pak) {
 /** Everything baked by the scripts in /art, loaded once before the village is built. */
 export const GROUND = {} as { heights: Int16Array; paving: THREE.Texture[] };
 export async function loadAssets(progress: (done: number) => void) {
-  if (PL || TOY || TRAIN) return loadOther(progress);
+  if (PL || TOY || TRAIN || BERLIN) return loadOther(progress);
   const base = `${ASSET_BASE}assets/`, paks = ['props', 'kit', 'nature', 'town', 'people', 'extra', 'zabawki'] as const; let n = 0;
   const tick = <T>(v: T) => { progress(++n / 11); return v; }, tl = new THREE.TextureLoader();
   await Promise.all([
@@ -28,16 +28,18 @@ export async function loadAssets(progress: (done: number) => void) {
 }
 /** The other levels need no sea, no town and no recorded ground, but have packs of their own. */
 async function loadOther(progress: (done: number) => void) {
-  const names = ['props', 'kit', 'nature', 'extra', 'people', 'pila', 'zabawki', ...(TOY ? [] : ['pila_people'])]; let n = 0; const get = async (k: string) => { const p = await loadPak(k); progress(++n / names.length); return p; }, none = { models: {}, meta: {}, extra: {} } as unknown as Pak;
-  const [props, kit, nature, extra, people, pila, zabawki, more = none] = await Promise.all(names.map(get)); if (TOY) balls(fit(zabawki)); paper(zabawki);
-  Object.assign(PAK, { props, kit, nature, extra, pila, zabawki, town: { ...none, extra: { mish: { x: 9999, z: 9999, y: 0, ry: 0, w: 0, d: 0 } } }, people: { ...people, models: { ...people.models, ...more.models }, meta: { ...people.meta, ...more.meta } } });
+  const names = ['props', 'kit', 'nature', 'extra', 'people', 'pila', 'zabawki', ...(BERLIN ? ['berlin'] : []), ...(TOY || BERLIN ? [] : ['pila_people'])]; let n = 0; const get = async (k: string) => { const p = await loadPak(k); progress(++n / names.length); return p; }, none = { models: {}, meta: {}, extra: {} } as unknown as Pak;
+  const loaded = await Promise.all(names.map(get)), by = Object.fromEntries(names.map((k, i) => [k, loaded[i]])) as Record<string, Pak>;
+  const { props, kit, nature, extra, people, pila, zabawki } = by, more = by.pila_people ?? none, berlin = by.berlin ?? none;
+  if (TOY) balls(fit(zabawki)); paper(zabawki);
+  Object.assign(PAK, { props, kit, nature, extra, pila, zabawki, berlin, town: { ...none, extra: { mish: { x: 9999, z: 9999, y: 0, ry: 0, w: 0, d: 0 } } }, people: { ...people, models: { ...people.models, ...more.models }, meta: { ...people.meta, ...more.meta } } });
 }
 /** Plain shiny marbles and pit balls, too simple to bake. */
 function balls(p: Pak) { for (const [k, c] of Object.entries({ kulka_r: 0xe2564b, kulka_b: 0x4f8fd6, kulka_y: 0xf5c83e, kulka_g: 0x6bb35a })) { const g = new Model().ball(0.3, c).geo(); g.computeBoundingBox(); p.models[k] = g; } }
 /** A railway ticket. */
 function paper(p: Pak) { const g = new Model().box(0.46, 0.03, 0.24, 0xf7e6b8).box(0.08, 0.034, 0.2, 0xd8483f, -0.15).box(0.2, 0.034, 0.03, 0x5a4b57, 0.06, 0, -0.05).box(0.2, 0.034, 0.03, 0x5a4b57, 0.06, 0, 0.03).geo(); g.computeBoundingBox(); p.models.bilet = g; }
 /** Where models are looked up; away from Nerja there is one more place. */
-const SHELVES = PL || TOY || TRAIN ? (['pila', 'zabawki', 'props', 'kit', 'nature', 'extra', 'town'] as const) : (['props', 'kit', 'nature', 'extra', 'zabawki', 'town'] as const);
+const SHELVES = BERLIN ? (['berlin', 'props', 'kit', 'nature', 'extra', 'zabawki', 'pila', 'town'] as const) : PL || TOY || TRAIN ? (['pila', 'zabawki', 'props', 'kit', 'nature', 'extra', 'town'] as const) : (['props', 'kit', 'nature', 'extra', 'zabawki', 'town'] as const);
 const spare = new Map<string, THREE.BufferGeometry>();
 /** Shape of a baked model. A missing one becomes a small box so a typo never stops the game. */
 export function geo(id: string): THREE.BufferGeometry {
