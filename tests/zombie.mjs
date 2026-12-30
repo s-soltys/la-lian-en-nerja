@@ -269,7 +269,7 @@ try {
   assert.ok(await ev(() => ola.game.tasks.got.has('z_cannon')), 'shipwreck bubble cannon fires (z_cannon)');
   await ev(() => {
     const g = ola.game, b = g.extras[0].boats[0];
-    g.players[0].teleport(b.x - 1.3, -2.0, b.z); g.players[0].yaw = Math.PI / 2;
+    g.players[0].teleport(b.x - 1.3, -0.8, b.z); g.players[0].yaw = Math.PI / 2;
     g.players[1].teleport(12.2, 0.1, 32.5);
   });
   await wait(200);
@@ -278,7 +278,21 @@ try {
   await key('d', 1400);
   assert.ok(await ev(() => ola.game.tasks.got.has('z_boat')), 'paddling cove boat completes z_boat');
   await key('f'); await wait(200);
-  console.log('ok   Clocktower Bell, Bubble Lab Cauldron, Shipwreck Cannon & Cove Boat');
+  // Regression check: swimming/jumping straight back onto dry sand from the sea
+  await ev(() => {
+    const g = ola.game;
+    g.players[0].teleport(20, -0.8, 32.5); g.players[0].yaw = Math.PI;
+    g.players[1].teleport(22, 0.25, 27.5);
+  });
+  await page.keyboard.down('w');
+  await wait(800);
+  await key('g', 100);
+  await wait(1000);
+  await page.keyboard.up('w');
+  await wait(200);
+  const shore = await ev(() => ({ z: +ola.game.players[0].pos.z.toFixed(2), y: +ola.game.players[0].pos.y.toFixed(2) }));
+  assert.ok(shore.z < 28.5 && shore.y > -0.35, `swam/jumped straight back onto dry sand: ${JSON.stringify(shore)}`);
+  console.log('ok   Clocktower Bell, Bubble Lab Cauldron, Shipwreck Cannon, Cove Boat & Water Exit:', shore);
 
   // 13. Surviving wave awards `z_wave`
   await ev(() => {

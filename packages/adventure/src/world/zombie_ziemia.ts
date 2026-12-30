@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, smooth } from '../core/model';
 
 /** Shared world coordinates for the kid-friendly Zombie World (Beach + Forest + Plaza + Safehouse). */
-export const Z_SEA = -2.2;
+export const Z_SEA = -0.95;
 export const Z_SAFE_CABIN = { x: 0, z: -19.5 };
 export const Z_SAFE_ZONES = {
   camp: { id: 'camp' as const, x0: -14.2, x1: 13.5, z0: -24.5, z1: -8.2, cx: -0.35, cz: -16.35, r: 12.5 },
@@ -110,15 +110,13 @@ function flatSpot(x: number, z: number, cx: number, cz: number, r: number) {
 }
 
 function height(x: number, z: number, edge: number): number {
-  // Nerja cove beach slope down to sea floor (-3.8) so Z_SEA = -2.2 laps along z ≈ 29
-  if (z > 27.0) {
+  // Gentle Nerja-style sandy beach slope down to seabed (-2.25) so Z_SEA = -0.95 is easy to walk & jump out of
+  if (z > 26.2) {
     // Keep shipwreck fort boarding zone on -x flat and walkable
     const shipPad = clamp(1 - smooth(3.6, 5.4, Math.hypot((x - (Z_SHIP.x - 1.8)) / 1.4, z - 27.6)));
     const sz = shoreZ(x);
-    const seaDrop = smooth(sz - 0.1, sz + 1.9, z);
-    const seaBed = -3.8 * seaDrop * (1 - shipPad * 0.92);
-    if (z > 28.0) return seaBed;
-    return seaBed;
+    const seaDrop = smooth(sz - 1.6, sz + 4.9, z);
+    return -2.25 * seaDrop * (1 - shipPad * 0.92);
   }
 
   // West Park duck pond basin (-26, 10), bed at -0.95
@@ -226,12 +224,12 @@ export const zombieGround = (c: (hex: number) => string) => `
   vec3 sd = mix(${c(0xf4dfb0)}, ${c(0xe8cd93)}, blot(p * vec2(0.24, 0.45), 0.52));
   sd = mix(sd, ${c(0xf8e9c6)}, blot(p * 0.34 + 19.0, 0.7));
   sd = mix(sd, ${c(0xdec08a)}, blot(p * 0.75 + 2.0, 0.78) * 0.4);
-  if (w.y < -1.1) {
-    float wet = smoothstep(-1.1, -2.15, w.y);
+  if (w.y < -0.25) {
+    float wet = smoothstep(-0.25, -1.0, w.y);
     sd = mix(sd, ${c(0xc5a370)}, wet);
   }
-  if (w.y < -2.35) {
-    sd = mix(sd, ${c(0x6baeb6)}, smoothstep(-2.35, -3.5, w.y) * 0.55);
+  if (w.y < -1.1) {
+    sd = mix(sd, ${c(0x6baeb6)}, smoothstep(-1.1, -2.1, w.y) * 0.55);
   }
   col = mix(col, sd, edge(a.g));
   // 9. West Park duck pond bed

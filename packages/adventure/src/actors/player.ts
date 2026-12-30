@@ -57,7 +57,7 @@ export class Player extends Actor {
     if (this.jumpWish > 0 && !this.held && (this.grounded || this.wading > 0.06) && this.game.toys.climbIn(this)) { this.jumpWish = 0; return; }
     if (this.jumpWish > 0 && (this.held?.id === 'skateboard' || this.held?.id === 'scooter')) { const o = this.held; this.jumpWish = 0; this.held = null; this.charge = 0; if (this.game.toys.board(this, o)) return; this.held = o; }
     if (this.jumpWish > 0 && this.coyote > 0) { this.leap(this.held?.id === 'balloon' ? 6.6 : 5.3); audio.jump(); this.jumpWish = 0; }
-    else if ((BERLIN || ZOMBIE) && this.jumpWish > 0 && this.wading > 0.15) { this.leap(5.6); audio.jump(); fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.25); this.jumpWish = 0; }
+    else if ((BERLIN || ZOMBIE) && this.jumpWish > 0 && this.wading > 0.15) { this.leap(ZOMBIE ? 7.2 : 5.6); audio.jump(); fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.25); this.jumpWish = 0; }
     if (this.grounded && this.vel.y < 0.5 && Math.hypot(this.pos.x - TRAMPOLINE.x, this.pos.z - TRAMPOLINE.z) < TRAMPOLINE.r && Math.abs(this.pos.y - TRAMPOLINE.y) < 0.25) { this.leap(c.jump ? 9.6 : 6.6); audio.boing(); }
     if (this.grounded && this.vel.y < 0.5) for (const b of this.game.village.bouncy) if (Math.abs(this.pos.x - b.x) < b.w && Math.abs(this.pos.z - b.z) < b.d && Math.abs(this.pos.y - b.y) < 0.25) { this.leap(c.jump ? 8.8 : mag > 0.1 ? 5.4 : 4.2); if (this.vel.y < -2 || c.jump || Math.random() < 0.4) audio.boing(); break; }
 
@@ -229,7 +229,13 @@ export class Player extends Actor {
     if (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9 || this.wetDeep > 14.0) {
       this.wetDeep = 0;
       this.drop();
-      if (ZOMBIE) { this.teleport(0, 0.35, -13.5); return; }
+      if (ZOMBIE) {
+        if (this.pos.y < -10) { this.teleport(0, 0.35, -13.5); return; }
+        const bx = clamp(this.pos.x, -64, 64);
+        this.teleport(bx, 0.35, 25.5);
+        fx.splash(bx, -0.5, 28.5, 0.45);
+        return;
+      }
       if (BERLIN) {
         if (this.pos.y < -10) { this.teleport(-9, 0.35, 12); return; }
         // Rescue onto the nearest dry Spree bank on the side they fell in.

@@ -43,7 +43,11 @@ export function waterAt(x: number, z: number, t: number): number | null {
     const bend = Math.sin(x * 0.032) * 0.45;
     return z > SPREE.z0 + bend && z < SPREE.z1 + bend ? SPREE.y + Math.sin(t * 1.2 + x * 0.14) * 0.03 : null;
   }
-  if (ZOMBIE && z > 24) return seaLevel(x, t);
+  if (ZOMBIE) {
+    if (z > 24) return seaLevel(x, t);
+    if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1) return POND.y;
+    return null;
+  }
   if (DRY) return null;
   if (z > 19.5) return seaLevel(x, t);
   if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1) return POND.y;
