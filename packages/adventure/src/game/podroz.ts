@@ -17,8 +17,8 @@ import { fx } from './fx';
 import type { Game } from './game';
 
 /** The magic box. */
-export const BOX = here<[number, number] | null>(null, { nerja: [4.4, -50.9], pila: indoors(10.4, 2.2), berlin: [-14, -10] });
-const V = new THREE.Vector3(), NAMES: Record<Level, string> = { nerja: '🌊 Nerja', pila: '⛄ Piła', zabawki: '🧸', pociag: '🚂', berlin: '🐻 Berlin' };
+export const BOX = here<[number, number] | null>(null, { nerja: [4.4, -50.9], pila: indoors(10.4, 2.2), berlin: [-14, -10], zombie: [-3.3, -20.5] });
+const V = new THREE.Vector3(), NAMES: Record<Level, string> = { nerja: '🌊 Nerja', pila: '⛄ Piła', zabawki: '🧸', pociag: '🚂', berlin: '🐻 Berlin', zombie: '🧟 Zombies' };
 
 /** Somewhere to climb into that leaves once every child is inside. */
 class Gate {

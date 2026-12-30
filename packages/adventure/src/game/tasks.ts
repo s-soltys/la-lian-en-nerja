@@ -3,17 +3,26 @@ import { audio } from '../core/audio';
 import type { Key } from '../core/i18n';
 import type { Prop } from '../world/props';
 import { fx } from './fx';
-import { BERLIN, LEVEL, PL, TOY, TRAIN } from '../core/level';
+import { BERLIN, LEVEL, PL, TOY, TRAIN, ZOMBIE } from '../core/level';
 
 export type TaskId = 'soak' | 'ring' | 'melon' | 'alarm' | 'lap' | 'train' | 'hat' | 'goal' | 'hoop' | 'cans' | 'fetch' | 'picnic' | 'bell' | 'dress' | 'baby' | 'tray' | 'chair' | 'foam' | 'tree' | 'king' | 'cannon' | 'piano' | 'dolphin' | 'grump' | 'fisher' | 'dance' | 'all' | 'slip' | 'kind' | 'mega' | 'radio' | 'mess' | 'whoopee' | 'geyser' | 'pinata' | 'domino' | 'bolos' | 'molino' | 'huevo' | 'salto' | 'golebie' | 'sniezka' | 'sanki' | 'amigos' | 'pelusas' | 'cuerda' | 'globo' | 'pajac' | 'oso' | 'volcan' | 'dibujo' | 'huellas' | 'desfile' | 'luz' | 'caja' | 'peonza' | 'patitos' | 'iman' | 'canicas' | 'tirolina' | 'dino' | 'avion' | 'torre'
   | 'swietlik' | 'fuegos' | 'spioch' | 'viaje' | 'caja_magica' | 'wegiel' | 'gwizd' | 'dach' | 'walizki' | 'bilet' | 'bufet' | 'okno'
-  | 'ampel' | 'mural' | 'pfand' | 'torre_tv' | 'karaoke' | 'jabali' | 'salchicha' | 'swan';
+  | 'ampel' | 'mural' | 'pfand' | 'torre_tv' | 'karaoke' | 'jabali' | 'salchicha' | 'swan'
+  | 'z_bubble' | 'z_splash' | 'z_jelly' | 'z_garlic' | 'z_disco' | 'z_garden' | 'z_hose' | 'z_pump' | 'z_shroom' | 'z_tomb' | 'z_cannon' | 'z_tower' | 'z_lab' | 'z_boat' | 'z_wave' | 'z_safe' | 'z_clean';
 export interface Task { id: TaskId; icon: string; key: Key; total?: number }
 const k = (id: TaskId, icon: string, total?: number): Task => ({ id, icon, key: ('t_' + id) as Key, total });
 /** After dark, and on the way to somewhere else. */
 const NIGHT = [k('swietlik', PL ? '🌠' : '✨', 5), k('spioch', '😴'), k('fuegos', '🎆'), k('viaje', '🚂'), k('caja_magica', '🪄')];
 /** Mischief, sorted by the place where it happens. */
-export const AREAS: { key: Key; list: Task[] }[] = TOY ? [
+export const AREAS: { key: Key; list: Task[] }[] = ZOMBIE ? [
+  { key: 'a_z_camp', list: [k('z_safe', '🛡️'), k('z_garden', '🧄', 3), k('z_clean', '🧼'), k('z_hose', '🎈'), k('dress', '👗'), k('baby', '👶'), k('z_wave', '🚨')] },
+  { key: 'a_z_forest', list: [k('z_shroom', '🍄', 3), k('z_pump', '🎃', 5), k('z_tomb', '🪦'), k('picnic', '🧺', 3), k('huevo', '🥚'), k('fetch', '🐶'), k('pinata', '🪅')] },
+  { key: 'a_z_beach', list: [k('z_cannon', '🏴‍☠️'), k('z_boat', '⛵'), k('z_splash', '💦', 5), k('dolphin', '🐬'), k('soak', '🚿'), k('fisher', '🎣')] },
+  { key: 'a_z_plaza', list: [k('z_bubble', '🫧', 5), k('z_jelly', '🍮', 3), k('z_garlic', '🥖', 3), k('z_disco', '🪩'), k('z_tower', '🔔'), k('z_lab', '🧪'), k('piano', '🎹', 8), k('foam', '🫧'), k('king', '👑'), k('ring', '🚪', 3), k('alarm', '🚗', 3)] },
+  { key: 'a_z_park', list: [k('goal', '⚽'), k('hoop', '🏀'), k('cans', '🥫'), k('salto', '🛹'), k('lap', '🏁'), k('domino', '🧱')] },
+  { key: 'a_noc', list: [k('swietlik', '✨', 5), k('spioch', '😴'), k('fuegos', '🎆')] },
+  { key: 'a_all', list: [k('all', '👋', 15), k('kind', '💛', 5), k('slip', '🍌'), k('radio', '📻', 5), k('mega', '🌊')] }
+] : TOY ? [
   { key: 'a_lozko', list: [k('oso', '🧸'), k('tirolina', '🪝'), k('pelusas', '🌫️', 5), k('luz', '💡'), k('canicas', '🔮', 4)] },
   { key: 'a_dywan', list: [k('lap', '🏁'), k('goal', '⚽'), k('salto', '🛹'), k('avion', '🛩️'), k('train', '🚂')] },
   { key: 'a_zamek', list: [k('torre', '🧱'), k('cannon', '💥'), k('king', '💂'), k('bolos', '🎳')] },
@@ -51,7 +60,7 @@ export const AREAS: { key: Key; list: Task[] }[] = TOY ? [
   { key: 'a_all', list: [k('all', '👋', 20), k('kind', '💛', 5), k('slip', '🍌'), k('mess', '🥧', 4), k('radio', '📻', 5), k('mega', '🌊')] }
 ];
 export const TASKS = AREAS.flatMap(a => a.list);
-const HAVE = new Set(TASKS.map(t => t.id)), SAVE = { nerja: 'menuda-ola-v2', pila: 'menuda-ola-pila', zabawki: 'menuda-ola-zabawki', pociag: 'menuda-ola-pociag', berlin: 'menuda-ola-berlin' }[LEVEL];
+const HAVE = new Set(TASKS.map(t => t.id)), SAVE = { nerja: 'menuda-ola-v2', pila: 'menuda-ola-pila', zabawki: 'menuda-ola-zabawki', pociag: 'menuda-ola-pociag', berlin: 'menuda-ola-berlin', zombie: 'menuda-ola-zombie' }[LEVEL];
 export class Tasks {
   got = new Set<TaskId>(); count: Partial<Record<TaskId, number>> = {}; private greeted = new Set<string>();
   onDone: (id: TaskId) => void = () => {}; onCount: (id: TaskId) => void = () => {}; /** Lets the children cheer. */ onCheer: () => void = () => {};

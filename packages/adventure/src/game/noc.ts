@@ -17,9 +17,9 @@ import type { Use } from './toys';
 /** Seconds of day, of sunset, of night and of dawn. */
 const DAY = 270, FADE = 30, DARK = 150, ALL = DAY + FADE + DARK + FADE;
 /** Who stays up: the family, those with a job to do at night, and the ones children come to see. */
-const AWAKE = new Set(['santa', 'refunfuno', 'hektor', 'marta', 'agente', 'dziadek', 'babcia', 'szymon', 'tomek', 'sylwia', 'natalia', 'zbyszek', 'abuela', 'luis', 'nina', 'lesniczy', 'ramon', 'manolo', 'yusuf', 'bruno', 'uwe', 'emil', 'kalle', 'mia', 'lotte', 'bear']);
+const AWAKE = new Set(['santa', 'refunfuno', 'hektor', 'marta', 'agente', 'dziadek', 'babcia', 'szymon', 'tomek', 'sylwia', 'natalia', 'zbyszek', 'abuela', 'luis', 'nina', 'lesniczy', 'ramon', 'manolo', 'yusuf', 'bruno', 'uwe', 'emil', 'kalle', 'mia', 'lotte', 'bear', 'prof_z', 'capitana']);
 /** Where the box of fireworks stands. */
-const BATTERY = here<[number, number] | null>(null, { nerja: [-30.4, 20.4], pila: [-10.6, 30.4], berlin: [35.4, 37.8] });
+const BATTERY = here<[number, number] | null>(null, { nerja: [-30.4, 20.4], pila: [-10.6, 30.4], berlin: [35.4, 37.8], zombie: [20.5, 25.5] });
 const COLORS = [0xff6a5a, 0xffd75e, 0x6fe08a, 0x6cc5ff, 0xff8fd0, 0xffffff, 0xc79bff];
 const V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), C = new THREE.Color();
 /** A small thing that shines: a firefly, or a star that has come down. */

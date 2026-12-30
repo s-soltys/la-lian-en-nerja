@@ -9,7 +9,7 @@ import { STEP } from '../core/physics';
 import { meta, part } from '../world/assets';
 import { PIANO, STATUE, TRACK } from '../world/map';
 import type { Prop } from '../world/props';
-import { BERLIN, PL, TOY, TRAIN } from '../core/level';
+import { BERLIN, PL, TOY, TRAIN, ZOMBIE } from '../core/level';
 import { METRO, METRO_STATIONS, UBAHN_LOOP } from '../world/berlin_ziemia';
 import { RAILS } from '../world/zabawki';
 import { FOUNTAIN, SEA, heightAt } from '../world/terrain';
@@ -28,7 +28,7 @@ export class Toys {
   constructor(private g: Game, have: (id: string) => boolean) {
     const v = g.village; this.swings = v.swings.map(b => new Swing(b)); this.seesaw = v.seesaw ? [new Seesaw(v.seesaw, 1), new Seesaw(v.seesaw, -1)] : []; this.round = v.roundabout ? new Roundabout(v.roundabout, TOY ? 0.92 : undefined, TOY ? 0.62 : undefined) : new Roundabout(new THREE.Object3D().translateY(-99)); this.horses = v.horses.map(h => new Horse(h));
     if (TOY || TRAIN) { this.parked = new Parked(g); this.train = new Traffic(g, TOY ? RAILS : [[900, 900], [910, 900], [910, 910], [900, 910]], 2.7, 4, 1.6); if (TOY) this.nursery(); return; }
-    const cars = CARS.filter(have); if (BERLIN) { this.parked = new Parked(g); const roadLoop: [number, number][] = [[-60, -3.5], [60, -3.5], [62, -2.0], [60, -0.5], [-60, -0.5], [-62, -2.0]]; this.road = new Traffic(g, roadLoop, 3.6, 18, 1); this.road2 = new Traffic(g, roadLoop, 3.6, 142, 1.15); this.train = new Traffic(g, UBAHN_LOOP, 5.4, 0, 0.75, METRO.floor); this.train2 = new Traffic(g, UBAHN_LOOP, 5.4, 0, 0.85, METRO.floor); this.berlin(cars); return; } if (PL) { this.parked = new Parked(g); this.road = new Traffic(g, [[-64, -9.5], [-6, -9.5], [49, -9.5], [51.4, -7.75], [49, -6], [-6, -6], [-64, -6], [-65.6, -7.75]], 3.2, 40, 1); this.train = new Traffic(g, [[-26.6, 19], [-26.4, 30], [-28.4, 37.4], [-34, 39.6], [-46, 40], [-57, 39.6], [-61, 36], [-61.4, 27], [-61, 18.4], [-56, 14.8], [-46, 14.6], [-33, 16.2], [-29, 16.4]], 2.5, 6, 0.7); this.winter(cars); return; }
+    const cars = CARS.filter(have); if (ZOMBIE) { this.parked = new Parked(g); const roadLoop: [number, number][] = [[-58, -2.6], [58, -2.6], [60.5, -1.0], [58, 0.6], [-58, 0.6], [-60.5, -1.0]]; this.road = new Traffic(g, roadLoop, 3.2, 16, 1); this.road2 = new Traffic(g, roadLoop, 3.2, 134, 1.1); this.train = new Traffic(g, [[900, 900], [910, 900], [910, 910], [900, 910]], 2, 0, 1); this.zombie(cars); return; } if (BERLIN) { this.parked = new Parked(g); const roadLoop: [number, number][] = [[-60, -3.5], [60, -3.5], [62, -2.0], [60, -0.5], [-60, -0.5], [-62, -2.0]]; this.road = new Traffic(g, roadLoop, 3.6, 18, 1); this.road2 = new Traffic(g, roadLoop, 3.6, 142, 1.15); this.train = new Traffic(g, UBAHN_LOOP, 5.4, 0, 0.75, METRO.floor); this.train2 = new Traffic(g, UBAHN_LOOP, 5.4, 0, 0.85, METRO.floor); this.berlin(cars); return; } if (PL) { this.parked = new Parked(g); this.road = new Traffic(g, [[-64, -9.5], [-6, -9.5], [49, -9.5], [51.4, -7.75], [49, -6], [-6, -6], [-64, -6], [-65.6, -7.75]], 3.2, 40, 1); this.train = new Traffic(g, [[-26.6, 19], [-26.4, 30], [-28.4, 37.4], [-34, 39.6], [-46, 40], [-57, 39.6], [-61, 36], [-61.4, 27], [-61, 18.4], [-56, 14.8], [-46, 14.6], [-33, 16.2], [-29, 16.4]], 2.5, 6, 0.7); this.winter(cars); return; }
     this.parked = new Parked(g); let n = 3;
     for (let i = 0; i < 7; i++) { const x = -5 + i * 2.75; if (x > 15.4 || i === 3) continue; this.parked.add(cars[(n * 7) % cars.length], x, -34.9, i % 3 ? 0 : Math.PI, PAINTS[(n * 3) % 10]); n++; }
     for (let i = 0; i < 7; i++) { if (i === 5) continue; this.parked.add(cars[(n * 7) % cars.length], 24.2 + i * 2.85, -34.9, i % 3 === 1 ? Math.PI : 0, PAINTS[(n * 3) % 10]); n++; }
@@ -91,6 +91,28 @@ export class Toys {
     this.keyDown = this.g.village.keys.map(() => 0);
     this.traffic.push(road, road2, this.train, this.train2!);
     this.all.push(...this.round.seats, ...this.train.seats, ...this.train2!.seats, ...this.swings, ...this.seesaw, ...this.horses, ...this.pedals);
+  }
+  /** Zombie World traffic: parked alarm cars along the avenue, bubble-truck & rescue cruiser, and pedal cars on West Park track. */
+  private zombie(cars: string[]) {
+    let n = 2;
+    for (const [x, z, ry] of [
+      [-52, -5.4, Math.PI / 2], [-40, -5.4, Math.PI / 2], [-28, -5.4, -Math.PI / 2], [-18, -5.4, Math.PI / 2],
+      [18, -5.4, -Math.PI / 2], [28, -5.4, Math.PI / 2], [40, -5.4, -Math.PI / 2], [52, -5.4, Math.PI / 2]
+    ] as const) {
+      this.parked.add(cars[(n * 5) % cars.length], x, z, ry, PAINTS[(n * 3) % 10]); n++;
+    }
+    for (const [x, id] of [[-49, 'pedalcar_red'], [-46, 'pedalcar_blue'], [-43, 'pedalcar_red']] as const) this.pedals.push(new PedalCar(this.g, id, x, 10.5, Math.PI / 2));
+    const road = this.road!, road2 = this.road2!;
+    road.add(cars.includes('car_van') ? 'car_van' : 'car_round', 0, 3.6, 1.8, 1.6, 0x35b5ab);
+    road2.add(cars.includes('car_police') ? 'car_police' : 'car_sedan', 0, 3.4, 1.7, 1.4, 0x3f73a8);
+    const seat = (id: string, x: number, y: number, z: number, root: THREE.Object3D) => {
+      const r = new Rig(id); r.anim = 'drive'; r.root.position.set(x, y - r.legLen * 0.52, z); r.snap(); root.add(r.root); this.drivers.push(r);
+    };
+    seat('conductor', 0.36, 0.62, -0.1, road.units[0].root);
+    seat('conductor', 0.36, 0.62, -0.1, road2.units[0].root);
+    this.keyDown = this.g.village.keys.map(() => 0);
+    this.traffic.push(road, road2);
+    this.all.push(...this.round.seats, ...this.swings, ...this.seesaw, ...this.horses, ...this.pedals);
   }
   private mill: Mill | null = null; private carts = new Map<Prop, Ride>(); private hopAt = [-9, -9];
   /** Land in a cart, on a skateboard or on an inflatable flamingo and you are riding it. */

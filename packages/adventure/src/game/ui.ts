@@ -6,7 +6,7 @@ import { AREAS, TASKS, type TaskId, type Tasks } from './tasks';
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const NAMES = ['Gaia', 'Elian'];
-const PLACES: [Level, string][] = [['nerja', '🌊 Nerja'], ['berlin', '🐻 Berlin'], ['zabawki', `🧸 ${POL ? 'Zabawki' : 'Juguetes'}`], ['pila', '⛄ Piła']];
+const PLACES: [Level, string][] = [['nerja', '🌊 Nerja'], ['berlin', '🐻 Berlin'], ['zombie', '🧟 Zombies'], ['zabawki', `🧸 ${POL ? 'Zabawki' : 'Juguetes'}`], ['pila', '⛄ Piła']];
 /** Four face buttons as they sit under a child's thumb, with one lit. */
 const dot = (i: 'up' | 'left' | 'right' | 'down') => `<i class="dots ${i}"><b></b><b></b><b></b><b></b></i>`;
 const WHERE = { ola: 'up', grab: 'left', throw: 'right', jump: 'down' } as const;

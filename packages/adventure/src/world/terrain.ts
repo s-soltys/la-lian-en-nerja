@@ -2,26 +2,27 @@ import * as THREE from 'three';
 import { clamp } from '../core/model';
 import { HAZE, NIGHT, toon } from '../core/look';
 import { G, RAPIER, world } from '../core/physics';
-import { BERLIN, PL, TOY, TRAIN } from '../core/level';
+import { BERLIN, PL, TOY, TRAIN, ZOMBIE } from '../core/level';
 import { GROUND, PAK } from './assets';
 import { SPREE, berlinGround, berlinHeights, berlinMasks, inMetro } from './berlin_ziemia';
+import { Z_POND, Z_SEA, zombieGround, zombieHeights, zombieMasks } from './zombie_ziemia';
 import { TUB, carpet, floorHeights } from './pokoj';
 import { groundHeights, groundMasks, winter } from './ziemia';
 
 /** The playable rectangle, in metres. +x is east, +z is south towards the sea and the camera. */
-export const B = TOY ? { x0: -56, x1: 56, z0: -40, z1: 37 } : TRAIN ? { x0: -40, x1: 40, z0: -14, z1: 14 } : BERLIN ? { x0: -65, x1: 65, z0: -62, z1: 44 } : PL ? { x0: -66, x1: 54, z0: -60, z1: 47 } : { x0: -82, x1: 83, z0: -64, z1: 47 };
-/** Only Nerja has a sea; elsewhere it lies far below everything. */
+export const B = ZOMBIE ? { x0: -76, x1: 76, z0: -60, z1: 48 } : TOY ? { x0: -56, x1: 56, z0: -40, z1: 37 } : TRAIN ? { x0: -40, x1: 40, z0: -14, z1: 14 } : BERLIN ? { x0: -65, x1: 65, z0: -62, z1: 44 } : PL ? { x0: -66, x1: 54, z0: -60, z1: 47 } : { x0: -82, x1: 83, z0: -64, z1: 47 };
+/** Only Nerja and Zombie World have a sea; elsewhere it lies far below everything. */
 const DRY = PL || TOY || TRAIN || BERLIN;
-export const SEA = DRY ? -50 : -5.4;
+export const SEA = ZOMBIE ? Z_SEA : DRY ? -50 : -5.4;
 /** Height of the car park terrace, and of Calle Huertos above it. */
 export const CP = 1.5, HU = 3;
 const AWAY = 9999;
-export const POND = { x: DRY ? AWAY : 74, z: -29.5, rx: 6, rz: 4.4, y: CP - 0.27 };
-export const FOUNTAIN = BERLIN ? { x: -13.5, z: -22, r: 1.9, y: 0.38 } : { x: DRY ? AWAY : -28, z: 13.4, r: 2.1, y: 0.42 };
+export const POND = ZOMBIE ? Z_POND : { x: DRY ? AWAY : 74, z: -29.5, rx: 6, rz: 4.4, y: CP - 0.27 };
+export const FOUNTAIN = ZOMBIE ? { x: 26, z: 6, r: 2.0, y: 0.4 } : BERLIN ? { x: -13.5, z: -22, r: 1.9, y: 0.38 } : { x: DRY ? AWAY : -28, z: 13.4, r: 2.1, y: 0.42 };
 export const BALCON = { x: DRY ? AWAY : -14, hw: 10, z: 36 };
 
 const GX0 = -84, GX1 = 84, GZ0 = -66, GZ1 = 60, CELL = 0.5, NX = (GX1 - GX0) / CELL, NZ = (GZ1 - GZ0) / CELL;
-if (PL) GROUND.heights = groundHeights(GX0, GZ0, CELL, NX, NZ); else if (BERLIN) GROUND.heights = berlinHeights(GX0, GZ0, CELL, NX, NZ); else if (DRY) GROUND.heights = floorHeights(GX0, GZ0, CELL, NX, NZ, TRAIN);
+if (PL) GROUND.heights = groundHeights(GX0, GZ0, CELL, NX, NZ); else if (ZOMBIE) GROUND.heights = zombieHeights(GX0, GZ0, CELL, NX, NZ); else if (BERLIN) GROUND.heights = berlinHeights(GX0, GZ0, CELL, NX, NZ); else if (DRY) GROUND.heights = floorHeights(GX0, GZ0, CELL, NX, NZ, TRAIN);
 export function heightAt(x: number, z: number): number {
   const u = clamp((x - GX0) / CELL, 0, NX - 0.001), v = clamp((z - GZ0) / CELL, 0, NZ - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = GROUND.heights, k = j * (NX + 1) + i;
   // Same two triangles as the mesh and the collider.
@@ -42,6 +43,7 @@ export function waterAt(x: number, z: number, t: number): number | null {
     const bend = Math.sin(x * 0.032) * 0.45;
     return z > SPREE.z0 + bend && z < SPREE.z1 + bend ? SPREE.y + Math.sin(t * 1.2 + x * 0.14) * 0.03 : null;
   }
+  if (ZOMBIE && z > 24) return seaLevel(x, t);
   if (DRY) return null;
   if (z > 19.5) return seaLevel(x, t);
   if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1) return POND.y;
@@ -92,7 +94,7 @@ vec3 plaza(vec2 p) {
 }
 vec3 patio(vec2 p) { vec2 id; float t = tile(p, vec2(0.42), 0.013, 0.0, id), n = h1(id); return mix(${c(0xc99a7b)}, n < 0.5 ? ${c(0xe0946b)} : n < 0.8 ? ${c(0xd98a62)} : ${c(0xe7a37c)}, t); }
 vec3 groundColour(vec3 w) {
-  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); ${PL || TOY || BERLIN ? (TOY ? carpet : BERLIN ? berlinGround : winter)(c) + '}\nvec3 summer(vec3 w, vec2 p, vec2 uv) {' : ''} vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
+  vec2 p = w.xz, uv = (p - vec2(${GX0}.0, ${GZ0}.0)) / vec2(${GX1 - GX0}.0, ${GZ1 - GZ0}.0); ${PL || TOY || BERLIN || ZOMBIE ? (TOY ? carpet : ZOMBIE ? zombieGround : BERLIN ? berlinGround : winter)(c) + '}\nvec3 summer(vec3 w, vec2 p, vec2 uv) {' : ''} vec3 a = texture2D(uP0, uv).rgb, b = texture2D(uP1, uv).rgb, d = texture2D(uP2, uv).rgb;
   vec3 col = mix(${c(0xbcc07a)}, ${c(0xadb56c)}, blot(p * 0.16, 0.52)); col = mix(col, ${c(0xcdc68c)}, blot(p * 0.22 + 40.0, 0.66));
   vec3 lawn = mix(${c(0xa3c46a)}, ${c(0x97ba60)}, blot(p * 0.2, 0.5)); lawn = mix(lawn, ${c(0xb1cf77)}, blot(p * 0.31 + 11.0, 0.66));
   float tuft = step(0.93, h1(floor(p * 3.1))) * step(length(fract(p * 3.1) - 0.5), 0.16); lawn = mix(lawn, ${c(0x86ab54)}, tuft); col = mix(col, ${c(0x9fa85f)}, tuft);
@@ -124,7 +126,7 @@ function level() {
 }
 
 export function buildTerrain(scene: THREE.Scene) {
-  if (PL) { const [a, b] = groundMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (BERLIN) { const [a, b] = berlinMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (!DRY) level();
+  if (PL) { const [a, b] = groundMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (ZOMBIE) { const [a, b] = zombieMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (BERLIN) { const [a, b] = berlinMasks(GX0, GZ0, GX1 - GX0, GZ1 - GZ0); GROUND.paving = [a, b, b]; } else if (!DRY) level();
   const pos = new Float32Array((NX + 1) * (NZ + 1) * 3), idx = new Uint32Array(NX * NZ * 6), heights = new Float32Array((NX + 1) * (NZ + 1)); let n = 0;
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
     const k = j * (NX + 1) + i, h = GROUND.heights[k] / 1000; pos[k * 3] = GX0 + i * CELL; pos[k * 3 + 1] = h; pos[k * 3 + 2] = GZ0 + j * CELL; heights[i * (NZ + 1) + j] = h;
@@ -133,7 +135,7 @@ export function buildTerrain(scene: THREE.Scene) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
   const mat = TRAIN ? null : groundMaterial(); if (mat) { const ground = new THREE.Mesh(g, mat); ground.receiveShadow = true; scene.add(ground); }
   // The land goes on past the border, so there is never a hole at the edge of the picture.
-  if (!mat) { /* the train draws its own */ } else if (DRY) for (const [x0, x1, z0, z1] of [[GX0 - 90, GX1 + 90, GZ0 - 120, GZ0], [GX0 - 90, GX1 + 90, GZ1, GZ1 + 60], [GX0 - 90, GX0, GZ0, GZ1], [GX1, GX1 + 90, GZ0, GZ1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), mat); m.receiveShadow = true; scene.add(m); }
+  if (!mat) { /* the train draws its own */ } else if (DRY || ZOMBIE) for (const [x0, x1, z0, z1] of [[GX0 - 90, GX1 + 90, GZ0 - 120, GZ0], [GX0 - 90, GX1 + 90, GZ1, GZ1 + 60], [GX0 - 90, GX0, GZ0, GZ1], [GX1, GX1 + 90, GZ0, GZ1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, ZOMBIE && z0 >= GZ1 ? -3.8 : 0, (z0 + z1) / 2), mat); m.receiveShadow = true; scene.add(m); }
   else for (const [x0, x1] of [[GX0 - 70, GX0 + 0.02], [GX1 - 0.02, GX1 + 70]]) {
     const nx = 14, nz = NZ, q = new THREE.PlaneGeometry(1, 1, nx, nz).rotateX(-Math.PI / 2), a = q.attributes.position as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const x = x0 + (a.getX(i) + 0.5) * (x1 - x0), z = GZ0 + (a.getZ(i) + 0.5) * (GZ1 - GZ0); a.setXYZ(i, x, heightAt(x < 0 ? GX0 + 0.01 : GX1 - 0.01, Math.min(z, GZ1 - 0.01)), z); } q.computeVertexNormals(); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; scene.add(m);
   }

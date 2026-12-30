@@ -10,7 +10,7 @@ import type { Prop } from '../world/props';
 import { TRAMPOLINE } from '../world/map';
 import { groundY, heightAt, waterAt } from '../world/terrain';
 import { onIce, snowAt } from '../world/ziemia';
-import { BERLIN, PL, TOY, TRAIN } from '../core/level';
+import { BERLIN, PL, TOY, TRAIN, ZOMBIE } from '../core/level';
 import { Actor } from './actor';
 import type { Ride } from './rides';
 
@@ -21,7 +21,7 @@ export class Player extends Actor {
   readonly isPlayer = true; active = false;
   private act: { anim: 'ola' | 'throw' | 'kick' | 'reach' | 'cold' | 'startle'; until: number } | null = null;
   private charge = 0; private joint: RAPIER.ImpulseJoint | null = null; private coyote = 0; private jumpWish = 0;
-  olaAt = -9; ride: Ride | null = null; dizzy = 0; private tugAt = -9;
+  olaAt = -9; ride: Ride | null = null; dizzy = 0; zombiedFor = 0; private tugAt = -9;
   target: Prop | null = null; private marker: THREE.Mesh; use: { x: number; y: number; z: number; r?: number; use: (p: Player) => void } | null = null;
   constructor(readonly game: Game, readonly slot: 0 | 1, x: number, z: number) {
     super(game.scene, slot === 0 ? 'gaia' : 'elian', x, 0, z, 0.25, 26);
@@ -38,6 +38,7 @@ export class Player extends Actor {
     if (this.slipping > 0) { this.slipping -= STEP; this.wantX *= 0.97; this.wantZ *= 0.97; this.tether(); this.drive(2); this.rig.anim = this.slipping > 0.35 ? 'slip' : 'fall'; if (c.hit.ola) this.ola(); return; }
     if (this.dizzy > 0) { this.dizzy -= STEP; const a = Math.sin(now * 7) * 1.1; c = { ...c, x: c.x * Math.cos(a) - c.y * Math.sin(a), y: c.x * Math.sin(a) + c.y * Math.cos(a) }; if (Math.random() < 0.06) fx.say(this.rig.head, 0.5, '💫', { life: 0.5, size: 0.8 }); }
     let speed = RUN;
+    if (this.zombiedFor > 0) { this.zombiedFor = Math.max(0, this.zombiedFor - STEP); speed *= 1.08; }
     if (this.held) speed *= this.held.def.kind === 'drag' ? 0.62 - Math.min(0.2, this.held.def.mass * 0.014) : this.held.def.mass > 2.5 ? 0.74 : 0.95;
     if (this.wading > 0.12) speed *= 0.62;
     if (this.charge > 0) speed *= 0.45;
@@ -56,7 +57,7 @@ export class Player extends Actor {
     if (this.jumpWish > 0 && !this.held && (this.grounded || this.wading > 0.06) && this.game.toys.climbIn(this)) { this.jumpWish = 0; return; }
     if (this.jumpWish > 0 && (this.held?.id === 'skateboard' || this.held?.id === 'scooter')) { const o = this.held; this.jumpWish = 0; this.held = null; this.charge = 0; if (this.game.toys.board(this, o)) return; this.held = o; }
     if (this.jumpWish > 0 && this.coyote > 0) { this.leap(this.held?.id === 'balloon' ? 6.6 : 5.3); audio.jump(); this.jumpWish = 0; }
-    else if (BERLIN && this.jumpWish > 0 && this.wading > 0.15) { this.leap(5.6); audio.jump(); fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.25); this.jumpWish = 0; }
+    else if ((BERLIN || ZOMBIE) && this.jumpWish > 0 && this.wading > 0.15) { this.leap(5.6); audio.jump(); fx.splash(this.pos.x, this.pos.y + this.wading, this.pos.z, 0.25); this.jumpWish = 0; }
     if (this.grounded && this.vel.y < 0.5 && Math.hypot(this.pos.x - TRAMPOLINE.x, this.pos.z - TRAMPOLINE.z) < TRAMPOLINE.r && Math.abs(this.pos.y - TRAMPOLINE.y) < 0.25) { this.leap(c.jump ? 9.6 : 6.6); audio.boing(); }
     if (this.grounded && this.vel.y < 0.5) for (const b of this.game.village.bouncy) if (Math.abs(this.pos.x - b.x) < b.w && Math.abs(this.pos.z - b.z) < b.d && Math.abs(this.pos.y - b.y) < 0.25) { this.leap(c.jump ? 8.8 : mag > 0.1 ? 5.4 : 4.2); if (this.vel.y < -2 || c.jump || Math.random() < 0.4) audio.boing(); break; }
 
@@ -66,7 +67,7 @@ export class Player extends Actor {
     if (this.held && !dragging) { if (c.throw && (this.charge > 0 || c.hit.throw)) this.charge = Math.min(1, this.charge + STEP * 1.5); else if (this.charge > 0) this.toss(); }
     else { if (c.hit.throw) { if (dragging) this.drop(); this.kick(); } this.charge = 0; }
     if (this.act && now > this.act.until) this.act = null;
-    this.rig.anim = this.act?.anim ?? (this.charge > 0 ? 'windup' : dragging ? 'drag' : this.held ? 'carry' : this.wading > 0.75 ? 'swim' : 'idle');
+    this.rig.anim = this.act?.anim ?? (this.charge > 0 ? 'windup' : dragging ? 'drag' : this.held ? 'carry' : this.wading > 0.75 ? 'swim' : this.zombiedFor > 0 ? 'zombie' : 'idle');
     this.scuff(mag);
   }
   private leap(v: number) { this.coyote = 0; this.grounded = false; this.body.setLinvel({ x: this.vel.x, y: v, z: this.vel.z }, true); }
@@ -223,11 +224,12 @@ export class Player extends Actor {
   private wetDeep = 0;
   rescue(t: number) {
     if (!this.active || this.ride) { this.wetDeep = 0; return; }
-    const deepBerlin = BERLIN && this.wading > 0.6;
+    const deepBerlin = (BERLIN || ZOMBIE) && this.wading > 0.6;
     this.wetDeep = deepBerlin ? this.wetDeep + STEP : 0;
     if (this.pos.y < -10 || (waterAt(this.pos.x, this.pos.z, t) ?? -99) - this.pos.y > 1.9 || this.wetDeep > 14.0) {
       this.wetDeep = 0;
       this.drop();
+      if (ZOMBIE) { this.teleport(0, 0.35, -13.5); return; }
       if (BERLIN) {
         if (this.pos.y < -10) { this.teleport(-9, 0.35, 12); return; }
         // Rescue onto the nearest dry Spree bank on the side they fell in.

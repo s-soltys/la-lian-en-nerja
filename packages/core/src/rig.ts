@@ -12,7 +12,8 @@ const REST = {
 type Pose = Partial<typeof REST>;
 export type Anim = 'idle' | 'carry' | 'ola' | 'wave' | 'throw' | 'windup' | 'kick' | 'sit' | 'fall' | 'lie' | 'sweep' | 'water' | 'read' | 'fish' | 'guitar' | 'dance' | 'tray'
   | 'startle' | 'shrug' | 'reach' | 'grabby' | 'drag' | 'cheer' | 'call' | 'cook' | 'sneak' | 'swim' | 'hang' | 'laugh' | 'knit' | 'cold'
-  | 'point' | 'clap' | 'cry' | 'paint' | 'drum' | 'photo' | 'whistle' | 'drive' | 'hug' | 'think' | 'crossed' | 'slip' | 'spin' | 'baby' | 'chat';
+  | 'point' | 'clap' | 'cry' | 'paint' | 'drum' | 'photo' | 'whistle' | 'drive' | 'hug' | 'think' | 'crossed' | 'slip' | 'spin' | 'baby' | 'chat'
+  | 'zombie' | 'chomp' | 'bubble';
 
 const ANIM: Record<Anim, (t: number) => Pose> = {
   idle: t => ({ y: Math.sin(t * 2) * 0.006 - 0.004, lean: Math.sin(t * 1.4) * 0.008, roll: Math.sin(t * 0.5) * 0.02, shift: Math.sin(t * 0.5) * 0.02, lz: 0.12 + Math.sin(t * 2) * 0.02, rz: 0.12 + Math.sin(t * 2) * 0.02, le: 0.15 + Math.sin(t * 1.4 + 0.4) * 0.03, re: 0.15 + Math.sin(t * 1.4) * 0.03, hy: Math.sin(t * 0.7) * 0.18, hz: Math.sin(t * 0.9) * 0.04 }),
@@ -60,13 +61,16 @@ const ANIM: Record<Anim, (t: number) => Pose> = {
   slip: t => ({ tilt: -Math.min(1.45, t < 0 ? 0 : 1.45), lx: 2.2, rx: 2.2, lz: 1, rz: 1, Lx: 0.9, Rx: 1.2, Lk: 0.3, Rk: 0.5, LF: -0.25, RF: -0.3, mouth: 1 }),
   spin: t => ({ lx: 1.5, rx: 1.5, lz: 1.35, rz: 1.35, hx: -0.15, y: Math.abs(Math.sin(t * 8)) * 0.05, shift: Math.sin(t * 8) * 0.025, mouth: 0.6 }),
   baby: t => ({ lx: 0.95, le: 1.5, lz: 0.02, rx: 0.8 + Math.sin(t * 5) * 0.06, re: 1.35, rz: -0.22, hz: 0.1, hy: 0.25 + Math.sin(t * 0.9) * 0.15, roll: Math.sin(t * 2.2) * 0.035 }),
-  chat: t => ({ rx: 0.75 + Math.sin(t * 3.7) * 0.35, re: 1.2 + Math.sin(t * 2.9) * 0.3, rz: 0.2, lx: 0.55 + Math.sin(t * 2.3 + 1) * 0.3, le: 1.2, lz: 0.2, hz: Math.sin(t * 2.1) * 0.08, mouth: 0.35 + Math.sin(t * 12) * 0.35 })
+  chat: t => ({ rx: 0.75 + Math.sin(t * 3.7) * 0.35, re: 1.2 + Math.sin(t * 2.9) * 0.3, rz: 0.2, lx: 0.55 + Math.sin(t * 2.3 + 1) * 0.3, le: 1.2, lz: 0.2, hz: Math.sin(t * 2.1) * 0.08, mouth: 0.35 + Math.sin(t * 12) * 0.35 }),
+  zombie: t => ({ lx: 1.48 + Math.sin(t * 5) * 0.14, rx: 1.48 - Math.sin(t * 5) * 0.14, lz: -0.04, rz: -0.04, le: 0.22, re: 0.22, lean: 0.24, roll: Math.sin(t * 3.5) * 0.12, hz: Math.sin(t * 2.7) * 0.16, mouth: 0.55 }),
+  chomp: t => ({ lx: 1.65 + Math.sin(t * 16) * 0.18, rx: 1.65 - Math.sin(t * 16) * 0.18, lz: -0.22, rz: -0.22, le: 0.85, re: 0.85, lean: 0.34, hx: Math.sin(t * 18) * 0.18, mouth: 0.5 + Math.abs(Math.sin(t * 18)) * 0.5 }),
+  bubble: t => ({ lx: 2.0 + Math.sin(t * 3.2) * 0.28, rx: 2.0 - Math.sin(t * 3.2) * 0.28, lz: 0.9, rz: 0.9, le: 0.3, re: 0.3, tilt: Math.sin(t * 1.9) * 0.25, roll: Math.cos(t * 1.5) * 0.28, Lx: 0.4 + Math.sin(t * 4) * 0.3, Rx: 0.4 - Math.sin(t * 4) * 0.3, Lk: 0.55, Rk: 0.55, mouth: 0.65 })
 };
 
 /** Feelings are shown with brows, mouth and eyes, so a child can read them from across the street. */
 export type Mood = 'calm' | 'happy' | 'angry' | 'sad' | 'shock' | 'sleepy' | 'cheeky';
 const FACE: Record<Mood, [tilt: number, lift: number, smile: number, eye: number]> = { calm: [0, 0, 0.75, 1], happy: [-0.12, 0.012, 1.15, 0.86], angry: [0.5, -0.012, -0.8, 0.85], sad: [-0.5, 0.008, -0.8, 0.9], shock: [-0.15, 0.035, 0.4, 1.22], sleepy: [-0.1, -0.004, 0.5, 0.35], cheeky: [0.28, 0.01, 1.3, 0.9] };
-const MOODS: Partial<Record<Anim, Mood>> = { startle: 'shock', slip: 'shock', fall: 'shock', cry: 'sad', cold: 'sad', laugh: 'happy', cheer: 'happy', dance: 'happy', wave: 'happy', clap: 'happy', hug: 'happy', ola: 'happy', grabby: 'angry', crossed: 'angry', sneak: 'cheeky', lie: 'sleepy', shrug: 'sad' };
+const MOODS: Partial<Record<Anim, Mood>> = { startle: 'shock', slip: 'shock', fall: 'shock', cry: 'sad', cold: 'sad', laugh: 'happy', cheer: 'happy', dance: 'happy', wave: 'happy', clap: 'happy', hug: 'happy', ola: 'happy', grabby: 'angry', crossed: 'angry', sneak: 'cheeky', lie: 'sleepy', shrug: 'sad', zombie: 'cheeky', chomp: 'happy', bubble: 'shock' };
 
 const PARENT = [-1, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13, 2, 2, 2, 2, 2, 2];
 export type LookId = string;

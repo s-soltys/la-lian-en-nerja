@@ -46,7 +46,7 @@ export class View {
   render(g: Game, dt: number, title: boolean) {
     const ps = g.players.filter(p => p.active), k = this.fresh ? 999 : 5.5, v = new THREE.Vector3();
     if (title || !ps.length) {
-      const t = performance.now() / 1000; const [x, y, z, sx, d, pitch] = here([-26, 1.4, 11, 5, 27, 0.5], { pila: [-3, 1, 22, 4, 32, 0.5], zabawki: [24, 2, 8, 9, 46, 0.46], pociag: [6, 2, 0, 8, 26, 0.34], berlin: [-2, 1.5, -14, 5, 38, 0.44] }); this.mid.set(x + Math.sin(t * 0.07) * sx, y, z + Math.sin(t * 0.05) * 2); this.aim(this.mid, d, pitch); this.light(this.mid, 32); for (const q of KIDS.value) q.w = 0; this.fresh = true;
+      const t = performance.now() / 1000; const [x, y, z, sx, d, pitch] = here([-26, 1.4, 11, 5, 27, 0.5], { pila: [-3, 1, 22, 4, 32, 0.5], zabawki: [24, 2, 8, 9, 46, 0.46], pociag: [6, 2, 0, 8, 26, 0.34], berlin: [-2, 1.5, -14, 5, 38, 0.44], zombie: [0, 1.6, -12, 6, 36, 0.46] }); this.mid.set(x + Math.sin(t * 0.07) * sx, y, z + Math.sin(t * 0.05) * 2); this.aim(this.mid, d, pitch); this.light(this.mid, 32); for (const q of KIDS.value) q.w = 0; this.fresh = true;
     } else {
       const a = ps[0].pos, b = (ps[1] ?? ps[0]).pos, wide = this.cam.aspect, sep = Math.hypot((a.x - b.x) / Math.max(1, wide * 0.72), (a.z - b.z) * 1.05), high = Math.max(0, Math.max(a.y - heightAt(a.x, a.z), b.y - heightAt(b.x, b.z)) - 2.5);
       let back = 0; const lean = new THREE.Vector3(); for (const s of SIGHTS) { const u = Math.max(...ps.map(p => clamp((s.r - p.dist(s.x, s.z)) / 3))), w = u * u * (3 - 2 * u); back += s.back * w; lean.x += s.dx * w; lean.z += s.dz * w; }

@@ -7,10 +7,10 @@ export interface Said { text: string; len: number }
 const BASE = `${ASSET_BASE}audio/`, RATE = 24000, KEEP = 11;
 const plain = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').replace(/([a-z])\1+/g, '$1').replace(/\s+/g, ' ').trim();
 const LETTERS = /\p{L}/u, NAMES = /Eli|Ga[ij]/;
-export const SONGS = ['rumba', 'salsa', 'charanga', 'surf', 'disco', 'tema', 'chip', 'ska'] as const;
+export const SONGS = ['rumba', 'salsa', 'charanga', 'surf', 'disco', 'tema', 'chip', 'ska', 'z_wander', 'z_cove', 'z_chase1', 'z_chase2', 'z_disco'] as const;
 export type Song = (typeof SONGS)[number];
 /** Name on the radio's little display. */
-export const STATION: Record<Song, string> = { rumba: '🎸 Rumba', salsa: '🎺 Cha-cha-chá', charanga: '🥁 Charanga', surf: '🏄 Surf', disco: '🪩 Disco', tema: '🌊 ¡Hola, hola!', chip: '👾 Bip-bop', ska: '🎷 Ska' };
+export const STATION: Record<Song, string> = { rumba: '🎸 Rumba', salsa: '🎺 Cha-cha-chá', charanga: '🥁 Charanga', surf: '🏄 Surf', disco: '🪩 Disco', tema: '🌊 ¡Hola, hola!', chip: '👾 Bip-bop', ska: '🎷 Ska', z_wander: '🎃 Paseo Zombi', z_cove: '🏴‍☠️ Playa Pirata', z_chase1: '🏃 ¡Corre, corre!', z_chase2: '🚨 ¡Ola Zombi!', z_disco: '🪩 Zombi Disco' };
 
 /** Recorded voices, sounds and songs. Everything is optional: until a file has arrived the synthesised sound plays instead. */
 export class Samples {

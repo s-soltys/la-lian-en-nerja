@@ -18,8 +18,21 @@ class AudioEngine {
   /** 0 calm wandering, 1 being chased, 2 fiesta. */
   mood = 0;
   readonly rec = new Samples(); private base?: Deck; private set?: Deck; private hot?: Deck; private hotTill = 0;
+  private playlist: Song[] = ['rumba', 'salsa', 'charanga', 'surf', 'disco'];
+  private chaseSongs: Song[] = ['ska'];
+  private fiestaSong: Song = 'tema';
+  private baseAt = 0;
+  private chaseAt = 0;
   muted = false;
   private lastHit = 0;
+
+  /** Configure per-world calm playlist, chase tracks, and fiesta song. */
+  soundtrack(opts: { base?: Song[]; chase?: Song[]; fiesta?: Song }) {
+    if (opts.base?.length) { this.playlist = [...opts.base]; this.baseAt = 0; if (this.base) this.base.play(this.playlist[0]); }
+    if (opts.chase?.length) { this.chaseSongs = [...opts.chase]; this.chaseAt = 0; }
+    if (opts.fiesta) this.fiestaSong = opts.fiesta;
+  }
+  get tracks() { return { base: this.base?.song ?? null, hot: this.hot?.song ?? null, playlist: this.playlist, chase: this.chaseSongs, fiesta: this.fiestaSong }; }
 
   /** Voices and strings are rendered while loading, so the first shout never stalls a frame. */
   warm() {
@@ -38,7 +51,7 @@ class AudioEngine {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.sea(); this.rec.start(c, this.out);
-    const order: Song[] = ['rumba', 'salsa', 'charanga', 'surf', 'disco']; let at = 0; this.base = new Deck(c, this.out, () => order[++at % order.length]); this.base.play(order[0]); this.set = new Deck(c, this.out, () => this.tuned, true); this.hot = new Deck(c, this.out, () => (this.mood >= 2 ? 'tema' : null));
+    this.base = new Deck(c, this.out, () => this.playlist[++this.baseAt % this.playlist.length]); this.base.play(this.playlist[0]); this.set = new Deck(c, this.out, () => this.tuned, true); this.hot = new Deck(c, this.out, () => (this.mood >= 2 ? this.fiestaSong : this.mood === 1 ? this.chaseSongs[++this.chaseAt % this.chaseSongs.length] : null));
   }
   get awake() { return this.ctx?.state === 'running'; }
   toggleMute() { this.muted = !this.muted; if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05); }
@@ -57,8 +70,8 @@ class AudioEngine {
     this.seaGain!.gain.setTargetAtTime(this.rec.level('sea', 0.02 + sea * 0.34) ? 0 : 0.03 + sea * 0.2, t, 0.4); this.rec.level('bar', bar * 0.42); this.rec.level('street', 0.13 * (1 - sea * 0.7)); this.rec.level('roll', roll * 0.5, 0.06);
     if (song && radio > 0.02 && this.tuned !== song) { this.tuned = song; this.set!.play(song); } this.set!.volume(this.tuned ? radio * 0.62 : 0, 0.12);
     // A chase and the fiesta bring their own tune; it stays for a while so it never stutters in and out.
-    if (this.mood >= 2) { this.hot!.play('tema'); this.hotTill = t + 2; } else if (this.mood === 1) { if (t > this.hotTill) this.hot!.play('ska'); this.hotTill = t + 5; }
-    const hot = t < this.hotTill ? 1 - radio * 0.8 : 0; this.hot!.volume(hot * (this.mood >= 2 ? 0.5 : 0.34), 0.25); this.base!.volume(0.3 * (1 - radio * 0.95) * (1 - hot), 0.5);
+    if (this.mood >= 2) { this.hot!.play(this.fiestaSong); this.hotTill = t + 2; } else if (this.mood === 1) { if (t > this.hotTill) this.hot!.play(this.chaseSongs[this.chaseAt++ % this.chaseSongs.length]); this.hotTill = t + 4.5; }
+    const hot = t < this.hotTill ? 1 - radio * 0.8 : 0; this.hot!.volume(hot * (this.mood >= 2 ? 0.5 : 0.4), 0.25); this.base!.volume(0.3 * (1 - radio * 0.95) * (1 - hot), 0.5);
     this.music.gain.setTargetAtTime(this.base!.ready ? 0 : 0.34 * (1 - radio * 0.85), t, 0.4);
   }
 
@@ -203,6 +216,9 @@ class AudioEngine {
   shutter() { this.burst(3800, 2, 0.03, 0.5); this.burst(2600, 2, 0.05, 0.4, 'bandpass', 1, this.now + 0.09); }
   burp() { this.tone(130, 0.3, 0.32, 'sawtooth', 0.6); this.burst(300, 2, 0.25, 0.2, 'lowpass', 0.6); }
   munch() { for (let i = 0; i < 3; i++) this.burst(rand(900, 1500), 1.4, 0.06, 0.24, 'bandpass', 0.7, this.now + i * 0.16 + 0.001); }
+  bubble() { const t = this.now + 0.001; for (let i = 0; i < 3; i++) { const f = rand(360, 720); this.tone(f, 0.08, 0.18, 'sine', 2.2, t + i * 0.055); } }
+  waveSiren() { const t = this.now + 0.001; for (let i = 0; i < 2; i++) { this.tone(520, 0.26, 0.16, 'triangle', 1.65, t + i * 0.56); this.tone(860, 0.26, 0.14, 'triangle', 0.6, t + i * 0.56 + 0.27); } }
+  zombieGroan() { const t = this.now + 0.001, p = rand(0.9, 1.12); this.tone(118 * p, 0.34, 0.18, 'sawtooth', 0.72, t); this.tone(175 * p, 0.24, 0.08, 'triangle', 0.85, t + 0.06); }
   pop() { if (this.rec.fx('popper', 0.6)) return; this.burst(1600, 0.7, 0.07, 0.6, 'bandpass', 0.4); this.tone(300, 0.06, 0.3, 'sine', 0.5); }
   baby(happy: boolean, v = 1) { if (this.rec.fx(happy ? 'laugh' : 'cry', 0.8 * v)) return; const t = this.now + 0.001; if (happy) for (let i = 0; i < 5; i++) this.tone(rand(560, 720), 0.09, 0.2 * v, 'triangle', 1.4, t + i * 0.13); else for (let i = 0; i < 3; i++) { this.tone(620, 0.42, 0.13 * v, 'sawtooth', 0.7, t + i * 0.5); this.tone(930, 0.42, 0.06 * v, 'sawtooth', 0.7, t + i * 0.5); } }
   /** One key of the floor piano, white keys from C. */

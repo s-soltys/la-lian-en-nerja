@@ -6,41 +6,41 @@ import { Prop, type PropId } from './props';
 import { Scenery } from './scenery';
 import type { Fragile, Pinata } from '../game/mischief';
 import type { Song } from '../core/samples';
-import { BERLIN, PL, TOY, TRAIN, here } from '../core/level';
+import { BERLIN, PL, TOY, TRAIN, ZOMBIE, here } from '../core/level';
 import { BALCON, FOUNTAIN, POND, SEA, heightAt } from './terrain';
 
 const PI = Math.PI;
 /** Where a level puts the things it does not have. */
 const AWAY = 9999;
-export const TREE = here({ x: AWAY, z: AWAY }, { nerja: { x: -38, z: 13.8 }, pila: { x: 12.2, z: 13.1 }, berlin: { x: 24, z: 39.2 } });
+export const TREE = here({ x: AWAY, z: AWAY }, { nerja: { x: -38, z: 13.8 }, pila: { x: 12.2, z: 13.1 }, berlin: { x: 24, z: 39.2 }, zombie: { x: 0, z: -13.5 } });
 /** The station: middle of the platform, and which way the train leaves. The rails lie 3.1 m behind. */
 export const STATION = here<{ x: number; z: number; dir: 1 | -1 } | null>(null, { nerja: { x: -78, z: -46.6, dir: -1 }, pila: { x: 42, z: -15, dir: 1 } });
 /** The pigeon loft. */
 export const LOFT = here({ x: AWAY, z: AWAY }, { pila: { x: 9.5, z: 31.6 } });
 export const LAIR = here({ x: AWAY, z: AWAY }, { nerja: { x: 26.5, z: 17.2 }, pila: { x: AWAY, z: AWAY } });
 export const GOAL = here({ x: AWAY, z: AWAY, w: 5 }, { nerja: { x: 73.2, z: -13, w: 5 }, pila: { x: AWAY, z: AWAY, w: 5 } });
-export const PICNIC = here({ x: AWAY, z: AWAY, r: 1 }, { nerja: { x: 66, z: -21, r: 1.7 }, pila: { x: -36, z: -34, r: 2.6 }, zabawki: { x: 31, z: -34, r: 1.9 }, berlin: { x: -42, z: -32, r: 2.2 } });
+export const PICNIC = here({ x: AWAY, z: AWAY, r: 1 }, { nerja: { x: 66, z: -21, r: 1.7 }, pila: { x: -36, z: -34, r: 2.6 }, zabawki: { x: 31, z: -34, r: 1.9 }, berlin: { x: -42, z: -32, r: 2.2 }, zombie: { x: -36, z: -42, r: 2.2 } });
 export const SPRINKLER = here({ x: AWAY, z: AWAY, r: 1 }, { nerja: { x: -8.2, z: -57.3, r: 3.6 }, pila: { x: AWAY, z: AWAY, r: 3.6 } });
 export const VALVE = here({ x: AWAY, z: AWAY }, { nerja: { x: -5.4, z: -54.2 }, pila: { x: AWAY, z: AWAY } });
 /** Middle of the beer garden, for the hum of voices. */
 export const BAR = here({ x: AWAY, y: 3, z: AWAY }, { nerja: { x: -14, y: 3, z: -53 }, pila: { x: AWAY, y: 3, z: AWAY } });
 export const ROPE = here({ x: AWAY, z: AWAY }, { nerja: { x: -46.1, z: 8.6 }, pila: { x: AWAY, z: AWAY } });
 export const CART = here({ x: AWAY, z: AWAY }, { nerja: { x: -19.6, z: 27 }, pila: { x: AWAY, z: AWAY } });
-export const TRAMPOLINE = here({ x: AWAY, z: AWAY, r: 1, y: 0 }, { nerja: { x: 64.2, z: -26.2, r: 1.15, y: 2.1 }, pila: { x: -8.2, z: 33.4, r: 1.15, y: 0.6 }, zabawki: { x: 34, z: 25, r: 2.45, y: 1.5 }, berlin: { x: -32, z: 17, r: 1.15, y: 0.6 } });
+export const TRAMPOLINE = here({ x: AWAY, z: AWAY, r: 1, y: 0 }, { nerja: { x: 64.2, z: -26.2, r: 1.15, y: 2.1 }, pila: { x: -8.2, z: 33.4, r: 1.15, y: 0.6 }, zabawki: { x: 34, z: 25, r: 2.45, y: 1.5 }, berlin: { x: -32, z: 17, r: 1.15, y: 0.6 }, zombie: { x: -34, z: 14, r: 1.15, y: 0.6 } });
 export const SLEIGH = here({ x: AWAY, z: AWAY }, { nerja: { x: 65, z: 25.6 }, pila: { x: -42.4, z: -52.4 } });
 export const CAMP = here({ x: AWAY, z: AWAY }, { nerja: { x: 58, z: 15 }, pila: { x: AWAY, z: AWAY } });
-export const PIER = here({ x: AWAY, w: 3.4, z0: AWAY, z1: AWAY, y: -4.12 }, { nerja: { x: 57, w: 3.4, z0: 26.6, z1: 45.4, y: -4.12 }, pila: { x: AWAY, w: 3.4, z0: AWAY, z1: AWAY, y: -4.12 } });
-export const PIANO = here({ x: AWAY, z: AWAY, w: 8.4, d: 2.6, keys: 8 }, { nerja: { x: -14, z: 22.4, w: 8.4, d: 2.6, keys: 8 }, pila: { x: AWAY, z: AWAY, w: 8.4, d: 2.6, keys: 8 }, zabawki: { x: 41, z: 15, w: 13, d: 4.6, keys: 8 }, berlin: { x: 2, z: -26, w: 8.4, d: 2.6, keys: 8 } });
-export const TRACK = here({ x: AWAY, z: AWAY, rx: 1, rz: 1, w: 3 }, { nerja: { x: 33.5, z: -17.4, rx: 8.6, rz: 5.4, w: 3 }, pila: { x: 12, z: -38, rx: 33, rz: 15, w: 5 }, zabawki: { x: 0, z: 0, rx: 14, rz: 9, w: 4 } });
-export const STATUE = here({ x: AWAY, z: AWAY }, { nerja: { x: -14, z: 40.4 }, pila: { x: -2.4, z: 26.2 }, zabawki: { x: 47.4, z: -1.8 }, berlin: { x: 32, z: -22 } });
+export const PIER = here({ x: AWAY, w: 3.4, z0: AWAY, z1: AWAY, y: -4.12 }, { nerja: { x: 57, w: 3.4, z0: 26.6, z1: 45.4, y: -4.12 }, pila: { x: AWAY, w: 3.4, z0: AWAY, z1: AWAY, y: -4.12 }, zombie: { x: 12, w: 3.4, z0: 27, z1: 42.5, y: -0.05 } });
+export const PIANO = here({ x: AWAY, z: AWAY, w: 8.4, d: 2.6, keys: 8 }, { nerja: { x: -14, z: 22.4, w: 8.4, d: 2.6, keys: 8 }, pila: { x: AWAY, z: AWAY, w: 8.4, d: 2.6, keys: 8 }, zabawki: { x: 41, z: 15, w: 13, d: 4.6, keys: 8 }, berlin: { x: 2, z: -26, w: 8.4, d: 2.6, keys: 8 }, zombie: { x: 22, z: -15, w: 8.4, d: 2.6, keys: 8 } });
+export const TRACK = here({ x: AWAY, z: AWAY, rx: 1, rz: 1, w: 3 }, { nerja: { x: 33.5, z: -17.4, rx: 8.6, rz: 5.4, w: 3 }, pila: { x: 12, z: -38, rx: 33, rz: 15, w: 5 }, zabawki: { x: 0, z: 0, rx: 14, rz: 9, w: 4 }, zombie: { x: -46, z: 6, rx: 7.5, rz: 4.5, w: 2.6 } });
+export const STATUE = here({ x: AWAY, z: AWAY }, { nerja: { x: -14, z: 40.4 }, pila: { x: -2.4, z: 26.2 }, zabawki: { x: 47.4, z: -1.8 }, berlin: { x: 32, z: -22 }, zombie: { x: 34, z: -6 } });
 export const MILL = here({ x: AWAY, z: AWAY }, { nerja: { x: 66, z: -59 }, pila: { x: AWAY, z: AWAY } });
-export const COOP = here({ x: AWAY, z: AWAY }, { nerja: { x: 55.4, z: -55.8 }, pila: { x: 7.6, z: 38.2 } });
+export const COOP = here({ x: AWAY, z: AWAY }, { nerja: { x: 55.4, z: -55.8 }, pila: { x: 7.6, z: 38.2 }, zombie: { x: -32, z: -26 } });
 export const CASTLE = here({ x: AWAY, z: AWAY }, { nerja: { x: -76.4, z: 15.6 }, pila: { x: AWAY, z: AWAY } });
 export const LANES = [-15.3, -12.5];
 /** Places worth seeing whole: near one of these the camera steps back and leans that way. */
-export const SIGHTS: { x: number; z: number; r: number; dx: number; dz: number; back: number }[] = TOY ? [{ x: -41, z: -25, r: 15, dx: 0, dz: 0, back: 5 }, { x: 45, z: -14, r: 11, dx: 0, dz: -1, back: 4 }, { x: 31, z: -31, r: 8, dx: 0, dz: -1, back: 3 }, { x: -47, z: 0, r: 9, dx: 0, dz: 0, back: 3 }, { x: 20, z: 27, r: 7, dx: 0, dz: 1, back: 2 }] : TRAIN ? [{ x: 0, z: 0, r: 60, dx: 2, dz: -1.2, back: 1.5 }] : BERLIN ? [{ x: -2, z: -46, r: 14, dx: 0, dz: -1.8, back: 8 }, { x: 44, z: -44, r: 14, dx: 0, dz: -2.4, back: 12 }, { x: -2, z: 29, r: 10, dx: 0, dz: -0.6, back: 5 }, { x: 32, z: 14.5, r: 14, dx: 0, dz: -0.8, back: 3 }, { x: -46, z: 16, r: 9, dx: 0, dz: -0.5, back: 2 }] : PL ? [{ x: -47, z: -38, r: 12, dx: -1.5, dz: -1, back: 6 }, { x: 12, z: -38, r: 20, dx: 0, dz: -1.5, back: 6 }, { x: 9, z: 30, r: 5, dx: 0, dz: -1, back: 2 }] : [{ x: MILL.x, z: MILL.z + 5, r: 10, dx: 0, dz: -1.6, back: 7 }, { x: -67, z: -13.9, r: 7, dx: -4.6, dz: 0, back: 4 }, { x: CASTLE.x, z: CASTLE.z, r: 7, dx: 0, dz: 0, back: 3 }, { x: 74, z: -43.6, r: 9, dx: 0, dz: 0, back: 4 }];
+export const SIGHTS: { x: number; z: number; r: number; dx: number; dz: number; back: number }[] = ZOMBIE ? [{ x: 0, z: -19.5, r: 12, dx: 0, dz: -1.4, back: 5 }, { x: 46, z: -40, r: 12, dx: 0, dz: -2, back: 9 }, { x: 28, z: -30, r: 10, dx: 0, dz: -1, back: 4 }, { x: -50, z: 28, r: 12, dx: 0, dz: -0.6, back: 5 }, { x: -52, z: -36, r: 10, dx: 0, dz: -0.8, back: 4 }, { x: 34, z: 23, r: 10, dx: 0, dz: 0.4, back: 4 }] : TOY ? [{ x: -41, z: -25, r: 15, dx: 0, dz: 0, back: 5 }, { x: 45, z: -14, r: 11, dx: 0, dz: -1, back: 4 }, { x: 31, z: -31, r: 8, dx: 0, dz: -1, back: 3 }, { x: -47, z: 0, r: 9, dx: 0, dz: 0, back: 3 }, { x: 20, z: 27, r: 7, dx: 0, dz: 1, back: 2 }] : TRAIN ? [{ x: 0, z: 0, r: 60, dx: 2, dz: -1.2, back: 1.5 }] : BERLIN ? [{ x: -2, z: -46, r: 14, dx: 0, dz: -1.8, back: 8 }, { x: 44, z: -44, r: 14, dx: 0, dz: -2.4, back: 12 }, { x: -2, z: 29, r: 10, dx: 0, dz: -0.6, back: 5 }, { x: 32, z: 14.5, r: 14, dx: 0, dz: -0.8, back: 3 }, { x: -46, z: 16, r: 9, dx: 0, dz: -0.5, back: 2 }] : PL ? [{ x: -47, z: -38, r: 12, dx: -1.5, dz: -1, back: 6 }, { x: 12, z: -38, r: 20, dx: 0, dz: -1.5, back: 6 }, { x: 9, z: 30, r: 5, dx: 0, dz: -1, back: 2 }] : [{ x: MILL.x, z: MILL.z + 5, r: 10, dx: 0, dz: -1.6, back: 7 }, { x: -67, z: -13.9, r: 7, dx: -4.6, dz: 0, back: 4 }, { x: CASTLE.x, z: CASTLE.z, r: 7, dx: 0, dz: 0, back: 3 }, { x: 74, z: -43.6, r: 9, dx: 0, dz: 0, back: 4 }];
 /** Goals: the middle of the line, which way the ball must cross it, and where the ball comes back. */
-export const GOALS: { x: number; z: number; w: number; dir: 1 | -1; y: number; spot: [number, number, number] }[] = TOY ? [{ x: 22.4, z: -20.6, w: 4.4, dir: 1, y: 0, spot: [13, 0.6, -20.6] }] : TRAIN ? [{ x: AWAY, z: AWAY, w: 1, dir: 1, y: 0, spot: [0, 0, 0] }] : BERLIN ? [{ x: -28.5, z: -44, w: 5, dir: 1, y: 0, spot: [-39, 1.5, -44] }] : PL ? [{ x: 29.4, z: -38, w: 6, dir: 1, y: 0, spot: [12, 2.5, -38] }, { x: -5.4, z: -38, w: 6, dir: -1, y: 0, spot: [12, 2.5, -38] }, { x: -37.4, z: 27, w: 3, dir: 1, y: 0, spot: [-46, 0.5, 27] }, { x: -54.6, z: 27, w: 3, dir: -1, y: 0, spot: [-46, 0.5, 27] }] : [{ ...GOAL, dir: 1, y: 1.5, spot: [62.6, 4, -13] }];
+export const GOALS: { x: number; z: number; w: number; dir: 1 | -1; y: number; spot: [number, number, number] }[] = ZOMBIE ? [{ x: 64.5, z: -44, w: 5, dir: 1, y: 0, spot: [55, 1.5, -44] }] : TOY ? [{ x: 22.4, z: -20.6, w: 4.4, dir: 1, y: 0, spot: [13, 0.6, -20.6] }] : TRAIN ? [{ x: AWAY, z: AWAY, w: 1, dir: 1, y: 0, spot: [0, 0, 0] }] : BERLIN ? [{ x: -28.5, z: -44, w: 5, dir: 1, y: 0, spot: [-39, 1.5, -44] }] : PL ? [{ x: 29.4, z: -38, w: 6, dir: 1, y: 0, spot: [12, 2.5, -38] }, { x: -5.4, z: -38, w: 6, dir: -1, y: 0, spot: [12, 2.5, -38] }, { x: -37.4, z: 27, w: 3, dir: 1, y: 0, spot: [-46, 0.5, 27] }, { x: -54.6, z: 27, w: 3, dir: -1, y: 0, spot: [-46, 0.5, 27] }] : [{ ...GOAL, dir: 1, y: 1.5, spot: [62.6, 4, -13] }];
 /** Counters: middle of the table top, and who minds it. */
 export const STALLS: { id: string; x: number; z: number; owner: string }[] = [];
 

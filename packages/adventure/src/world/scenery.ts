@@ -13,12 +13,14 @@ const SOLID: Record<string, 'box' | [r: number, h: number]> = {
   palm_a: [0.24, 4], palm_b: [0.24, 4], palm_small: [0.3, 1.2], tree_orange: [0.2, 2], tree_lemon: [0.2, 2], tree_round: [0.24, 2.4], tree_olive: [0.28, 2], tree_pine: [0.24, 3], araucaria: [0.28, 4], cypress: [0.38, 3], cactus_big: [0.4, 2.6], cactus_pear: [0.5, 1.2], agave: [0.4, 0.7], yucca: [0.3, 2], bush_green: [0.5, 0.6], bush_pink: [0.5, 0.6], bush_white: [0.5, 0.6], hedge: 'box', rock_a: [0.3, 0.35], rock_b: 'box', rock_c: 'box', lavender: [0.25, 0.3],
   swierk_a: [0.3, 3], swierk_b: [0.26, 3], swierk_c: [0.36, 4], brzoza: [0.2, 3], drzewo_zima: [0.2, 3], krzak_zima: [0.48, 0.6], zywoplot_zima: 'box', plot: 'box', siatka: 'box', latarnia: [0.12, 4], tablica_ulica: [0.08, 2.4], jupiter: [0.45, 5], karmnik: [0.1, 1.9], mur_sniezny: 'box', dom_a: 'box', dom_b: 'box', dom_c: 'box', hala: 'box', szopa: 'box', xmastree: [0.7, 4],
   rowboat_red: 'box', rowboat_blue: 'box', boat_flipped: 'box', pedalo: 'box', grillboat: 'box', sandman: [0.6, 1.5], castle: 'box', lifeguard: 'box', surfrack: 'box', springhorse: [0.35, 0.8], sandbox: [0.1, 0.1], canstand: 'box',
-  altbau_a: 'box', altbau_b: 'box', altbau_c: 'box', spati_kiosk: 'box', imbiss: 'box', pfand_automat: 'box', litfasssaeule: [0.58, 2.8], ubahn_sign: [0.16, 3.2], ampel_post: [0.22, 3.6], weltzeituhr: [0.95, 4.5], berliner_baer: [0.75, 2.6], linden: [0.28, 3.2], mauer_panel: 'box'
+  altbau_a: 'box', altbau_b: 'box', altbau_c: 'box', spati_kiosk: 'box', imbiss: 'box', pfand_automat: 'box', litfasssaeule: [0.58, 2.8], ubahn_sign: [0.16, 3.2], ampel_post: [0.22, 3.6], weltzeituhr: [0.95, 4.5], berliner_baer: [0.75, 2.6], linden: [0.28, 3.2], mauer_panel: 'box',
+  treehouse_safe: 'box', beach_gazebo: 'box', clock_tower: 'box', bubble_lab: 'box', garlic_stand: 'box', cute_tomb: 'box', siren_post: [0.28, 2.2], garden_bed: 'box',
+  balloon_pump: 'box', jack_lantern: [0.28, 0.6], bouncy_shroom: [0.5, 0.6], spooky_tree: [0.42, 3.4], campfire: [0.45, 0.5], bubble_cannon: 'box', zombie_statue: 'box', safe_sign: [0.18, 2.2]
 };
-const FRUIT = new Set(['tree_orange', 'tree_lemon', 'tree_round', 'tree_olive', 'palm_a', 'palm_b', 'tree_pine', 'araucaria', 'cypress', 'swierk_a', 'swierk_b', 'swierk_c', 'brzoza', 'drzewo_zima', 'linden']);
+const FRUIT = new Set(['tree_orange', 'tree_lemon', 'tree_round', 'tree_olive', 'palm_a', 'palm_b', 'tree_pine', 'araucaria', 'cypress', 'swierk_a', 'swierk_b', 'swierk_c', 'brzoza', 'drzewo_zima', 'linden', 'spooky_tree']);
 
 /** Height of the light, how far it leans out, and how wide it falls. */
-const SHINES: Record<string, [number, number, number]> = { lamp: [2.8, 0, 3.4], latarnia: [4.6, 1, 4.2], lampa_stojaca: [1.5, 0, 2.4], jupiter: [8.4, 0.8, 8], zegar_st: [3.3, 0, 2.4], grzybek: [3.4, 0, 9] };
+const SHINES: Record<string, [number, number, number]> = { lamp: [2.8, 0, 3.4], latarnia: [4.6, 1, 4.2], lampa_stojaca: [1.5, 0, 2.4], jupiter: [8.4, 0.8, 8], zegar_st: [3.3, 0, 2.4], grzybek: [3.4, 0, 9], safe_arch: [3.1, 0, 4.6], treehouse_safe: [2.6, 0, 4.2], beach_gazebo: [2.5, 0, 4.2], clock_tower: [6.8, 0, 5.5], siren_post: [2.0, 0, 2.8], campfire: [0.8, 0, 4.5], jack_lantern: [0.5, 0, 2.4], safe_sign: [1.8, 0, 2.6] };
 /** Merges everything that never moves into a few big meshes, one per block of the map. */
 export class Scenery {
   private chunks = new Map<string, Put[]>();

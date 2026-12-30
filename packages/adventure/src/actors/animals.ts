@@ -6,7 +6,7 @@ import { fx } from '../game/fx';
 import type { Game } from '../game/game';
 import type { Prop } from '../world/props';
 import { findPath, walkable } from '../world/nav';
-import { BERLIN, PL } from '../core/level';
+import { BERLIN, PL, ZOMBIE } from '../core/level';
 import { SPREE, inMetro } from '../world/berlin_ziemia';
 import { PIER, SLEIGH } from '../world/map';
 import { geo, meta, part, repaint } from '../world/assets';
@@ -91,7 +91,11 @@ export class Donkey extends Beast implements Ride {
 const CARAMEL = 0xcd8b4e, CARAMEL_D = 0x9c6238;
 /** Where each dog lives, how it looks and how it barks. */
 interface Breed { name: string; area: [number, number, number, number]; dye?: [number, number][]; long?: number; leg?: number; big?: number; bark: number }
-export const DOGS: Breed[] = BERLIN ? [
+export const DOGS: Breed[] = ZOMBIE ? [
+  { name: 'Churro', area: [-12, 12, -16, -9], bark: 1 },
+  { name: 'Toby', area: [-54, -26, -42, -22], dye: [[CARAMEL, 0xe9dfcf], [CARAMEL_D, 0x6b4a36]], bark: 1.05 },
+  { name: 'Salchicha', area: [18, 48, -24, -6], dye: [[CARAMEL, 0xb4552f], [CARAMEL_D, 0x7c3a22]], long: 1.5, leg: 0.62, big: 0.95, bark: 1.35 }
+] : BERLIN ? [
   { name: 'Wurst', area: [-58, -28, -48, -22], dye: [[CARAMEL, 0xb4552f], [CARAMEL_D, 0x7c3a22]], long: 1.5, leg: 0.62, big: 0.95, bark: 1.35 },
   { name: 'Keks', area: [-56, -26, 14, 21], dye: [[CARAMEL, 0xe9dfcf], [CARAMEL_D, 0x6b4a36]], bark: 1 },
   { name: 'Bruno', area: [18, 52, -38, -18], dye: [[CARAMEL, 0x6a513d], [CARAMEL_D, 0x3b2c20]], big: 1.2, bark: 0.85 }

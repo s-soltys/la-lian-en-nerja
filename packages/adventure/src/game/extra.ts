@@ -18,6 +18,8 @@ export interface Extra {
   kick?(p: Player, x: number, z: number): boolean;
   /** A loud bang. */
   noise?(x: number, z: number, r: number): void;
+  /** A water or potion splash burst. */
+  splash?(x: number, y: number, z: number, slot: number): void;
   /** Where to look during something special. */
   focus?(): THREE.Vector3 | null;
 }

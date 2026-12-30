@@ -7,7 +7,7 @@ import type { Game } from '../game/game';
 import { DEFS, type Prop, type PropId } from '../world/props';
 import { part } from '../world/assets';
 import { TREE } from '../world/map';
-import { BERLIN, PL } from '../core/level';
+import { BERLIN, PL, ZOMBIE } from '../core/level';
 import { findPath, walkable } from '../world/nav';
 import { groundY, heightAt, seaLevel } from '../world/terrain';
 import { Actor } from './actor';
@@ -52,7 +52,7 @@ export class Npc extends Actor {
     const near = this.game.nearness(this.pos), vol = near > 0.1 ? near ** 1.3 * 0.95 : 0;
     const said = (voice || (!BERLIN && (ambient || /\p{L}/u.test(text)))) ? audio.rec.say(this.spk, BERLIN ? '' : text, voice === 'jo' ? 'hoho' : voice, vol, (this.pos.x - this.game.focus.x) / 14, ambient) : null;
     fx.say(this.rig.head, this.rig.hatSpot.position.y + (this.hat ? 0.3 : 0.12), BERLIN ? text : (said?.text ?? text), { life: Math.max(life, (said?.len ?? 0) + 0.35), ambient });
-    if (said) this.rig.talk = said.len; else if (voice) { if (near > 0.12 && !BERLIN && !audio.rec.has(this.spk)) audio.mumble(this.cast.voice[0], this.cast.voice[1], voice); this.rig.talk = 0.7; }
+    if (said) this.rig.talk = said.len; else if (voice) { if (near > 0.12 && !BERLIN && !ZOMBIE && !audio.rec.has(this.spk)) audio.mumble(this.cast.voice[0], this.cast.voice[1], voice); this.rig.talk = 0.7; }
   }
   noticeNow() { this.cool = 0; this.think = 0; }
   /** Settled on a bench, a chair or a towel. */

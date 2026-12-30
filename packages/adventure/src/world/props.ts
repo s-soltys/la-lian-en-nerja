@@ -84,7 +84,14 @@ export const DEFS = {
   kulka_r: marble(), kulka_b: marble(), kulka_y: marble(), kulka_g: marble(),
   // Late-summer Berlin.
   brezel: food(0.3, 'cyl', { snd: 'soft' }), currywurst: food(0.5, 'box', { snd: 'clay' }), pfandflasche: D('hold', 0.25, 'clay', 'cyl', { float: 1.5, bounce: 0.35 }),
-  swan_boat: D('drag', 2.6, 'wood', (w, h) => [['cyl', w * 0.45, 0.38, -h / 2 + 0.2]], { bounce: 0.3, damp: 1.2, float: 4.5 })
+  swan_boat: D('drag', 2.6, 'wood', (w, h) => [['cyl', w * 0.45, 0.38, -h / 2 + 0.2]], { bounce: 0.3, damp: 1.2, float: 4.5 }),
+  // Kid-friendly Zombie World.
+  bubblegun: D('hold', 0.65, 'metal', 'box', { float: 1.3 }),
+  brain_jelly: food(0.45, 'cyl', { snd: 'soft', bounce: 0.45, float: 1.4 }),
+  garlic_bread: food(0.38, 'box', { snd: 'soft', float: 1.3 }),
+  giant_pumpkin: food(2.6, 'ball', { damp: 1.1, breaks: 8, wet: true, shards: 0xe08433, float: 1.35 }),
+  potion_jar: china(0.45, 0x6ce5dc, { snd: 'glass', breaks: 5, wet: true, splash: true, float: 1.1 }),
+  z_hat: hat()
 } satisfies Record<string, Def>;
 export type PropId = keyof typeof DEFS;
 
