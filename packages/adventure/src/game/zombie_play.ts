@@ -118,7 +118,7 @@ export class Zombie {
   bubbleMesh: THREE.Mesh | null = null;
   bubbleY = 0;
   garlicCool = 0;
-  shoutAt = rand(2, 6);
+  shoutAt = rand(0.5, 2.2);
   munchProp: Prop | null = null;
   munchFor = 0;
   private sayAt = -99;
@@ -154,11 +154,17 @@ export class Zombie {
   }
 
   /** Speaks using recorded voice samples + comic bubble only (never synth audio.mumble). */
-  say(text: string, kind = 'own', life = 1.6) {
+  say(text: string, kind = 'own', life = 1.6, minVol = 0) {
     if (this.g.time - this.sayAt < 0.9 && kind !== 'own' && !kind.startsWith('chase')) return;
     this.sayAt = this.g.time;
-    const near = this.g.nearness({ x: this.x, y: this.y, z: this.z });
-    const vol = near > 0.1 ? near ** 1.3 * 0.9 : 0;
+    audio.rec.prime(this.speaker);
+    const kids = this.g.players.filter(p => p.active);
+    const d = kids.length
+      ? Math.min(...kids.map(p => Math.hypot(this.x - p.pos.x, this.z - p.pos.z)))
+      : Math.hypot(this.x - this.g.focus.x, this.z - this.g.focus.z);
+    const raw = clamp(1 - d / 34) ** 0.85;
+    const floor = kind.startsWith('chase') && d < 28 ? Math.max(minVol, 0.68) : minVol;
+    const vol = Math.max(floor, raw > 0.06 ? raw : 0);
     const pan = (this.x - this.g.focus.x) / 14;
     const said = audio.rec.say(this.speaker, text, kind, vol, pan);
     fx.say(this.rig.head, this.rig.hatSpot.position.y + 0.18, said?.text ?? text, {
@@ -361,6 +367,8 @@ export class ZombiePlay implements Extra {
   private pillKey = '';
 
   constructor(private g: Game) {
+    // Keep all 6 zombie voice banks pre-fetched, decoded, and permanently pinned in memory
+    audio.rec.pin(...LOOKS);
     // 6 calm always-active zombies roaming plaza, road, forest edge, beach promenade & west park (all outside safe zones!)
     const calmSpawns: [number, number, number][] = [
       [18, -14, 1.05],     // plaza east
@@ -450,7 +458,9 @@ export class ZombiePlay implements Extra {
     this.waveBubbled = 0;
     this.nextAutoWave = 95;
     audio.waveSiren();
+    const activeKids = this.g.players.filter(p => p.active);
     let shouter: Zombie | null = null;
+    let bestD = Infinity;
     for (const z of this.zombies) {
       if (z.waveOnly) {
         const push = safePush(z.homeX, z.homeZ, 1.4);
@@ -463,14 +473,16 @@ export class ZombiePlay implements Extra {
       z.calmFor = 0;
       if (z.state !== 'bubbled' && z.state !== 'dizzy') {
         z.state = 'chase';
-        if (!shouter && z.waveOnly) shouter = z;
+        const d = activeKids.length
+          ? Math.min(...activeKids.map(p => Math.hypot(z.x - p.pos.x, z.z - p.pos.z)))
+          : Math.hypot(z.x - this.g.focus.x, z.z - this.g.focus.z);
+        if (d < bestD) { bestD = d; shouter = z; }
       }
     }
-    if (!shouter) shouter = this.zombies.find(z => z.active && z.state === 'chase') ?? null;
     if (shouter) {
-      shouter.say('¡Gaia y Elian, os vamos a comeeer! 🧟😋', 'chase', 2.2);
-      this.globalShoutAt = this.g.time + rand(6, 10);
-      shouter.shoutAt = this.g.time + rand(10, 16);
+      shouter.say('¡Gaia y Elian, os vamos a comeeer! 🧟😋', 'chase', 2.4, 0.82);
+      this.globalShoutAt = this.g.time + rand(3.8, 5.8);
+      shouter.shoutAt = this.g.time + rand(6.5, 10.5);
     }
     const label = source === 'cannon' ? '🏴‍☠️ ¡Ola pirata!' : source === 'tower' ? '🔔 ¡Ola del reloj!' : '🚨 ¡Ola zombi!';
     for (const p of this.g.players) {
@@ -762,7 +774,8 @@ export class ZombiePlay implements Extra {
       this.tombRig.anim = 'dance';
       audio.chime();
       fx.confetti(Z_TOMB.x, heightAt(Z_TOMB.x, Z_TOMB.z) + 1.4, Z_TOMB.z, mega ? 50 : 28);
-      fx.say(this.tombRig.head, 0.65, '🪩💀 ¡Yuju!', { life: 2.0 });
+      const said = audio.rec.say('z_grandpa', '¡Je, je, qué sueños! 🪩💀', 'hoho', 0.95, 0);
+      fx.say(this.tombRig.head, 0.65, said?.text ?? '🪩💀 ¡Yuju!', { life: Math.max(2.0, (said?.len ?? 0) + 0.35) });
       this.g.tasks.done('z_tomb', V.set(Z_TOMB.x, heightAt(Z_TOMB.x, Z_TOMB.z) + 1.2, Z_TOMB.z).clone());
     }
     // Check if shouting near the floor piano wakes a zombie flashmob
@@ -996,8 +1009,8 @@ export class ZombiePlay implements Extra {
                 ? '¡Gaaiaaa, ñam ñam! 🧟😋'
                 : '¡Eliaaan, ñam ñam! 🧟😋';
             z.say(fallback, kind, 2.0);
-            this.globalShoutAt = this.g.time + rand(6, 10);
-            z.shoutAt = this.g.time + rand(10, 16);
+            this.globalShoutAt = this.g.time + rand(3.8, 5.8);
+            z.shoutAt = this.g.time + rand(6.5, 10.5);
           }
         } else {
           z.state = 'roam';
@@ -1051,7 +1064,7 @@ export class ZombiePlay implements Extra {
           const outA = Math.atan2(nx - z.x, nz - z.z);
           z.tx = clamp(nx + Math.sin(outA) * 10, -62, 62);
           z.tz = clamp(nz + Math.cos(outA) * 10, -48, 26.5);
-          fx.say(z.rig.head, 0.65, pick(SAFE_PUSH_LINES), { life: 1.4 });
+          z.say(pick(SAFE_PUSH_LINES), 'oye', 1.6);
           z.calmFor = Math.max(z.calmFor, 4);
         }
       }

@@ -311,10 +311,21 @@ try {
     return zs.map(id => ({ id, kinds: [...new Set((j[id] ?? []).map(x => x[0]))].filter(k => k.startsWith('chase')) }));
   });
   assert.ok(chaseKeys.every(x => x.kinds.includes('chase') && x.kinds.includes('chaseG') && x.kinds.includes('chaseE')), `all 6 zombies have chase/chaseG/chaseE clips: ${JSON.stringify(chaseKeys)}`);
+  // Ensure all 6 zombie voice MP3s decode, stay pinned, and actually play audio when shouting
+  await ev(() => ola.audio.start());
+  await page.waitForFunction(() => ['z_bert', 'z_lola', 'z_chef', 'z_pirate', 'z_punk', 'z_grandpa'].every(id => ola.audio.rec.ready(id)), null, { timeout: 5000 });
+  const spoke = await ev(() => {
+    const g = ola.game, zp = g.extras[0], p = g.players[0], z = zp.zombies[0];
+    p.teleport(20, 0.25, 2);
+    z.active = true; z.x = 22; z.z = 2; z.sayAt = -99;
+    z.say('¡Gaia y Elian, os vamos a comeeer! 🧟😋', 'chase', 2.2, 0.82);
+    return ola.audio.rec.talking(z.speaker);
+  });
+  assert.equal(spoke, true, 'zombie chase shout actually plays decoded WebAudio sample');
   const mumbles = await ev(() => window.__mumbles);
   assert.equal(mumbles, 0, `expected 0 audio.mumble calls in Zombie World, got ${mumbles}`);
   assert.deepEqual(errors, []);
-  console.log('ok   Gaia/Elian chase clips verified & zero Klatt synth mumbles');
+  console.log('ok   Gaia/Elian chase clips pinned, decoded, playing aloud & zero Klatt synth mumbles');
   console.log('All Zombie World tests passed!');
 } catch (e) {
   console.error(String(e).slice(0, 900), errors.slice(0, 5));

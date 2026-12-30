@@ -17,7 +17,7 @@ export class Samples {
   private voz: 'voz' | 'voz-pl' = 'voz';
   private translate: (s: string) => string = s => s;
   private lines: Record<string, Line[]> = {}; private marks: Record<string, [number, number]> = {}; private packed = new Map<string, Promise<ArrayBuffer>>(); private open = new Map<string, AudioBuffer>(); private busy = new Set<string>();
-  private last = new Map<string, string>(); private mouth = new Map<string, { g: GainNode; s: AudioBufferSourceNode; until: number }>(); private callAt = 0; private hmAt = 0;
+  private last = new Map<string, string>(); private mouth = new Map<string, { g: GainNode; s: AudioBufferSourceNode; until: number }>(); private pinned = new Set<string>(); private callAt = 0; private hmAt = 0;
   private ctx?: AudioContext; private out!: AudioNode; private loops = new Map<string, GainNode>();
 
   /** Select voice bank ('voz' Spanish or 'voz-pl' Polish) and optional line translator. */
@@ -33,14 +33,18 @@ export class Samples {
     try { const [a, b] = await Promise.all([`${this.voz}/index.json`, 'sfx.json'].map(f => fetch(BASE + f).then(r => { if (!r.ok) throw r.status; return r.json(); }))); this.lines = a; this.marks = b; } catch { /* the synthesiser takes over */ }
     for (const f of ['sfx', ...this.kids]) void this.fetch(f);
   }
-  start(ctx: AudioContext, out: AudioNode) { this.ctx = ctx; this.out = out; for (const f of ['sfx', ...this.kids]) this.need(f); for (const l of ['sea', 'bar', 'roll', 'street']) void this.loop(l); }
+  start(ctx: AudioContext, out: AudioNode) { this.ctx = ctx; this.out = out; for (const f of ['sfx', ...this.kids]) this.need(f); for (const who of this.pinned) this.need(`${this.voz}/${who}`); for (const l of ['sea', 'bar', 'roll', 'street']) void this.loop(l); }
   private fetch(f: string) { let p = this.packed.get(f); if (!p) { p = fetch(`${BASE}${f}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }); this.packed.set(f, p); p.catch(() => this.packed.delete(f)); } return p; }
   /** Decode at the recordings' own rate, and keep only the most recent speakers in memory. */
   private need(f: string): AudioBuffer | null {
     const b = this.open.get(f); if (b) { this.open.delete(f); this.open.set(f, b); return b; } if (!this.ctx || this.busy.has(f)) return null; this.busy.add(f);
-    void this.fetch(f).then(a => new OfflineAudioContext(1, 1, RATE).decodeAudioData(a.slice(0))).then(d => { this.open.set(f, d); for (const k of this.open.keys()) { if (this.open.size <= KEEP + 3) break; if (k.startsWith(this.voz) && !this.kids.includes(k)) this.open.delete(k); } }).catch(() => {}).finally(() => this.busy.delete(f));
+    void this.fetch(f).then(a => new OfflineAudioContext(1, 1, RATE).decodeAudioData(a.slice(0))).then(d => { this.open.set(f, d); for (const k of this.open.keys()) { if (this.open.size <= KEEP + 3) break; const name = k.startsWith(`${this.voz}/`) ? k.slice(this.voz.length + 1) : ''; if (name && !this.kids.includes(k) && !this.pinned.has(name)) this.open.delete(k); } }).catch(() => {}).finally(() => this.busy.delete(f));
     return null;
   }
+  /** Pre-fetch, decode on audio start, and never LRU-evict these speakers. */
+  pin(...whos: string[]) { for (const who of whos) { this.pinned.add(who); void this.fetch(`${this.voz}/${who}`); if (this.ctx) this.need(`${this.voz}/${who}`); } }
+  /** True once a speaker's MP3 has been decoded and is ready for immediate playback. */
+  ready(who: string) { return this.open.has(`${this.voz}/${who}`); }
   /** Somebody is close enough that they may soon speak. */
   prime(who: string) { if (this.lines[who]) this.need(`${this.voz}/${who}`); }
   has(who: string) { return !!this.lines[who]; }
